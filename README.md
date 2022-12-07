@@ -1,6 +1,3 @@
-# DM_dev
-This repo is designed to achieve some experimental algorithm
-
 # Setup method for ML model testing
 
 install packages:
@@ -8,7 +5,10 @@ install packages:
 pip install -r requirments.txt
 ```
 
-run code:
+open jupyter notebook
 ``` bash
-python DM_developing.py
+jupyter notebook
 ```
+
+open test_DM_model.ipynb to play with the data.
+
