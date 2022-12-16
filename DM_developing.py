@@ -141,6 +141,11 @@ def stress_model(features):
     else:
         return hrv_score
 
+def filter_valid(features):
+    df = pd.DataFrame(features)
+    df.loc[df['valid']==0, :] = np.nan
+    return df.to_dict('list')
+
 def health_model(features):
     stress_health_score = lambda x: linear_score_model(x, (15, 100), (70, 0))
     # HR socre, take the min hr from hr series, when hr smaller than 50, hr_score is 100
@@ -179,7 +184,8 @@ def health_model(features):
     daily_info["health_blood_pressure"] = take_nonzero_mean(features['blood_pressure'])
     # health socre calculated by mean the stress score and hr score
     daily_info["health_score"] = int(np.mean( [ stress_health_score(stress_mean), hr_score(daily_info["health_hr"])  ] ) )
-    return features, daily_info
+    
+    return filter_valid(features), daily_info
 
 def inplace_dict_keys(input_dict, sel_keys, output_keys):
     for old_key, new_key in zip(sel_keys,output_keys):
@@ -233,7 +239,7 @@ def data_process(ring_data_dict, process_type = 'sleep' ):
         ]
     elif process_type == 'health':
         features = process(ring_data_dict)
-        detail_keys = ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T']
+        detail_keys = ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T','valid']
         # calculate daily info based on features
         features, daily_info = health_model(time_filter_feature( features, is_sleep = False))
         daily_keys = [
@@ -655,9 +661,17 @@ def convert_to_ML_feature(db_features):
     ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
     return ring_raw_data.to_dict('list')
 
-if __name__ == "__main__":
+def change_to_local_time(df,timedelta = 540):
+    import datetime
+    tz_info = datetime.timezone(datetime.timedelta(minutes=timedelta))
+    iso_time_str = lambda df_series: df_series.apply(lambda d: pd.Timestamp(d, tz=datetime.timezone.utc).replace(microsecond=0).tz_convert(tz_info).isoformat()) 
+    df['time'] = iso_time_str(df['time'])
+    return df
 
-    db_raw_data = pd.read_csv( "test_df.csv")
+if __name__ == "__main__":
+    db_raw_data = pd.read_csv( "demo_data/user_1088.csv")
+    db_raw_data = db_raw_data.query('time>=\'2022-11-17 11:00:00+0000\' and time<\'2022-11-18 14:59:00+0000\'')
+    db_raw_data = change_to_local_time(db_raw_data)
     db_raw_data['wearing'] = 1
     db_raw_data['sleep_f'] = 1
     features = convert_to_ML_feature(db_raw_data)
@@ -677,5 +691,5 @@ if __name__ == "__main__":
     daily_info['qol_score'] = int(np.mean( [daily_info['sleep_score'],daily_info['activity_score'], daily_info['health_score']])) 
 
     print(daily_info)
-    pd.DataFrame(sleep_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
+    pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
     plt.show()
