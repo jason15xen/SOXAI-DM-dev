@@ -109,7 +109,7 @@ def activity_model(features):
     daily_info['activity_score'] = actvity_socore
     daily_info['activity_steps'] = total_steps
     daily_info['activity_calories'] = total_calories
-    return features, daily_info
+    return filter_valid(features), daily_info
 
 def stress_model(features):
     
@@ -141,9 +141,10 @@ def stress_model(features):
     else:
         return hrv_score
 
-def filter_valid(features):
+def filter_valid(features):  
     df = pd.DataFrame(features)
-    df.loc[df['valid']==0, :] = np.nan
+    # fill nan into columns except time column   
+    df.loc[df['valid'] ==0, df.columns != 'time'] = np.NaN
     return df.to_dict('list')
 
 def health_model(features):
