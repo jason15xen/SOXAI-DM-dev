@@ -670,11 +670,11 @@ def change_to_local_time(df,timedelta = 540):
     return df
 
 if __name__ == "__main__":
-    db_raw_data = pd.read_csv( "demo_data/user_1088.csv")
-    db_raw_data = db_raw_data.query('time>=\'2022-11-17 11:00:00+0000\' and time<\'2022-11-18 14:59:00+0000\'')
+    db_raw_data = pd.read_csv( "demo_data/user_233.csv")
+    db_raw_data = db_raw_data.query('time>=\'2022-10-27 11:00:00+0000\' and time<\'2022-10-28 14:00:00+0000\'')
     db_raw_data = change_to_local_time(db_raw_data)
-    db_raw_data['wearing'] = 1
-    db_raw_data['sleep_f'] = 1
+    # db_raw_data['wearing'] = 1
+    # db_raw_data['sleep_f'] = 1
     features = convert_to_ML_feature(db_raw_data)
 
     daily_info = {}
