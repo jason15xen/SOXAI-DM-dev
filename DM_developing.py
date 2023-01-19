@@ -677,6 +677,10 @@ if __name__ == "__main__":
     # db_raw_data['sleep_f'] = 1
     features = convert_to_ML_feature(db_raw_data)
 
+    feature_preprocess = data_process(features,'feature')
+    plot_data(feature_preprocess)
+    # daily_info.update(sleep_data['daily_info'])
+
     daily_info = {}
     # TODO: sleep processing time range is 0-24
     sleep_data = data_process(features,'sleep')
