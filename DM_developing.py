@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.cluster import KMeans
 import matplotlib.dates as mdates
 import numpy as np
+from scipy import interpolate
 
 
 def plot_data(data, title=""):
@@ -100,18 +101,47 @@ def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
 #     plt.plot(step_arr,list(map(activity_socre,step_arr)))
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 
+def cal_activity_score_by_step(steps, target_value=10000):
+    lower_threshold = target_value*0.2
+    upper_threshold = target_value*2
+    if steps is None:
+        return 0
+    if steps < lower_threshold:
+        return linear_score_model(steps, (0, 0), (lower_threshold, 10))
+    elif steps >= lower_threshold and steps < target_value:
+        return linear_score_model(steps, (lower_threshold, 10), (target_value, 80))
+    elif steps >= target_value and steps < upper_threshold:
+        return linear_score_model(steps, (target_value, 80), (upper_threshold, 99))
+    else:
+        return 100
+    # return linear_score_model(steps, (2000, 10), (target_value, max_score))
 
-def activity_model(features):
-    filt_step_by_amount = lambda x: 0 if x < 150 else x
+def steps_to_kcal(total_steps, weight=70):
+    if total_steps < 0:
+        return 0
+    weight_x = [45,55,64,73,82,91,100,114,125,136]
+    kcal_y =   [0.028,0.032,0.038,0.045,0.049,0.055,0.060,0.068,0.075,0.082]
+    interpolate_func = interpolate.interp1d(weight_x, kcal_y, kind='linear', fill_value='extrapolate')
+    return round(total_steps * interpolate_func(weight),1)
+
+def activity_model(features, user_info:dict):
+    target_step = 10000
+    user_weight = 70
+    if user_info is not None:
+        if 'step_goal' in user_info.keys() and user_info['step_goal'] is not None:
+            target_step = int(user_info['step_goal'])
+        if 'weight' in user_info.keys() and user_info['weight'] is not None:
+            user_weight = int(user_info['weight'])
+    target_step = 10000  # fix target step doesn't change with user's setting
+
+    filt_step_by_amount = lambda x: 0 if x < 80 else x
     features['steps'] = list(map(filt_step_by_amount, features['steps']))
     total_steps = np.sum(features['steps'])
-    calorie_conv = lambda x: int(0.04 * x if x > 5 else 0)
+    calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
     features['calorie'] = list(map(calorie_conv, np.array(features['steps'])))
     total_calories = np.sum(features['calorie'])
     daily_info = {}
-    actvity_socore = linear_score_model(total_steps, (2000, 10), (10000, 80))
-    if actvity_socore > 79:
-        actvity_socore = linear_score_model(total_steps, (10000, 80), (20000, 100))
+    actvity_socore = cal_activity_score_by_step(total_steps, target_step)
     daily_info['activity_score'] = actvity_socore
     daily_info['activity_steps'] = total_steps
     daily_info['activity_calories'] = total_calories
@@ -208,7 +238,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
             input_dict[new_key] = input_dict.pop(old_key)
     return {key: input_dict[key] for key in output_keys}
 
-def data_process(ring_data_dict, process_type='sleep'):
+def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
     """interface for processing the ring raw data,
 
     Args:
@@ -250,7 +280,7 @@ def data_process(ring_data_dict, process_type='sleep'):
         features = process(ring_data_dict)
         detail_keys = ['time', 'actigraph', 'calorie', 'steps']
         # calculate daily info based on features
-        features, daily_info = activity_model(time_filter_feature(features, is_sleep=False))
+        features, daily_info = activity_model(time_filter_feature(features, is_sleep=False),user_info=user_info)
         daily_keys = [
             "activity_score",
             "activity_calories",
@@ -278,7 +308,7 @@ def data_process(ring_data_dict, process_type='sleep'):
 
 
 def sleep_model(features_input_dict, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
-                cluster_interval=2):
+                cluster_interval=3):
     # features is a 2D array, get each features according to the key index, using dictionary should be better
     time_feature = features_input_dict['time']
     sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -831,7 +861,7 @@ if __name__ == "__main__":
 
     # New influx db data preprocessing with one function, please download the csv file from influx db first
     feature_list = get_influx_db_feature("demo_data/soxai_app_233.csv", ['2023-01-31', '2023-02-01'], 540)
-    features = feature_list['2023-01-31']
+    features = feature_list['2023-02-01']
 
     daily_info = {}
     # TODO: sleep processing time range is 0-24
@@ -845,7 +875,8 @@ if __name__ == "__main__":
     plot_data(health_data)
     daily_info.update(health_data['daily_info'])
 
-    act_data = data_process(features, 'activity')
+    user_info = {'step_goal':3000 ,'weight':100}
+    act_data = data_process(features, 'activity', user_info)
     plot_data(act_data)
     daily_info.update(act_data['daily_info'])
 
