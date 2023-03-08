@@ -101,9 +101,10 @@ def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
 #     plt.plot(step_arr,list(map(activity_socre,step_arr)))
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 
+
 def cal_activity_score_by_step(steps, target_value=10000):
-    lower_threshold = target_value*0.2
-    upper_threshold = target_value*2
+    lower_threshold = target_value * 0.2
+    upper_threshold = target_value * 2
     if steps is None:
         return 0
     if steps < lower_threshold:
@@ -116,15 +117,17 @@ def cal_activity_score_by_step(steps, target_value=10000):
         return 100
     # return linear_score_model(steps, (2000, 10), (target_value, max_score))
 
+
 def steps_to_kcal(total_steps, weight=70):
     if total_steps < 0:
         return 0
-    weight_x = [45,55,64,73,82,91,100,114,125,136]
-    kcal_y =   [0.028,0.032,0.038,0.045,0.049,0.055,0.060,0.068,0.075,0.082]
+    weight_x = [45, 55, 64, 73, 82, 91, 100, 114, 125, 136]
+    kcal_y = [0.028, 0.032, 0.038, 0.045, 0.049, 0.055, 0.060, 0.068, 0.075, 0.082]
     interpolate_func = interpolate.interp1d(weight_x, kcal_y, kind='linear', fill_value='extrapolate')
-    return round(total_steps * interpolate_func(weight),1)
+    return round(total_steps * interpolate_func(weight), 1)
 
-def activity_model(features, user_info:dict):
+
+def activity_model(features, user_info: dict):
     target_step = 10000
     user_weight = 70
     if user_info is not None:
@@ -171,8 +174,8 @@ def stress_model(features):
         lf_hf_stress = apply_func_on(lfhf_stress_score, lf_hf_stable)
         features['lf_hf'] = lf_hf_stress
         # if lf_hf is amost zero, then stress value doesn't affect by lf_hf, else it will influence stress value
-        lower_part = lambda x: linear_score_model( x, (0, 0), (100, 40))
-        upper_part = lambda x: linear_score_model( x, (0, 0), (100, 60))
+        lower_part = lambda x: linear_score_model(x, (0, 0), (100, 40))
+        upper_part = lambda x: linear_score_model(x, (0, 0), (100, 60))
         stress = np.array(apply_func_on(lower_part, lf_hf_stress)) + np.array(apply_func_on(upper_part, hrv_score))
         # stress = np.mean([0.8 * np.array(lf_hf_stress), 1.0 * np.array(hrv_score)], axis=0, dtype=int)
         features['stress'] = stress
@@ -238,7 +241,8 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
             input_dict[new_key] = input_dict.pop(old_key)
     return {key: input_dict[key] for key in output_keys}
 
-def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
+
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
     """interface for processing the ring raw data,
 
     Args:
@@ -280,7 +284,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
         features = process(ring_data_dict)
         detail_keys = ['time', 'actigraph', 'calorie', 'steps']
         # calculate daily info based on features
-        features, daily_info = activity_model(time_filter_feature(features, is_sleep=False),user_info=user_info)
+        features, daily_info = activity_model(time_filter_feature(features, is_sleep=False), user_info=user_info)
         daily_keys = [
             "activity_score",
             "activity_calories",
@@ -308,11 +312,13 @@ def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
 
 
 def sleep_model(features_input_dict, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
-                cluster_interval=3):
+                cluster_interval=3,
+                minimum_sleep_time=15,
+                ):
     # features is a 2D array, get each features according to the key index, using dictionary should be better
     time_feature = features_input_dict['time']
     sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
-    sleep_stage_features_out = sleep_time_features.copy()  # for output the sleep prediction
+    sleep_stage_features_out = [-1] * len(time_feature)  # for output the sleep prediction
     HR_features = features_input_dict['hr_mean']
     HRv_features = features_input_dict['hrv_mean']
     temperature_features = features_input_dict['T']
@@ -398,28 +404,11 @@ def sleep_model(features_input_dict, sleep_latency, n_class=4, classify_features
                 # sleep_time_features[k] = 0
 
             if (not sleep_start) and sleep_start_last:  # if it is changing from sleep to awake
-                # already removed the time during latency time
-                if len(sleep_features) > n_class:
-                    if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 > 30:
-                        stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
-                        # calculate the total sleep time from raw data
-                        sleep_time_window = 0
-                        # print(f"len(sleep_features): {len(sleep_features)}")
-                        for n in range(len(sleep_features)):
-                            sleep_time_window += sleep_time_features[sleep_index[n]]
-                            # print(f"sleep time {sleep_time_features[sleep_index[n]]}")
-                        # print(f"sleep time: {sleep_time_window}")
-
-                        for n in range(len(stages_classified)):
-                            # sleep_time_features[sleep_index[n]] = stages_classified[n]
-                            sleep_stage_features_out[sleep_index[n]] = stages_classified[n]  # save the analysis results
-
-                        sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_time_window])
-                    sleep_features = []
-                    sleep_index = []
-                else:
-                    sleep_features = []
-                    sleep_index = []
+                if (time_feature[sleep_index[-1]] - time_feature[
+                    sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+                    sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
+                sleep_features = []
+                sleep_index = []
 
             sleep_start_last = sleep_start
 
@@ -427,113 +416,122 @@ def sleep_model(features_input_dict, sleep_latency, n_class=4, classify_features
             sleep_count_plot[1].append(sleep_start)
             wake_count_plot[0].append(awake_count)
 
-    if len(sleep_features) > n_class:
-        if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 > 30:
-            stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
-            # calculate the total sleep time from raw data
-            sleep_time_window = 0
-            for n in range(len(stages_classified)):
-                sleep_time_window += sleep_time_features[n]
-
-            for n in range(len(stages_classified)):
-                sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
-            sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_time_window])
+    if len(sleep_index) >= 2:
+        if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+            sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
 
     if len(sleep_trip_index) > 0:
-
         sleep_cluster = []
         current_cluster = [0, 0, 0]
+
         # Get the cluster information
         for i, k in enumerate(sleep_trip_index):
             # For analyzing the first sleep trip
-            print(f"sleep cluster: {sleep_cluster}, current cluster: {current_cluster}, {current_cluster[0] == 0}")
             if current_cluster[0] == 0:
-                current_cluster[0] = k[0]
-                current_cluster[1] = k[1]
-                current_cluster[2] = math.floor((time_feature[k[1]] - time_feature[k[0]]).total_seconds() / 60)
-                print(f"sleep cluster: {sleep_cluster}, current cluster: {current_cluster}")
+                current_cluster = k.copy()
             else:
-                print(
-                    f"interval: {math.floor((time_feature[k[0]] - time_feature[current_cluster[1]]).total_seconds() / 60)} {math.floor((time_feature[k[0]] - time_feature[current_cluster[1]]).total_seconds() / 60) < 60 * cluster_interval}")
                 if math.floor((time_feature[k[0]] - time_feature[current_cluster[
                     1]]).total_seconds() / 60) < 60 * cluster_interval:  # successive interval less than 2 hours
                     current_cluster[1] = k[1]
-                    current_cluster[2] = current_cluster[2] + math.floor(
-                        (time_feature[k[1]] - time_feature[k[0]]).total_seconds() / 60)
+                    current_cluster[2] += k[2]
+                    current_cluster[3] += k[3]
                 else:
-                    print(f"Updating sleep cluster: {sleep_cluster}, current cluster: {current_cluster}")
                     sleep_cluster.append(current_cluster.copy())
-                    print(f"Updating sleep cluster: {sleep_cluster}, current cluster: {current_cluster}")
                     # reset the temporary buffer to current sleep trip
-                    current_cluster[0] = k[0]
-                    current_cluster[1] = k[1]
-                    current_cluster[2] = math.floor((time_feature[k[1]] - time_feature[k[0]]).total_seconds() / 60)
-        print(f"remaining cluster: {current_cluster[0] > 0}, current cluster: {current_cluster}")
+                    current_cluster = k.copy()
         if current_cluster[0] > 0:
             sleep_cluster.append(current_cluster.copy())
-        print(f"Updating sleep cluster: {sleep_cluster}, current cluster: {current_cluster}")
-        sleep_cluster_sorted = sorted(sleep_cluster, key=lambda x: x[2], reverse=True)
+        sleep_cluster_sorted = sorted(sleep_cluster, key=lambda x: x[1] - x[0], reverse=True)
         # Finished clustering
 
         # 1.  Only output the longest sleep
         sleep_out_trip = sleep_cluster_sorted[0]
-        try:
-            time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
-            HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
-            HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
-            sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [
-                -1]
-        except:
-            time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-            HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-            HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-            sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+        stage_predict = sleep_KMean(sleep_out_trip[3], n=n_class, classify_features=classify_features)
+        for ii, index in enumerate(sleep_out_trip[2]):
+            sleep_stage_features_out[index] = stage_predict[ii]
 
-        try:
-            start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(
-                minutes=sleep_time_features[sleep_out_trip[0] - 2])
-        except:
-            start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(
-                minutes=sleep_time_features[sleep_out_trip[0]])
-
-        try:
-            end_time_trip = time_feature[sleep_out_trip[1]] - timedelta(
-                minutes=sleep_time_features[sleep_out_trip[1]])
-        except:
-            end_time_trip = time_feature[sleep_out_trip[1]] - timedelta(minutes=sleep_time_features[sleep_out_trip[1]])
-
-        total_sleep_time = round((end_time_trip - start_time_trip).total_seconds() / 60)
-        REM_time = sum(
-            [sleep_time_features[kk] if sleep_stage_features_out[kk] == 0 else 0 for kk in
-             range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
-        n1_time = sum(
-            [sleep_time_features[kk] if sleep_stage_features_out[kk] == 1 else 0 for kk in
-             range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
-        n2_time = sum(
-            [sleep_time_features[kk] if sleep_stage_features_out[kk] == 2 else 0 for kk in
-             range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
-        n3_time = sum(
-            [sleep_time_features[kk] if sleep_stage_features_out[kk] == 3 else 0 for kk in
-             range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
-
-        # 2.  Get the nap information if there is nap
-        nap_total_time = 0
-        if len(sleep_cluster_sorted) > 1:
-            nap_trip = sleep_cluster_sorted[1]
-            try:
-                nap_start_time_trip = time_feature[nap_trip[0]] - timedelta(
-                    minutes=sleep_time_features[nap_trip[0] - 2])
-            except:
-                nap_start_time_trip = time_feature[nap_trip[0]] - timedelta(
-                    minutes=sleep_time_features[nap_trip[0]])
+        # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
+        if len(sleep_out_trip[2]) <= 6:
+            detail_out = {
+                "time": [],
+                "hr_mean": [],
+                "hrv_mean": [],
+                "sleep": [],
+            }
+            daily_out = {
+                "start_time": None,
+                "end_time": None,
+                "total_sleep_time": 0,
+                "REM_time": 0,
+                "n1_time": 0,
+                "n2_time": 0,
+                "n3_time": 0,
+                "sleep_score": 0,
+                "efficiency": 0,
+                "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
+            }
+            return detail_out, daily_out
+        else:
 
             try:
-                nap_end_time_trip = time_feature[nap_trip[1]] - timedelta(
-                    minutes=sleep_time_features[nap_trip[1]])
+                time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[
+                                                         sleep_out_trip[0]:sleep_out_trip[1]] + [
+                                                  -1]
             except:
-                nap_end_time_trip = time_feature[nap_trip[1]] - timedelta(
-                    minutes=sleep_time_features[nap_trip[1]])
-            nap_total_time = round((nap_end_time_trip - nap_start_time_trip).total_seconds() / 60)
+                time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+
+            try:
+                start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(
+                    minutes=sleep_time_features[sleep_out_trip[0] - 2])
+            except:
+                start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(
+                    minutes=sleep_time_features[sleep_out_trip[0]])
+
+            try:
+                end_time_trip = time_feature[sleep_out_trip[1]] - timedelta(
+                    minutes=sleep_time_features[sleep_out_trip[1]])
+            except:
+                end_time_trip = time_feature[sleep_out_trip[1]] - timedelta(
+                    minutes=sleep_time_features[sleep_out_trip[1]])
+
+            total_sleep_time = round((end_time_trip - start_time_trip).total_seconds() / 60)
+            REM_time = sum(
+                [sleep_time_features[kk] if sleep_stage_features_out[kk] == 0 else 0 for kk in
+                 range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+            n1_time = sum(
+                [sleep_time_features[kk] if sleep_stage_features_out[kk] == 1 else 0 for kk in
+                 range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+            n2_time = sum(
+                [sleep_time_features[kk] if sleep_stage_features_out[kk] == 2 else 0 for kk in
+                 range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+            n3_time = sum(
+                [sleep_time_features[kk] if sleep_stage_features_out[kk] == 3 else 0 for kk in
+                 range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+
+            # 2.  Get the nap information if there is nap
+            nap_total_time = 0
+            if len(sleep_cluster_sorted) > 1:
+                nap_trip = sleep_cluster_sorted[1]
+                try:
+                    nap_start_time_trip = time_feature[nap_trip[0]] - timedelta(
+                        minutes=sleep_time_features[nap_trip[0] - 2])
+                except:
+                    nap_start_time_trip = time_feature[nap_trip[0]] - timedelta(
+                        minutes=sleep_time_features[nap_trip[0]])
+
+                try:
+                    nap_end_time_trip = time_feature[nap_trip[1]] - timedelta(
+                        minutes=sleep_time_features[nap_trip[1]])
+                except:
+                    nap_end_time_trip = time_feature[nap_trip[1]] - timedelta(
+                        minutes=sleep_time_features[nap_trip[1]])
+                nap_total_time = round((nap_end_time_trip - nap_start_time_trip).total_seconds() / 60)
 
         detail_out = {
             "time": time_feature_output,
@@ -753,7 +751,7 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
                 factor = (0.2 - 1) * percent + 1
                 np_data[j, i] = factor * np_data[j, i]
         if normalization:
-            if(max(np_data[:, i])>0):
+            if (max(np_data[:, i]) > 0):
                 np_data[:, i] = (np_data[:, i] - min(np_data[:, i])) / max(np_data[:, i])
 
     clustering = KMeans(n_clusters=n, random_state=100)
@@ -773,16 +771,16 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
     return array_sleep_stage
 
 
-
-
-
 def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
-        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f', 'chg', 'lf_hf']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg', 'lf_hf']
+        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg', 'lf_hf']
+        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
+                           'lf_hf']
     else:
-        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f', 'chg']
+        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
     rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
         columns=dict(zip(select_features, output_feature_names)))
@@ -798,6 +796,7 @@ def change_to_local_time(df, timedelta=540):
     df['time'] = iso_time_str(df['time'])
     return df
 
+
 def generate_query_range(day_list, time_zone_offset_mins):
     # input: day_list: a list of day string in the format of 'YYYY-MM-DD'
     #        time_zone_offset_mins: the time zone offset in minutes
@@ -808,9 +807,11 @@ def generate_query_range(day_list, time_zone_offset_mins):
     if isinstance(day_list, str):
         day_list = [day_list]
     tz_info = datetime.timezone(datetime.timedelta(minutes=time_zone_offset_mins))
-    offset_local_time = lambda day, offset: pd.Timestamp(day, tz=tz_info) + pd.Timedelta( offset )
-    query_range = [(offset_local_time(one_day, '-4h').isoformat(),offset_local_time(one_day, '+23h59m').isoformat())for one_day in day_list]
+    offset_local_time = lambda day, offset: pd.Timestamp(day, tz=tz_info) + pd.Timedelta(offset)
+    query_range = [(offset_local_time(one_day, '-4h').isoformat(), offset_local_time(one_day, '+23h59m').isoformat())
+                   for one_day in day_list]
     return query_range
+
 
 def spilt_df_with_day_list(df, day_list, time_zone_offset_mins, to_feature_list=False):
     # input: df: a dataframe with a column named 'time'
@@ -823,12 +824,14 @@ def spilt_df_with_day_list(df, day_list, time_zone_offset_mins, to_feature_list=
         return None
     for i in range(len(query_range)):
         print('queried df with time range:', query_range[i])
-        one_df = df.query('time>=\'{}\' and time<\'{}\''.format(query_range[i][0], query_range[i][1])).copy().reset_index(drop=True)
+        one_df = df.query(
+            'time>=\'{}\' and time<\'{}\''.format(query_range[i][0], query_range[i][1])).copy().reset_index(drop=True)
         if to_feature_list:
             df_list[day_list[i]] = one_df.to_dict('list')
         else:
             df_list[day_list[i]] = one_df
     return df_list
+
 
 def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
     time_zone_mins = local_time_zone_minus
@@ -837,7 +840,7 @@ def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
     df = change_to_local_time(df, time_zone_mins)
     df_list = spilt_df_with_day_list(df, day_list, time_zone_mins, to_feature_list=True)
     return df_list
-    
+
     # features = df_list['2023-01-31'].to_dict('list')
 
 
@@ -875,7 +878,7 @@ if __name__ == "__main__":
     plot_data(health_data)
     daily_info.update(health_data['daily_info'])
 
-    user_info = {'step_goal':3000 ,'weight':100}
+    user_info = {'step_goal': 3000, 'weight': 100}
     act_data = data_process(features, 'activity', user_info)
     plot_data(act_data)
     daily_info.update(act_data['daily_info'])
