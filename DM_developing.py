@@ -863,6 +863,10 @@ if __name__ == "__main__":
     feature_list = get_influx_db_feature("demo_data/soxai_app_233.csv", ['2023-01-31', '2023-02-01'], 540)
     features = feature_list['2023-02-01']
 
+    # Another example 
+    # feature_list = get_influx_db_feature("demo_data/OZhZ0PH5ELQXvcHQGbFeTM3aV3H2.csv", [ '2023-02-22', '2023-02-23'], 540)
+    # features = feature_list['2023-02-22']
+
     daily_info = {}
     # TODO: sleep processing time range is 0-24
     plot_data(data_process(features, 'feature'))
