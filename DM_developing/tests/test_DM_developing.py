@@ -5,16 +5,16 @@ from DM_developing import get_influx_db_feature
 def test_get_influx_db_feature():
   # Check the time range extracted.
   # From the day before 20:00:00(just time incloded) to the day 23:59:00(just time not included) is extracted.
-  params = get_influx_db_feature("DM_developing/test/csv/test_data.csv", ['2022-11-03'], 60)
+  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 60)
   assert params == dict_boundary_check
 
   # No data extracted.
-  params = get_influx_db_feature("DM_developing/test/csv/test_data.csv", ['2022-10-16', '2022-10-17', '2022-10-18'], 60)
+  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16', '2022-10-17', '2022-10-18'], 60)
   assert params == dict_no_extracted
 
   # Feature param hv not in csv file.
   with pytest.raises(KeyError):
-    get_influx_db_feature("DM_developing/test/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
+    get_influx_db_feature("DM_developing/tests/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
 
 # Result dicts.
 dict_boundary_check = {
