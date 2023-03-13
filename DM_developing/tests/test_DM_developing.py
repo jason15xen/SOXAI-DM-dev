@@ -3,23 +3,43 @@ from DM_developing import get_influx_db_feature
 
 # Check csv data is properly processed to ML features.
 def test_get_influx_db_feature():
-  # Check the time range extracted.
+  # Check extracted time range.
   # From the day before 20:00:00(just time incloded) to the day 23:59:00(just time not included) is extracted.
   params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 60)
-  assert params == dict_boundary_check
+  assert params == dict_time_boundary_check
 
-  # No data extracted.
+  # Time Difference is changed, and extracted time range changes.
+  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 600)
+  assert params == dict_time_difference_10h
+
+  # Time is out of range.
   params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16', '2022-10-17', '2022-10-18'], 60)
   assert params == dict_no_extracted
+
+  # Time Difference boundary ok.
+  get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], 1439)
+
+  # Max time difference is 24h.
+  with pytest.raises(ValueError):
+    get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], 1440)
+
+  with pytest.raises(ValueError):
+    get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], -1440)
 
   # Feature param hv not in csv file.
   with pytest.raises(KeyError):
     get_influx_db_feature("DM_developing/tests/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
 
 # Result dicts.
-dict_boundary_check = {
+dict_time_boundary_check = {
   '2022-11-03': {
     'time': ['2022-11-02T20:00:00+01:00', '2022-11-03T01:00:00+01:00', '2022-11-03T23:58:59+01:00'], 'hr': [56.0, 56.0, 0.0], 'hrv': [39.0, 49.0, 0.0], 'r': [0.73, 0.87, 0.0], 'dc': [11000.0, 10000.0, 2000.0], 'zc': [90, 0, 0], 'steps': [0, 0, 0], 'actI': [0, 0, 0], 'T': [35.4375, 35.1875, 35.5625], 'sleep_f': [5, 4, 5], 'wearing': [1, 1, 1], 'chg': [0, 0, 0], 'lf_hf': [0.0, 0.0, 0.0]
+  }
+}
+
+dict_time_difference_10h = {
+  '2022-11-03': {
+    'time': ['2022-11-03T04:59:59+10:00', '2022-11-03T05:00:00+10:00', '2022-11-03T10:00:00+10:00'], 'hr': [60.0, 56.0, 56.0], 'hrv': [52.0, 39.0, 49.0], 'r': [0.0, 0.73, 0.87], 'dc': [5000.0, 11000.0, 10000.0], 'zc': [8, 90, 0], 'steps': [0, 0, 0], 'actI': [0, 0, 0], 'T': [36.0625, 35.4375, 35.1875], 'sleep_f': [5, 5, 4], 'wearing': [1, 1, 1], 'chg': [0, 0, 0], 'lf_hf': [0.0, 0.0, 0.0]
   }
 }
 
