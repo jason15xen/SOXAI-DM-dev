@@ -867,8 +867,12 @@ if __name__ == "__main__":
     # features = df_list['2023-01-31'].to_dict('list')
 
     # New influx db data preprocessing with one function, please download the csv file from influx db first
-    feature_list = get_influx_db_feature("demo_data/soxai_app_233.csv", ['2023-01-31', '2023-02-01'], 540)
-    features = feature_list['2023-02-01']
+    # New influx db data preprocessing with one function, please download the csv file from influx db first
+    query_id = 'soxai_app_17'
+    query_date = '2023-03-10'
+    query_last_date = (pd.to_datetime(query_date) - pd.Timedelta(days=1)).strftime('%Y-%m-%d')
+    feature_list = get_influx_db_feature(f"demo_data/{query_id}.csv", [query_last_date, query_date], 540)
+    features = feature_list[query_date]
 
     daily_info = {}
     # TODO: sleep processing time range is 0-24
@@ -882,8 +886,7 @@ if __name__ == "__main__":
     plot_data(health_data)
     daily_info.update(health_data['daily_info'])
 
-    user_info = {'step_goal': 3000, 'weight': 100}
-    act_data = data_process(features, 'activity', user_info)
+    act_data = data_process(features, 'activity')
     plot_data(act_data)
     daily_info.update(act_data['daily_info'])
 
