@@ -654,6 +654,11 @@ def smooth(time, data, window_time=10):
     data_max = []
     data_min = []
 
+    data_df = pd.DataFrame({'time':time, 'data': data})
+    data_df['data'] = data_df['data'].replace(0, np.nan)
+    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both')
+    data = data_df['data'].tolist()
+
     num_data = len(data)
     data_mean.append(data[0])
     data_min.append(data[0])
