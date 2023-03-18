@@ -13,7 +13,7 @@ test_num = {
     'health': 0,
 }
 
-user_info = { 'step_goal': 3000 , 'weight': 100 }
+user_info = {'step_goal': 3000 , 'weight': 100}
 
 # Load json files.
 for kind in test_num.keys():
@@ -90,6 +90,8 @@ def test_activity():
     for key in detail_keys['activity']:
         if key == "time":
             continue
+        for item in data_process(json_process_3, 'activity', user_info)['detail'][key][:4]:
+            assert np.isnan(item) == True
         for item in data_process(json_process_3, 'activity', user_info)['detail'][key][4:]:
             assert np.isnan(item) == False
 
@@ -130,5 +132,7 @@ def test_health():
     for key in detail_keys['health']:
         if key == "time":
             continue
+        for item in data_process(json_process_3, 'health', user_info)['detail'][key][:4]:
+            assert np.isnan(item) == True
         for item in data_process(json_process_3, 'health', user_info)['detail'][key][4:]:
             assert np.isnan(item) == False

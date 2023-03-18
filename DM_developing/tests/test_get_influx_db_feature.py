@@ -3,7 +3,7 @@ from DM_developing import get_influx_db_feature
 
 # Check csv data is properly processed to ML features.
 def test_get_influx_db_feature():
-  # Check extracted time range.
+  # Confirm extracted time range.
   # From the day before 20:00:00(just time incloded) to the day 23:59:00(just time not included) is extracted.
   params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 60)
   assert params == dict_time_boundary_check
