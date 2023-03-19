@@ -60,6 +60,10 @@ def test_data():
     assert list(data_process(json_data_2, 'health')['daily_info'].keys()) == daily_info_keys['health']
     assert list(data_process(json_data_2, 'sleep')['daily_info'].keys()) == daily_info_keys['sleep']
 
+    # Check sleep model's output. 
+    assert data_process(json_data_2, 'sleep')['daily_info']['sleep_start_time'] is None
+    assert data_process(json_data_2, 'sleep')['daily_info']['sleep_end_time'] is None
+
     # Empty data.
     for kind in model_kinds:
         with pytest.raises(IndexError):
