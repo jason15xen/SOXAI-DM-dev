@@ -48,4 +48,3 @@ def main():
     # print(daily_info)
     # pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
     plt.show()
-    plt.savefig('figure01.jpg')
