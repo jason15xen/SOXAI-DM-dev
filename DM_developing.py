@@ -209,9 +209,10 @@ def health_model(features):
     # stress smaller than 15 is 100, stress bigger than 70 score is 15
     take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
     take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x)[np.nonzero(x)])
-    take_nonzero_float = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
+    take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
     stress_arr = stress_model(features)
     stress_mean, stress_max, stress_min = smooth(features['time'], stress_arr, 15)
+    features['spo2_mean'] = interp_zero(features['spo2_mean'])
     features['spo2_100'] = apply_func_on(spo2_cal, features['spo2_mean'])
     features['spo2_100'] = interp_zero(features['spo2_100'])
     features['T'] = apply_func_on(temp_filter, features['T'])
@@ -872,9 +873,8 @@ if __name__ == "__main__":
     # features = df_list['2023-01-31'].to_dict('list')
 
     # New influx db data preprocessing with one function, please download the csv file from influx db first
-    # New influx db data preprocessing with one function, please download the csv file from influx db first
-    query_id = 'soxai_app_17'
-    query_date = '2023-03-10'
+    query_id = 'soxai_app_233'
+    query_date = '2023-03-18'
     query_last_date = (pd.to_datetime(query_date) - pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     feature_list = get_influx_db_feature(f"demo_data/{query_id}.csv", [query_last_date, query_date], 540)
     features = feature_list[query_date]
