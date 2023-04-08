@@ -32,8 +32,8 @@ class ActivityModel(BaseModel):
         return filter_valid(features), daily_info
     
     @BaseModel.common_process
-    def activity_calculation_from_csv(features, user_info: dict):
-        return ActivityModel.activity_model(features, user_info)
+    def activity_calculation_from_csv(features, user_info: dict = None):
+        return ActivityModel.activity_calculation(features, user_info)
 
 
 def cal_activity_score_by_step(steps, target_value=10000):
