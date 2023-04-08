@@ -1,23 +1,31 @@
-import math
 from datetime import datetime, timedelta, timezone
-import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.cluster import KMeans
-import matplotlib.dates as mdates
 import numpy as np
-import json
-from scipy import interpolate
-from .sleep_model import sleep_model
-from .activity_model import activity_model
-from .health_model import health_model
 
+
+detail_keys_dict = { 
+    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min',
+                'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf'],
+    'activity': ['time', 'actigraph', 'calorie', 'steps'],
+    'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'sleep']
+}
+
+daily_keys_dict = {
+    'feature': [],
+    'activity': ['activity_score', 'activity_calories', 'activity_steps'],
+    'health': ['health_score', 'health_hr', 'health_hrv', 'health_stress', 'health_spo2', 'health_temperature',
+               'health_blood_pressure'],
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time',
+              'sleep_n3_time', 'sleep_score', 'sleep_nap_time']
+}
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 
 
 def plot_data(data, title=""):
     import matplotlib.pyplot as plt
-    import matplotlib.dates as mdates
+    # import matplotlib.dates as mdates
     pd.options.plotting.backend = "matplotlib"
     pd.DataFrame(data['detail']).plot(style='.-', x='time', subplots=True, figsize=(12, 8), title=title)
     daily_info = data['daily_info']
@@ -122,7 +130,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     return {key: input_dict[key] for key in output_keys}
 
 
-def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
     """interface for processing the ring raw data,
 
     Args:
@@ -133,57 +141,31 @@ def data_process(ring_data_dict, process_type='sleep', user_info:dict=None):
         dict: include 'detail' and 'daily_info' keys, detail include extracted features include time series,
                       'daily_info' include summarized data,
     """
+    from .sleep_model import SleepModel
+    from .activity_model import ActivityModel
+    from .health_model import HealthModel
+    
+    detail_keys = detail_keys_dict[process_type]
+    daily_keys = daily_keys_dict[process_type]
+    process_type_list = detail_keys_dict.keys()
+    if process_type in process_type_list:
+        features = process(ring_data_dict)
     if process_type == 'sleep':
-        features_pre = process(ring_data_dict)
         # calculate daily info based on features
-        features, daily_info = sleep_model(time_filter_feature(features_pre, is_sleep=True), sleep_latency=10,
-                                           n_class=4, )
-        detail_keys = ['time', 'hr_mean', 'hrv_mean', 'sleep', ]
+        features, daily_info = SleepModel.sleep_calculation(time_filter_feature(features, is_sleep=True), sleep_latency=10,
+                                           n_class=4)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
                       "sleep_score", "nap_time"]
-        daily_keys = [
-            "sleep_start_time",
-            "sleep_end_time",
-            "sleep_total_time",
-            "sleep_rem_time",
-            "sleep_n1_time",
-            "sleep_n2_time",
-            "sleep_n3_time",
-            "sleep_score",
-            "sleep_nap_time"
-        ]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
-        features = process(ring_data_dict)
-        detail_keys = features.keys()
-        daily_keys = []
         daily_info = {}
         # calculate daily info based on features
-
     elif process_type == 'activity':
-        features = process(ring_data_dict)
-        detail_keys = ['time', 'actigraph', 'calorie', 'steps']
         # calculate daily info based on features
-        features, daily_info = activity_model(time_filter_feature(features, is_sleep=False),user_info=user_info)
-        daily_keys = [
-            "activity_score",
-            "activity_calories",
-            "activity_steps",
-        ]
+        features, daily_info = ActivityModel.activity_calculation(time_filter_feature(features, is_sleep=False), user_info=user_info)
     elif process_type == 'health':
-        features = process(ring_data_dict)
-        detail_keys = ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T']
         # calculate daily info based on features
-        features, daily_info = health_model(time_filter_feature(features, is_sleep=False))
-        daily_keys = [
-            "health_score",
-            "health_hr",
-            "health_hrv",
-            "health_stress",
-            "health_spo2",
-            "health_temperature",
-            "health_blood_pressure"
-        ]
+        features, daily_info = HealthModel.health_calculation(time_filter_feature(features, is_sleep=False))
     else:
         return {'detail': {}, 'daily_info': {}}
 
@@ -266,6 +248,11 @@ def smooth(time, data, window_time=10):
     data_mean = []
     data_max = []
     data_min = []
+    
+    data_df = pd.DataFrame({'time':time, 'data': data})
+    data_df['data'] = data_df['data'].replace(0, np.nan)
+    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    data = data_df['data'].tolist()
 
     num_data = len(data)
     data_mean.append(data[0])
@@ -354,10 +341,13 @@ def get_Spo2(array_r, array_dc):
 def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
-        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f', 'chg', 'lf_hf']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg', 'lf_hf']
+        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg', 'lf_hf']
+        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
+                           'lf_hf']
     else:
-        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f', 'chg']
+        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
     rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
         columns=dict(zip(select_features, output_feature_names)))
@@ -385,7 +375,8 @@ def generate_query_range(day_list, time_zone_offset_mins):
         day_list = [day_list]
     tz_info = datetime.timezone(datetime.timedelta(minutes=time_zone_offset_mins))
     offset_local_time = lambda day, offset: pd.Timestamp(day, tz=tz_info) + pd.Timedelta( offset )
-    query_range = [(offset_local_time(one_day, '-4h').isoformat(),offset_local_time(one_day, '+23h59m').isoformat())for one_day in day_list]
+    query_range = [(offset_local_time(one_day, '-4h').isoformat(), offset_local_time(one_day, '+23h59m').isoformat())
+                   for one_day in day_list]
     return query_range
 
 
@@ -400,7 +391,8 @@ def spilt_df_with_day_list(df, day_list, time_zone_offset_mins, to_feature_list=
         return None
     for i in range(len(query_range)):
         print('queried df with time range:', query_range[i])
-        one_df = df.query('time>=\'{}\' and time<\'{}\''.format(query_range[i][0], query_range[i][1])).copy().reset_index(drop=True)
+        one_df = df.query(
+            'time>=\'{}\' and time<\'{}\''.format(query_range[i][0], query_range[i][1])).copy().reset_index(drop=True)
         if to_feature_list:
             df_list[day_list[i]] = one_df.to_dict('list')
         else:

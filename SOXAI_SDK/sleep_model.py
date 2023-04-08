@@ -1,0 +1,323 @@
+import numpy as np
+from sklearn.cluster import KMeans
+import math
+from datetime import timedelta
+from .base_model import BaseModel
+
+
+class SleepModel(BaseModel):
+    def __init__(self, csv_file_name, day_list, day, local_time_zone_minus):
+        super().__init__(csv_file_name, day_list, day, local_time_zone_minus, 'sleep')
+    
+    @staticmethod
+    def sleep_calculation(features_input_dict, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
+                cluster_interval=3,
+                minimum_sleep_time=15,
+                ):
+        from .common import linear_score_model
+        # features is a 2D array, get each features according to the key index, using dictionary should be better
+        time_feature = features_input_dict['time']
+        sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
+        sleep_stage_features_out = [-1] * len(time_feature)  # for output the sleep prediction
+        HR_features = features_input_dict['hr_mean']
+        HRv_features = features_input_dict['hrv_mean']
+        temperature_features = features_input_dict['T']
+        valid = features_input_dict['valid']
+
+        # get the length of the features
+        num_one_feature = len(time_feature)
+        sleep_trip_index = []  # store the sleep trip information
+        sleep_features = []  # store the features that input to Classification model, only the samples in the sleep trip is input to the model
+        sleep_index = []  # store the index of the sample that input to Classification model,  only the samples in the sleep trip is input to the model
+
+        sleep_start = False  # current sample, whether the sleep trip starts or not
+        sleep_start_last = False  # is last sample is in a sleep trip, used to check whether it is time to end a sleep trip
+
+        sleep_count = 0  # sleep_count for sleep count, the count will trigger the start of a sleep trip
+        awake_count = 0  # awake_count for awake count, the count will trigger the stop of a sleep trip
+
+        sleep_last = sleep_time_features[0]  # sleep time of previous sample
+        time_last_sample = time_feature[0]
+
+        sleep_count_plot = [[], []]  # count and is_sleep, only for plot purpose
+        wake_count_plot = [[], []]  # count and is_awake, only for plot purpose
+
+        # Go through all the samples if there are more than 2 samples
+        if num_one_feature > 1:
+            for k in range(1, num_one_feature):
+                # if current sample is not wearing or in charging
+                if not valid[k] or temperature_features[k] < 28:
+                    # set the sleep time of this sample to be 0
+                    sleep_time_features[k] = 0
+                    # set the value for output to be -1, means awake, so it will not be counted as sleep
+                    sleep_stage_features_out[k] = -1
+
+                sleep_current = sleep_time_features[k]  # current sample, get the sleep time
+                time_current_sample = time_feature[k]
+                # if current sample is stabled for sample_interval (5 min), considering start trip count
+                # if sleep_current == sample_interval:
+                if sleep_current > 3:
+                    # if last sample is also stable for sample_interval, add the sleep_counter for triggering the sleep trip
+                    if sleep_last <= 3 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                        sleep_count, awake_count = 0, 0
+                        sleep_count += sleep_current
+                    # if last sample is not stable for sample_interval, so now is a changing point, clear all the counter
+                    else:
+                        sleep_count += sleep_current
+                # if current sample is NOT stabled for sample_interval (5 min), considering stop count
+                else:
+                    # if last sleep time is not stable for sample_interval minutes, add the wake_counter for triggering ending the sleep trip
+                    if sleep_last > 3 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                        sleep_count, awake_count = 0, 0
+                        awake_count += (time_current_sample - time_last_sample).total_seconds() / 60 - sleep_current
+                    # if last sleep time is sample_interval minutes, so now is a changing point, clear the count
+                    else:
+                        awake_count += (time_current_sample - time_last_sample).total_seconds() / 60
+
+                if sleep_count >= int(sleep_latency):
+                    sleep_start = True
+                if awake_count >= sleep_latency/2 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                    sleep_start = False
+
+                # store the current sleep time as sleep_last, for comparing with next sample
+                sleep_last = sleep_current
+                time_last_sample = time_current_sample
+
+                if sleep_start:
+                    if not sleep_start_last:  # if it is changing from wake to sleep state, then add all the converting data in latency period to the prediction input
+                        if sleep_current:
+                            sleep_features.append([features_input_dict[m][k] for m in classify_features])
+                            sleep_index.append(k)
+                        else:
+                            sleep_stage_features_out[k] = -1
+                            sleep_stage_features_out.append(-1)
+                            sleep_time_features[k] = 0
+
+                    else:  # otherwise, only add the current status to the prediction input
+                        # if the original sleep detection thinks this epoch is not in sleep, not add it to analysis
+                        if sleep_current:
+                            sleep_features.append([features_input_dict[m][k] for m in classify_features])
+                            sleep_index.append(k)
+                        else:
+                            sleep_stage_features_out[k] = -1
+                            sleep_time_features[k] = 0
+                else:
+                    sleep_stage_features_out[k] = -1
+                    # sleep_time_features[k] = 0
+
+                if (not sleep_start) and sleep_start_last:  # if it is changing from sleep to awake
+                    if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+                        sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
+                        stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
+
+                        for n in range(len(stages_classified)):
+                            # sleep_time_features[sleep_index[n]] = stages_classified[n]
+                            sleep_stage_features_out[sleep_index[n]] = stages_classified[n]  # save the analysis results
+
+                    sleep_features = []
+                    sleep_index = []
+
+                sleep_start_last = sleep_start
+
+                sleep_count_plot[0].append(sleep_count)
+                sleep_count_plot[1].append(sleep_start)
+                wake_count_plot[0].append(awake_count)
+
+        if len(sleep_index) >= 2:
+            if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+                sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
+                stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
+
+                for n in range(len(stages_classified)):
+                    sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
+
+        if len(sleep_trip_index) > 0:
+            sleep_cluster = []
+            current_cluster = [0, 0, 0]
+
+            # Get the cluster information
+            for i, k in enumerate(sleep_trip_index):
+                # For analyzing the first sleep trip
+                if current_cluster[0] == 0:
+                    current_cluster = k.copy()
+                else:
+                    if math.floor((time_feature[k[0]] - time_feature[current_cluster[
+                        1]]).total_seconds() / 60) < 60 * cluster_interval:  # successive interval less than 2 hours
+                        current_cluster[1] = k[1]
+                        current_cluster[2] += k[2]
+                        current_cluster[3] += k[3]
+                    else:
+                        sleep_cluster.append(current_cluster.copy())
+                        # reset the temporary buffer to current sleep trip
+                        current_cluster = k.copy()
+            if current_cluster[0] > 0:
+                sleep_cluster.append(current_cluster.copy())
+            sleep_cluster_sorted = sorted(sleep_cluster, key=lambda x: x[1] - x[0], reverse=True)
+            # Finished clustering
+
+            # 1.  Only output the longest sleep
+            sleep_out_trip = sleep_cluster_sorted[0]
+
+            # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
+            if len(sleep_out_trip[2]) <= 6:
+                detail_out = {
+                    "time": [],
+                    "hr_mean": [],
+                    "hrv_mean": [],
+                    "sleep": [],
+                }
+                daily_out = {
+                    "start_time": None,
+                    "end_time": None,
+                    "total_sleep_time": 0,
+                    "REM_time": 0,
+                    "n1_time": 0,
+                    "n2_time": 0,
+                    "n3_time": 0,
+                    "sleep_score": 0,
+                    "efficiency": 0,
+                    "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
+                }
+                return detail_out, daily_out
+            else:
+
+                try:
+                    time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[
+                                                            sleep_out_trip[0]:sleep_out_trip[1]] + [
+                                                    -1]
+                except:
+                    time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+
+                try:
+                    start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(minutes=sleep_time_features[sleep_out_trip[0] - 2])
+                except:
+                    start_time_trip = time_feature[sleep_out_trip[0]]
+
+                try:
+                    end_time_trip = time_feature[sleep_out_trip[1]] - timedelta(minutes=5- sleep_time_features[sleep_out_trip[1] ])
+                except:
+                    end_time_trip = time_feature[sleep_out_trip[1]]
+
+                total_sleep_time = round((end_time_trip - start_time_trip).total_seconds() / 60)
+                REM_time = sum(
+                    [sleep_time_features[kk] if sleep_stage_features_out[kk] == 0 else 0 for kk in
+                    range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+                n1_time = sum(
+                    [sleep_time_features[kk] if sleep_stage_features_out[kk] == 1 else 0 for kk in
+                    range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+                n2_time = sum(
+                    [sleep_time_features[kk] if sleep_stage_features_out[kk] == 2 else 0 for kk in
+                    range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+                n3_time = sum(
+                    [sleep_time_features[kk] if sleep_stage_features_out[kk] == 3 else 0 for kk in
+                    range(sleep_out_trip[0], sleep_out_trip[1] + 1)])
+
+                # 2.  Get the nap information if there is nap
+                nap_total_time = 0
+                if len(sleep_cluster_sorted) > 1:
+                    nap_trip = sleep_cluster_sorted[1]
+                    try:
+                        nap_start_time_trip = time_feature[nap_trip[0]] - timedelta(minutes=sleep_time_features[nap_trip[0] - 2])
+                    except:
+                        nap_start_time_trip = time_feature[nap_trip[0]]
+
+                    try:
+                        nap_end_time_trip = time_feature[nap_trip[1]] - timedelta(minutes=5-sleep_time_features[nap_trip[1]])
+                    except:
+                        nap_end_time_trip = time_feature[nap_trip[1]]
+                    nap_total_time = round((nap_end_time_trip - nap_start_time_trip).total_seconds() / 60)
+
+            detail_out = {
+                "time": time_feature_output,
+                "hr_mean": HR_features_output,
+                "hrv_mean": HRv_features_output,
+                "sleep": sleep_stage_features_output,
+            }
+            print(f"sleep_time_features:len= {len(sleep_time_features)}, ")
+            sleep_s = round(100 * sum(
+                [REM_time, n1_time, n2_time, n3_time]) / total_sleep_time) if total_sleep_time / 480 > 1 else round(
+                100 * sum([REM_time, n1_time, n2_time, n3_time]) / 480)
+            daily_out = {
+                "start_time": start_time_trip,
+                "end_time": end_time_trip,
+                "total_sleep_time": total_sleep_time,
+                "REM_time": REM_time,
+                "n1_time": n1_time,
+                "n2_time": n2_time,
+                "n3_time": n3_time,
+                "efficiency": sum([REM_time, n1_time, n2_time, n3_time]) / total_sleep_time,
+                "sleep_score": linear_score_model(sleep_s, (0, 0), (100, 100)),
+                "nap_time": nap_total_time
+            }
+        else:
+            detail_out = {
+                "time": [],
+                "hr_mean": [],
+                "hrv_mean": [],
+                "sleep": [],
+            }
+            daily_out = {
+                "start_time": None,
+                "end_time": None,
+                "total_sleep_time": 0,
+                "REM_time": 0,
+                "n1_time": 0,
+                "n2_time": 0,
+                "n3_time": 0,
+                "sleep_score": 0,
+                "efficiency": 0,
+                "nap_time": 0,
+            }
+
+        return detail_out, daily_out
+    
+    @BaseModel.common_process
+    def sleep_calculation_from_csv(features_input_dict, sleep_latency, n_class, classify_features=['hrv_mean', 'hr_mean'],
+                cluster_interval=3,
+                minimum_sleep_time=15,):
+        return SleepModel.sleep_calculation(features_input_dict, sleep_latency, n_class, classify_features,
+                cluster_interval,
+                minimum_sleep_time,)
+
+
+def sleep_KMean(sleep_features, n, classify_features, normalization=True):
+    # if data is not enough, directly return the light sleep
+    if len(sleep_features)<n:
+        return [1]*len(sleep_features)
+
+    # normalization
+    hrv_index = classify_features.index('hrv_mean')
+
+    np_data = np.array(sleep_features)
+    for i, k in enumerate(classify_features):
+        if i == hrv_index:
+            num_data = len(np_data[:, i])
+            for j in range(num_data):
+                percent = j / num_data
+                factor = (0.2 - 1) * percent + 1
+                np_data[j, i] = factor * np_data[j, i]
+        if normalization:
+            if (max(np_data[:, i]) > 0):
+                np_data[:, i] = (np_data[:, i] - min(np_data[:, i])) / max(np_data[:, i])
+
+    clustering = KMeans(n_clusters=n, random_state=100)
+    clustering.fit(np_data)
+    y = clustering.predict(np_data)
+    hrv_mean = [0] * n
+    hrv_mean_n = [0] * n
+    for k in range(len(y)):
+        hrv_mean[y[k]] += sleep_features[k][hrv_index]
+        hrv_mean_n[y[k]] += 1
+    for i in range(n):
+        hrv_mean[i] = hrv_mean[i] / hrv_mean_n[i] if hrv_mean_n[i] > 0 else 0
+    label_class = sorted(enumerate(hrv_mean), key=lambda i: i[1], reverse=False)
+    new_label = [k[0] for k in label_class]
+    y_out = [new_label.index(k) for k in y]
+    array_sleep_stage = y_out
+    return array_sleep_stage
