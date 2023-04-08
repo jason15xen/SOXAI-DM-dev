@@ -278,7 +278,7 @@ class SleepModel(BaseModel):
         return detail_out, daily_out
     
     @BaseModel.common_process
-    def sleep_calculation_from_csv(features_input_dict, sleep_latency, n_class, classify_features=['hrv_mean', 'hr_mean'],
+    def sleep_calculation_from_csv(features_input_dict, sleep_latency=10, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
                 cluster_interval=3,
                 minimum_sleep_time=15,):
         return SleepModel.sleep_calculation(features_input_dict, sleep_latency, n_class, classify_features,
