@@ -1,10 +1,16 @@
-from .common import plot_data, get_influx_db_feature, data_process
+from .common import get_influx_db_feature, data_process
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
 from .health_model import HealthModel
 from .sleep_model import SleepModel
 from .activity_model import ActivityModel
+from sklearn.utils import estimator_html_repr
+from sklearn import set_config
+from .preprocessing import TimeFilterFeatures, FeaturesProcess
+from .util.plot import plot_data
+from sklearn.pipeline import Pipeline, FeatureUnion
+from .qol_score_model import QolScoreModel
 
 
 def main():
@@ -58,3 +64,24 @@ def main():
     # print(daily_info)
     # pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
     plt.show()
+
+    # time_filter_sleep = TimeFilterFeatures(is_sleep=True)
+    # time_filter_not_sleep = TimeFilterFeatures(is_sleep=False)
+    # process = FeaturesProcess()
+    # sleep = SleepModel(sleep_latency=10)
+    # activity = ActivityModel()
+    # health = HealthModel()
+
+    # sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
+    # activity_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
+    # health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", health)])
+    # qol = QolScoreModel()
+    # model_union = FeatureUnion([('sleep_pipeline', sleep_pipeline), ('activity_pipeline', activity_pipeline), ('health_pipeline', health_pipeline)],)
+    # qol_pipeline = Pipeline([("model_union", model_union), ("qol_score", qol)])
+    # daily_info = qol_pipeline.fit_transform(features)
+
+    # set_config(display='diagram')
+    # qol_pipeline
+
+    # with open('my_estimator.html', 'w') as f:  
+    #     f.write(estimator_html_repr(qol_pipeline))

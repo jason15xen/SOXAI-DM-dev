@@ -1,15 +1,17 @@
 import numpy as np
 import pandas as pd
-from .base_model import BaseModel
+from sklearn.base import BaseEstimator, RegressorMixin
 
 
-class HealthModel(BaseModel):
-    def __init__(self, csv_file_name, day_list, day, local_time_zone_minus):
-        super().__init__(csv_file_name, day_list, day, local_time_zone_minus, 'health')
-    
-    @staticmethod
-    def health_calculation(features):
-        from .common import linear_score_model, apply_func_on, smooth, filter_valid
+class HealthModel(BaseEstimator, RegressorMixin):
+    def __init__(self):
+        self.features = None
+        self.daily_info = None
+        
+    def fit(self, features, y=None):
+        from .common import linear_score_model, apply_func_on
+        from .preprocessing import smooth
+        from .util.filter import filter_valid
         stress_health_score = lambda x: linear_score_model(x, (15, 100), (70, 0))
         # HR socre, take the min hr from hr series, when hr smaller than 50, hr_score is 100
         hr_score = lambda x: linear_score_model(x, (50, 100), (100, 50))
@@ -50,12 +52,12 @@ class HealthModel(BaseModel):
         daily_info["health_blood_pressure"] = take_nonzero_mean(features['blood_pressure'])
         # health socre calculated by mean the stress score and hr score
         daily_info["health_score"] = int(np.mean([stress_health_score(stress_mean), hr_score(daily_info["health_hr"])]))
-
-        return filter_valid(features), daily_info
+        self.features = filter_valid(features)
+        self.daily_info = daily_info
+        return self
     
-    @BaseModel.common_process
-    def health_calculation_from_csv(features):
-        return HealthModel.health_calculation(features)
+    def transform(self, features):
+        return self.features, self.daily_info
 
 
 def stress_model(features):

@@ -1,21 +1,23 @@
 import numpy as np
 from scipy import interpolate
-from .base_model import BaseModel
+from sklearn.base import BaseEstimator, RegressorMixin
+from .util.filter import filter_valid
 
 
-class ActivityModel(BaseModel):
-    def __init__(self, csv_file_name, day_list, day, local_time_zone_minus):
-        super().__init__(csv_file_name, day_list, day, local_time_zone_minus, 'activity')
-
-    def activity_calculation(features, user_info: dict):
-        from .common import filter_valid
+class ActivityModel(BaseEstimator, RegressorMixin):
+    def __init__(self, user_info=None):
+        self.user_info = user_info
+        self.features = None
+        self.daily_info = None
+    
+    def fit(self, features, y=None):
         target_step = 10000
         user_weight = 70
-        if user_info is not None:
-            if 'step_goal' in user_info.keys() and user_info['step_goal'] is not None:
-                target_step = int(user_info['step_goal'])
-            if 'weight' in user_info.keys() and user_info['weight'] is not None:
-                user_weight = int(user_info['weight'])
+        if self.user_info is not None:
+            if 'step_goal' in self.user_info.keys() and self.user_info['step_goal'] is not None:
+                target_step = int(self.user_info['step_goal'])
+            if 'weight' in self.user_info.keys() and self.user_info['weight'] is not None:
+                user_weight = int(self.user_info['weight'])
         target_step = 10000  # fix target step doesn't change with user's setting
 
         filt_step_by_amount = lambda x: 0 if x < 80 else x
@@ -29,11 +31,12 @@ class ActivityModel(BaseModel):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
-        return filter_valid(features), daily_info
+        self.features = filter_valid(features)
+        self.daily_info = daily_info
+        return self
     
-    @BaseModel.common_process
-    def activity_calculation_from_csv(features, user_info: dict = None):
-        return ActivityModel.activity_calculation(features, user_info)
+    def transform(self, features, y=None):
+        return self.features, self.daily_info
 
 
 def cal_activity_score_by_step(steps, target_value=10000):

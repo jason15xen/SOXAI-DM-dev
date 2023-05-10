@@ -2,19 +2,23 @@ import numpy as np
 from sklearn.cluster import KMeans
 import math
 from datetime import timedelta
-from .base_model import BaseModel
+from sklearn.base import BaseEstimator, RegressorMixin
 
 
-class SleepModel(BaseModel):
-    def __init__(self, csv_file_name, day_list, day, local_time_zone_minus):
-        super().__init__(csv_file_name, day_list, day, local_time_zone_minus, 'sleep')
-    
-    @staticmethod
-    def sleep_calculation(features_input_dict, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
-                cluster_interval=3,
-                minimum_sleep_time=15,
-                ):
-        from .common import linear_score_model
+class SleepModel(BaseEstimator, RegressorMixin):
+    def __init__(self, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
+                 cluster_interval=3,
+                 minimum_sleep_time=15):
+        self.sleep_latency = sleep_latency
+        self.n_class = n_class
+        self.classify_features = classify_features
+        self.cluster_interval = cluster_interval
+        self.minimum_sleep_time = minimum_sleep_time
+        self.daily_out = None
+        self.detail_out = None
+
+    def fit(self, features_input_dict, y=None):
+        from .common import linear_score_model, inplace_dict_keys, daily_keys_dict
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -74,9 +78,9 @@ class SleepModel(BaseModel):
                     else:
                         awake_count += (time_current_sample - time_last_sample).total_seconds() / 60
 
-                if sleep_count >= int(sleep_latency):
+                if sleep_count >= int(self.sleep_latency):
                     sleep_start = True
-                if awake_count >= sleep_latency/2 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                if awake_count >= self.sleep_latency/2 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
                     sleep_start = False
 
                 # store the current sleep time as sleep_last, for comparing with next sample
@@ -86,7 +90,7 @@ class SleepModel(BaseModel):
                 if sleep_start:
                     if not sleep_start_last:  # if it is changing from wake to sleep state, then add all the converting data in latency period to the prediction input
                         if sleep_current:
-                            sleep_features.append([features_input_dict[m][k] for m in classify_features])
+                            sleep_features.append([features_input_dict[m][k] for m in self.classify_features])
                             sleep_index.append(k)
                         else:
                             sleep_stage_features_out[k] = -1
@@ -96,7 +100,7 @@ class SleepModel(BaseModel):
                     else:  # otherwise, only add the current status to the prediction input
                         # if the original sleep detection thinks this epoch is not in sleep, not add it to analysis
                         if sleep_current:
-                            sleep_features.append([features_input_dict[m][k] for m in classify_features])
+                            sleep_features.append([features_input_dict[m][k] for m in self.classify_features])
                             sleep_index.append(k)
                         else:
                             sleep_stage_features_out[k] = -1
@@ -106,9 +110,9 @@ class SleepModel(BaseModel):
                     # sleep_time_features[k] = 0
 
                 if (not sleep_start) and sleep_start_last:  # if it is changing from sleep to awake
-                    if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+                    if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                         sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
-                        stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
+                        stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
                         for n in range(len(stages_classified)):
                             # sleep_time_features[sleep_index[n]] = stages_classified[n]
@@ -124,9 +128,9 @@ class SleepModel(BaseModel):
                 wake_count_plot[0].append(awake_count)
 
         if len(sleep_index) >= 2:
-            if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= minimum_sleep_time:
+            if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                 sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
-                stages_classified = sleep_KMean(sleep_features, n=n_class, classify_features=classify_features)
+                stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
                 for n in range(len(stages_classified)):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
@@ -142,7 +146,7 @@ class SleepModel(BaseModel):
                     current_cluster = k.copy()
                 else:
                     if math.floor((time_feature[k[0]] - time_feature[current_cluster[
-                        1]]).total_seconds() / 60) < 60 * cluster_interval:  # successive interval less than 2 hours
+                        1]]).total_seconds() / 60) < 60 * self.cluster_interval:  # successive interval less than 2 hours
                         current_cluster[1] = k[1]
                         current_cluster[2] += k[2]
                         current_cluster[3] += k[3]
@@ -160,13 +164,13 @@ class SleepModel(BaseModel):
 
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
-                detail_out = {
+                self.detail_out = {
                     "time": [],
                     "hr_mean": [],
                     "hrv_mean": [],
                     "sleep": [],
                 }
-                daily_out = {
+                self.daily_out = {
                     "start_time": None,
                     "end_time": None,
                     "total_sleep_time": 0,
@@ -178,7 +182,6 @@ class SleepModel(BaseModel):
                     "efficiency": 0,
                     "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
                 }
-                return detail_out, daily_out
             else:
 
                 try:
@@ -233,7 +236,7 @@ class SleepModel(BaseModel):
                         nap_end_time_trip = time_feature[nap_trip[1]]
                     nap_total_time = round((nap_end_time_trip - nap_start_time_trip).total_seconds() / 60)
 
-            detail_out = {
+            self.detail_out = {
                 "time": time_feature_output,
                 "hr_mean": HR_features_output,
                 "hrv_mean": HRv_features_output,
@@ -243,7 +246,7 @@ class SleepModel(BaseModel):
             sleep_s = round(100 * sum(
                 [REM_time, n1_time, n2_time, n3_time]) / total_sleep_time) if total_sleep_time / 480 > 1 else round(
                 100 * sum([REM_time, n1_time, n2_time, n3_time]) / 480)
-            daily_out = {
+            self.daily_out = {
                 "start_time": start_time_trip,
                 "end_time": end_time_trip,
                 "total_sleep_time": total_sleep_time,
@@ -256,13 +259,13 @@ class SleepModel(BaseModel):
                 "nap_time": nap_total_time
             }
         else:
-            detail_out = {
+            self.detail_out = {
                 "time": [],
                 "hr_mean": [],
                 "hrv_mean": [],
                 "sleep": [],
             }
-            daily_out = {
+            self.daily_out = {
                 "start_time": None,
                 "end_time": None,
                 "total_sleep_time": 0,
@@ -274,16 +277,14 @@ class SleepModel(BaseModel):
                 "efficiency": 0,
                 "nap_time": 0,
             }
+        model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
+                      "sleep_score", "nap_time"]
+        daily_keys = daily_keys_dict['sleep']
+        self.daily_out = inplace_dict_keys(self.daily_out, model_keys, daily_keys)
+        return self
 
-        return detail_out, daily_out
-    
-    @BaseModel.common_process
-    def sleep_calculation_from_csv(features_input_dict, sleep_latency=10, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
-                cluster_interval=3,
-                minimum_sleep_time=15,):
-        return SleepModel.sleep_calculation(features_input_dict, sleep_latency, n_class, classify_features,
-                cluster_interval,
-                minimum_sleep_time,)
+    def transform(self, features_input_dict, y=None):
+        return self.detail_out, self.daily_out
 
 
 def sleep_KMean(sleep_features, n, classify_features, normalization=True):
