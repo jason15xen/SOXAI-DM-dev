@@ -1,7 +1,9 @@
 import pytest
 import json
+# from SOXAI_SDK import data_process
 from DM_developing import data_process
 import numpy as np
+import os 
 
 model_kinds = ['feature', 'sleep', 'activity', 'health']
 
@@ -15,10 +17,12 @@ test_num = {
 
 user_info = {'step_goal': 3000 , 'weight': 100}
 
+current_dir = os.path.dirname(__file__)
+
 # Load json files.
 for kind in test_num.keys():
     for i in range(1, test_num[kind]+1):
-        with open('DM_developing/tests/json/{0}/data_{1}.json'.format(kind, i)) as f:
+        with open('{0}/json/{1}/data_{2}.json'.format(current_dir, kind, i)) as f:
             exec_command = 'json_' + kind + '_' + str(i) + '=json.load(f)'
             exec(exec_command)
 

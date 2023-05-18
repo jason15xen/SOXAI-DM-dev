@@ -1,34 +1,36 @@
 import pytest
-from DM_developing import get_influx_db_feature
+from SOXAI_SDK import get_influx_db_feature
+import os 
 
+current_dir = os.path.dirname(__file__)
 # Check csv data is properly processed to ML features.
 def test_get_influx_db_feature():
   # Confirm extracted time range.
   # From the day before 20:00:00(just time incloded) to the day 23:59:00(just time not included) is extracted.
-  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 60)
+  params = get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-11-03'], 60)
   assert params == dict_time_boundary_check
 
   # Time Difference is changed, and extracted time range changes.
-  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-11-03'], 600)
+  params = get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-11-03'], 600)
   assert params == dict_time_difference_10h
 
   # Time is out of range.
-  params = get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16', '2022-10-17', '2022-10-18'], 60)
+  params = get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-10-16', '2022-10-17', '2022-10-18'], 60)
   assert params == dict_no_extracted
 
   # Time Difference boundary ok.
-  get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], 1439)
+  get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-10-16'], 1439)
 
   # Max time difference is 24h.
   with pytest.raises(ValueError):
-    get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], 1440)
+    get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-10-16'], 1440)
 
   with pytest.raises(ValueError):
-    get_influx_db_feature("DM_developing/tests/csv/test_data.csv", ['2022-10-16'], -1440)
+    get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-10-16'], -1440)
 
   # Feature param hv not in csv file.
   with pytest.raises(KeyError):
-    get_influx_db_feature("DM_developing/tests/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
+    get_influx_db_feature(current_dir + "/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
 
 # Result dicts.
 dict_time_boundary_check = {
