@@ -1,0 +1,141 @@
+import pandas as pd
+import numpy as np
+from .util.time import change_to_local_time, spilt_df_with_day_list
+from .preprocessing import TimeFilterFeatures, FeaturesProcess
+from sklearn.pipeline import Pipeline
+from sklearn import set_config
+from sklearn.utils import estimator_html_repr
+
+
+detail_keys_dict = { 
+    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min',
+                'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf'],
+    'activity': ['time', 'actigraph', 'calorie', 'steps'],
+    'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'sleep']
+}
+
+daily_keys_dict = {
+    'feature': [],
+    'activity': ['activity_score', 'activity_calories', 'activity_steps'],
+    'health': ['health_score', 'health_hr', 'health_hrv', 'health_stress', 'health_spo2', 'health_temperature',
+               'health_blood_pressure'],
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time',
+              'sleep_n3_time', 'sleep_score', 'sleep_nap_time']
+}
+
+apply_func_on = lambda func, x: list(map(func, np.array(x)))
+
+
+def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
+    """convert a value to score, socre will saturate at p1 and p2, and will be linear between tow points
+
+    Args:
+        value (int,float): value which need convert to score
+        p1 (tuple, optional): saturate point 1. Defaults to (2000, 10 ).
+        p2 (tuple, optional): saturate point 2. Defaults to (10000,100).
+
+    Returns:
+        int: score value
+    """
+    diff_p = (p2[0] - p1[0], p2[1] - p1[1])
+    linear_f = lambda x: p1[1] + (diff_p[1]) * ((x - p1[0]) / diff_p[0])
+    if value < p1[0]:
+        return int(p1[1])
+    elif value >= p1[0] and value < p2[0]:
+        return int(linear_f(value))
+    else:
+        return int(p2[1])
+
+
+# def test_activity_socre():
+#     step_arr = np.arange(500,15000,200)
+#     plt.plot(step_arr,list(map(activity_socre,step_arr)))
+
+
+def inplace_dict_keys(input_dict, sel_keys, output_keys):
+    for old_key, new_key in zip(sel_keys, output_keys):
+        if old_key in input_dict.keys() and old_key != new_key:
+            input_dict[new_key] = input_dict.pop(old_key)
+    return {key: input_dict[key] for key in output_keys}
+
+
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
+    """interface for processing the ring raw data,
+
+    Args:
+        ring_data_dict (dict): ring raw features data,
+        process_type (str, optional): call different ML model by this process_type. Defaults to 'sleep'.
+
+    Returns:
+        dict: include 'detail' and 'daily_info' keys, detail include extracted features include time series,
+                      'daily_info' include summarized data,
+    """
+    from .sleep_model import SleepModel
+    from .activity_model import ActivityModel
+    from .health_model import HealthModel
+    
+    detail_keys = detail_keys_dict[process_type]
+    daily_keys = daily_keys_dict[process_type]
+    time_filter_sleep = TimeFilterFeatures(is_sleep=True)
+    time_filter_not_sleep = TimeFilterFeatures(is_sleep=False)
+    process = FeaturesProcess()
+    if process_type == 'sleep':
+        # calculate daily info based on 
+        sleep = SleepModel(sleep_latency=10)
+        sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
+        features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
+    elif process_type == 'feature':
+        daily_info = {}
+        feature_pipeline = Pipeline([("process", process)])
+        features = feature_pipeline.fit_transform(ring_data_dict)
+        # calculate daily info based on features
+    elif process_type == 'activity':
+        # calculate daily info based on features
+        activity = ActivityModel()
+        activity_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
+        features, daily_info = activity_pipeline.fit_transform(ring_data_dict)
+    elif process_type == 'health':
+        # calculate daily info based on features
+        health = HealthModel()
+        health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", health)])
+        features, daily_info = health_pipeline.fit_transform(ring_data_dict)
+    else:
+        return {'detail': {}, 'daily_info': {}}
+
+    # save pipeline diagram html file.
+    # fill in pipeline name you want to save.
+    # set_config(display='diagram')
+    # with open('my_estimator.html', 'w') as f:  
+    #     f.write(estimator_html_repr(sleep_pipeline))
+
+    return {'detail': {key: features[key] for key in detail_keys},
+            'daily_info': {key: daily_info[key] for key in daily_keys}}
+
+
+def convert_to_ML_feature(db_features, influx_db=False):
+    ring_raw_data = pd.DataFrame(db_features)
+    if influx_db:
+        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg', 'lf_hf']
+        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
+                           'lf_hf']
+    else:
+        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
+                       'chg']
+        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
+    rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
+        columns=dict(zip(select_features, output_feature_names)))
+    ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
+    return ring_raw_data.to_dict('list')
+
+
+def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
+    time_zone_mins = local_time_zone_minus
+    db_raw_data = pd.read_csv(csv_file_name)
+    df = pd.DataFrame(convert_to_ML_feature(db_raw_data, influx_db=True))
+    df = change_to_local_time(df, time_zone_mins)
+    df_list = spilt_df_with_day_list(df, day_list, time_zone_mins, to_feature_list=True)
+    return df_list
+    
+    # features = df_list['2023-01-31'].to_dict('list')

@@ -1,0 +1,235 @@
+from sklearn.base import BaseEstimator, TransformerMixin
+import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta, timezone
+
+
+class TimeFilterFeatures(BaseEstimator, TransformerMixin):
+    def __init__(self, is_sleep=True, query_day=None):
+        self.is_sleep = is_sleep
+        self.query_day = query_day
+        self.features = None
+        
+    def transform(self, features):
+        return self.features
+        
+    def fit(self, features):
+        # local_time =  pd.Timestamp(features['time'][ -10 ]).date()
+        # tzinfo = features['time'][0].tz
+        try:
+            JST_tzinfo = timezone(timedelta(hours=9))
+            time_start = features['time'][0]
+            time_end = features['time'][-1]
+            if isinstance(time_start, pd.Timestamp):
+                tzinfo = time_start.tz if time_start.tz is not None else JST_tzinfo
+                if time_start.tz is None:
+                    feature_starttime = time_start.tz_localize(tzinfo)
+                    feature_endtime = time_end.tz_localize(tzinfo)
+                else:
+                    feature_starttime = time_start
+                    feature_endtime = time_end
+            else:
+                tzinfo = JST_tzinfo
+                feature_starttime = pd.Timestamp(features['time'][0], tzinfo=tzinfo)
+                feature_endtime = pd.Timestamp(features['time'][-1], tzinfo=tzinfo)
+
+            time_delta = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo) - pd.Timestamp(feature_starttime.date(),
+                                                                                            tzinfo=tzinfo)
+            if time_delta >= pd.Timedelta('24h'):
+                if self.query_day is None:
+                    local_time = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo)
+                else:
+                    local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
+                df = pd.DataFrame(features)
+                if self.is_sleep:
+                    start_time = local_time + pd.Timedelta('-4h')
+                    end_time = local_time + pd.Timedelta('20h')
+                else:
+                    start_time = local_time + pd.Timedelta('0h')
+                    end_time = local_time + pd.Timedelta('23h59min')
+                query_str = "time >= \' " + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
+                # print(query_str)
+                filter_feature = df.query(query_str).copy().to_dict("list")
+                print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
+                self.features = filter_feature
+            else:
+                self.features = features
+            return self
+        except:
+            self.features = features
+            return self
+
+
+class FeaturesProcess(BaseEstimator, TransformerMixin):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
+        self.smooth_window = smooth_window
+        self.valid_latency = valid_latency
+        self.HR_calibration = HR_calibration
+        self.features_processed_dict = None
+
+    def fit(self, features_ring_dict):
+        # Get features from the input dict
+        time0 = features_ring_dict['time']
+        if not isinstance(time0[0], datetime):
+            time = [pd.to_datetime(k) for k in time0]
+        else:
+            time = time0
+
+        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
+        hrv = features_ring_dict['hrv']
+        r = features_ring_dict['r']
+        dc = features_ring_dict['dc']
+        zc = features_ring_dict['zc']
+        steps = features_ring_dict['steps']
+        actI = features_ring_dict['actI']
+        sleep_f = features_ring_dict['sleep_f']
+        wear = features_ring_dict['wearing']
+        chg = features_ring_dict['chg']
+        temperature = features_ring_dict['T']
+        if "lf_hf" in features_ring_dict.keys():
+            lf_hf = features_ring_dict['lf_hf']
+
+        # Get the valid check tag
+        valid = get_valid(time, wear, chg, dc, self.valid_latency)
+        # Define the lambda function that sets the invalid data to 0
+        remove_invalid = lambda feature: [valid[i] * k for i, k in enumerate(feature)]
+        hr = remove_invalid(hr)
+        hrv = remove_invalid(hrv)
+        r = remove_invalid(r)
+        dc = remove_invalid(dc)
+        zc = remove_invalid(zc)
+        steps = remove_invalid(steps)
+        if "lf_hf" in features_ring_dict.keys():
+            lf_hf = remove_invalid(lf_hf)
+
+        # 1. First stage process, getting features from the raw ring-data, processed
+        spo2 = get_Spo2(r, dc)
+        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
+        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
+        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
+        if "lf_hf" in features_ring_dict.keys():
+            lf_hf_mean = lf_hf
+        #     lf_hf_mean, lf_hf_max, lf_hf_min  = smooth(time, lf_hf, 10)
+
+        # Use another dict to save the features after process
+        self.features_processed_dict = {
+            'time': time,
+            'hr_mean': remove_invalid(hr_mean),
+            'hr_max': remove_invalid(hr_max),
+            'hr_min': remove_invalid(hr_min),
+            'hrv_mean': remove_invalid(hrv_mean),
+            'hrv_max': remove_invalid(hrv_max),
+            'hrv_min': remove_invalid(hrv_min),
+            'spo2_mean': remove_invalid(spo2_mean),
+            'spo2_max': remove_invalid(spo2_max),
+            'spo2_min': remove_invalid(spo2_min),
+            'actigraph': zc,
+            'sleep': sleep_f,
+            'calorie': remove_invalid(steps),
+            'steps': remove_invalid(steps),
+            'T': remove_invalid(temperature),
+            'wear': wear,
+            'valid': valid,
+            'dc': dc
+        }
+        if "lf_hf" in features_ring_dict.keys():
+            self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
+        return self
+    
+    def transform(self, features):
+        return self.features_processed_dict
+
+
+# this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
+def smooth(time, data, window_time=10):
+    data_mean = []
+    data_max = []
+    data_min = []
+    
+    data_df = pd.DataFrame({'time':time, 'data': data})
+    data_df['data'] = data_df['data'].replace(0, np.nan)
+    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    data = data_df['data'].tolist()
+
+    num_data = len(data)
+    data_mean.append(data[0])
+    data_min.append(data[0])
+    data_max.append(data[0])
+    i = 1
+
+    while i < num_data:
+        window_start_time = time[i]
+        window_end_time = time[i]
+        j = i
+        window_data = []
+        while (window_end_time - window_start_time).total_seconds() / 60 < window_time and j < num_data:
+            if data[j] > 0:
+                window_data.append(data[j])
+            window_end_time = time[j]
+            j += 1
+        if len(window_data) > 0:
+            data_mean.append(sum(window_data) / len(window_data))
+            data_min.append(min(window_data))
+            data_max.append(max(window_data))
+        else:
+            last = data_mean[-1]
+            data_mean.append(last)
+            last = data_min[-1]
+            data_min.append(last)
+            last = data_max[-1]
+            data_max.append(last)
+        i += 1
+
+    return data_mean, data_max, data_min
+
+
+def get_valid(time, wear, chg, dc, valid_latency):
+    valid = [0 for i in wear]
+    valid[0] = wear[0] > 0 and chg[0] == 0
+    valid_count = 0
+    invalid_count = 0
+    valid_start = False
+    valid_last = False
+    time_last = time[0]
+
+    index_buffer = []
+    valid_start_last = False
+    if len(wear) > 1:
+        for i in range(1, len(wear)):
+            time_current = time[i]
+            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
+            if valid_current:
+                if valid_last:
+                    valid_count += (time_current - time_last).total_seconds() / 60
+                    index_buffer.append(i)
+                else:
+                    valid_count, invalid_count = 0, 0
+                    index_buffer.clear()
+            else:
+                invalid_count += (time_current - time_last).total_seconds() / 60
+
+            valid_last = valid_current
+            time_last = time_current
+
+            if valid_count >= valid_latency:
+                valid_start = True
+            if invalid_count > 0:
+                valid_start = False
+            if valid_start:
+                if not valid_start_last:
+                    for j in index_buffer:
+                        valid[j] = 1
+                valid[i] = 1
+            valid_start_last = valid_start
+    return valid
+
+
+def spo2_r(r):
+    SPO2 = -3.0 * r + 110
+    if SPO2 > 100:
+        SPO2 = 100
+    return r
+
+
+def get_Spo2(array_r, array_dc):
+    return [spo2_r(k) for k in array_r]
