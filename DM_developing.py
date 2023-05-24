@@ -256,9 +256,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
     """
     if process_type == 'sleep':
         features_pre = process(ring_data_dict)
-        print(features_pre)
         # calculate daily info based on features
-        print('ring', time_filter_feature(features_pre))
         features, daily_info = sleep_model(time_filter_feature(features_pre, is_sleep=True), sleep_latency=10,
                                            n_class=4, )
         detail_keys = ['time', 'hr_mean', 'hrv_mean', 'sleep', ]
@@ -294,13 +292,10 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
             "activity_steps",
         ]
     elif process_type == 'health':
-        print('ring', ring_data_dict)
         features = process(ring_data_dict)
-        print(features)
         detail_keys = ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T']
         # calculate daily info based on features
         features, daily_info = health_model(time_filter_feature(features, is_sleep=False))
-        print('health', time_filter_feature(features))
         daily_keys = [
             "health_score",
             "health_hr",
@@ -891,21 +886,21 @@ if __name__ == "__main__":
     daily_info = {}
     # TODO: sleep processing time range is 0-24
     plot_data(data_process(features, 'feature'))
-    # sleep_data = data_process(features, 'sleep')
-    # plot_data(sleep_data)
-    # daily_info.update(sleep_data['daily_info'])
+    sleep_data = data_process(features, 'sleep')
+    plot_data(sleep_data)
+    daily_info.update(sleep_data['daily_info'])
 
     # TODO: health and activity processing time range is 0-24
     health_data = data_process(features, 'health')
     plot_data(health_data)
     daily_info.update(health_data['daily_info'])
 
-    # act_data = data_process(features, 'activity')
-    # plot_data(act_data)
-    # daily_info.update(act_data['daily_info'])
+    act_data = data_process(features, 'activity')
+    plot_data(act_data)
+    daily_info.update(act_data['daily_info'])
 
-    # daily_info['qol_score'] = int(
-    #     np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
+    daily_info['qol_score'] = int(
+        np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
 
     # print(daily_info)
     # pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
