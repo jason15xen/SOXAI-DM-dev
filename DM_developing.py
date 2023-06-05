@@ -64,7 +64,7 @@ def time_filter_feature(features, is_sleep=True, query_day=None):
             else:
                 start_time = local_time + pd.Timedelta('0h')
                 end_time = local_time + pd.Timedelta('23h59min')
-            query_str = "time >= \' " + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
+            query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
             # print(query_str)
             filter_feature = df.query(query_str).copy().to_dict("list")
             print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
