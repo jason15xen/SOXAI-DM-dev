@@ -23,7 +23,7 @@ pip install twine keyrings.google-artifactregistry-auth
 pip install --upgrade pip setuptools wheel
 ```
 
-create package (temporarily delete demo_data/, documents/ and tests/)
+create package
 ``` 
 python setup.py bdist_wheel
 ```
