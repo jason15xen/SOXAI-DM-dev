@@ -30,6 +30,13 @@ python setup.py bdist_wheel
 
 upload package to Articraft Registry
 (repository read/write authorized user is required for authentication.)
+
+For test:
+```
+twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-package/ dist/*
+```
+
+For release:
 ```
 twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-api/soxai-sdk/ dist/*
 ```
