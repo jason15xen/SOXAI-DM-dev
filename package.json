@@ -1,0 +1,6 @@
+{
+    "scripts": {
+        "build" : "rm -f dist/SOXAI* && python setup.py bdist_wheel",
+        "deploy" : "twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-packages/ dist/*"
+    }
+}
