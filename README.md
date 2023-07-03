@@ -33,7 +33,7 @@ upload package to Articraft Registry
 
 For test:
 ```
-twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-package/ dist/*
+twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-packages/ dist/*
 ```
 
 For release:
