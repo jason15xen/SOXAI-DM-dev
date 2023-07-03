@@ -44,3 +44,17 @@ def spilt_df_with_day_list(df, day_list, time_zone_offset_mins, to_feature_list=
         else:
             df_list[day_list[i]] = one_df
     return df_list
+
+
+def convert_to_local_time(time_str,time_zone_mins=540):
+    try:
+        import datetime
+        tz_info = datetime.timezone(datetime.timedelta(minutes=time_zone_mins))
+        pd_time = pd.Timestamp(time_str)
+        if pd_time.utcoffset() is None:
+            pd_time = pd_time.tz_localize(tz_info)
+        else:
+            pd_time = pd_time.tz_convert(tz_info)
+        return pd_time.isoformat()
+    except:
+        return None

@@ -1,26 +1,4 @@
-# tqdm==4.64.1
-# pandas==1.5.0
-# # soxaikit==0.0.4
-# matplotlib==3.6.0
 scikit-learn
-# cassandra-driver==3.25.0
-# mysql-connector-python==8.0.30
-# flask==2.0.2
-tqdm
 pandas
 matplotlib
-sklearn
-cassandra-driver
-mysql-connector-python==8.0.29
-flask
-fastapi
-# gunicorn
-# "uvicorn[standard]" gunicorn
-firebase_admin
-requests
-python-firebase
-uvicorn
-influxdb-client[ciso]
-# influxdb
 pytest==7.2.2
-dash==2.8.1

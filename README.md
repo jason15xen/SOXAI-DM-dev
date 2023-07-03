@@ -12,3 +12,24 @@ jupyter notebook
 
 open test_DM_model.ipynb to play with the data.
 
+# Create and upload private package to Articraft Registry
+
+install related packages
+```
+python -m pip install --upgrade pip
+
+pip install twine keyrings.google-artifactregistry-auth
+
+pip install --upgrade pip setuptools wheel
+```
+
+create package
+``` 
+python setup.py bdist_wheel
+```
+
+upload package to Articraft Registry
+(repository read/write authorized user is required for authentication.)
+```
+twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-packages/ dist/*
+```
