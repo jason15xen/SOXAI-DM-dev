@@ -182,6 +182,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "efficiency": 0,
                     "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
                 }
+                return self
             else:
 
                 try:
