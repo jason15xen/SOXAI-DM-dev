@@ -86,7 +86,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean"]
         daily_keys = daily_keys_dict['sleep']
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
