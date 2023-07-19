@@ -18,7 +18,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.detail_out = None
 
     def fit(self, features_input_dict, y=None):
-        from .common import linear_score_model, inplace_dict_keys, daily_keys_dict
+        from .common import linear_score_model, inplace_dict_keys, daily_keys_dict, take_nonzero_mean
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -181,6 +181,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "sleep_score": 0,
                     "efficiency": 0,
                     "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
+                    "hr_mean": 0,
+                    "hrv_mean": 0
                 }
                 return self
             else:
@@ -257,7 +259,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "n3_time": n3_time,
                 "efficiency": sum([REM_time, n1_time, n2_time, n3_time]) / total_sleep_time,
                 "sleep_score": linear_score_model(sleep_s, (0, 0), (100, 100)),
-                "nap_time": nap_total_time
+                "nap_time": nap_total_time,
+                "hr_mean": take_nonzero_mean(HR_features_output),
+                "hrv_mean": take_nonzero_mean(HRv_features_output)
             }
         else:
             self.detail_out = {
@@ -277,9 +281,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "sleep_score": 0,
                 "efficiency": 0,
                 "nap_time": 0,
+                "hr_mean": 0,
+                "hrv_mean": 0
             }
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean"]
         daily_keys = daily_keys_dict['sleep']
         self.daily_out = inplace_dict_keys(self.daily_out, model_keys, daily_keys)
         return self

@@ -1,7 +1,7 @@
 import pytest
 import json
-# from SOXAI_SDK import data_process
-from DM_developing import data_process
+from SOXAI_SDK import data_process
+# from DM_developing import data_process
 import numpy as np
 import os 
 
@@ -36,7 +36,7 @@ detail_keys = {
 daily_info_keys = {
     'activity': ['activity_score', 'activity_calories', 'activity_steps'],
     'health': ['health_score', 'health_hr', 'health_hrv', 'health_stress', 'health_spo2', 'health_temperature', 'health_blood_pressure'],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time']
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
 }
 
 def test_data():

@@ -21,11 +21,11 @@ daily_keys_dict = {
     'health': ['health_score', 'health_hr', 'health_hrv', 'health_stress', 'health_spo2', 'health_temperature',
                'health_blood_pressure'],
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time',
-              'sleep_n3_time', 'sleep_score', 'sleep_nap_time']
+              'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
-
+take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
     """convert a value to score, socre will saturate at p1 and p2, and will be linear between tow points
