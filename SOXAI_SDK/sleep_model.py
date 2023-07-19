@@ -284,10 +284,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "hr_mean": 0,
                 "hrv_mean": 0
             }
-        model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time", "hr_mean", "hrv_mean"]
-        daily_keys = daily_keys_dict['sleep']
-        self.daily_out = inplace_dict_keys(self.daily_out, model_keys, daily_keys)
         return self
 
     def transform(self, features_input_dict, y=None):
@@ -295,37 +291,40 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
 
 def sleep_KMean(sleep_features, n, classify_features, normalization=True):
-    # if data is not enough, directly return the light sleep
-    if len(sleep_features)<n:
-        return [1]*len(sleep_features)
+    try:
+        # if data is not enough, directly return the light sleep
+        if len(sleep_features)<n:
+            return [1]*len(sleep_features)
 
-    # normalization
-    hrv_index = classify_features.index('hrv_mean')
+        # normalization
+        hrv_index = classify_features.index('hrv_mean')
 
-    np_data = np.array(sleep_features)
-    for i, k in enumerate(classify_features):
-        if i == hrv_index:
-            num_data = len(np_data[:, i])
-            for j in range(num_data):
-                percent = j / num_data
-                factor = (0.2 - 1) * percent + 1
-                np_data[j, i] = factor * np_data[j, i]
-        if normalization:
-            if (max(np_data[:, i]) > 0):
-                np_data[:, i] = (np_data[:, i] - min(np_data[:, i])) / max(np_data[:, i])
+        np_data = np.array(sleep_features)
+        for i, k in enumerate(classify_features):
+            if i == hrv_index:
+                num_data = len(np_data[:, i])
+                for j in range(num_data):
+                    percent = j / num_data
+                    factor = (0.2 - 1) * percent + 1
+                    np_data[j, i] = factor * np_data[j, i]
+            if normalization:
+                if (max(np_data[:, i]) > 0):
+                    np_data[:, i] = (np_data[:, i] - min(np_data[:, i])) / max(np_data[:, i])
 
-    clustering = KMeans(n_clusters=n, random_state=100)
-    clustering.fit(np_data)
-    y = clustering.predict(np_data)
-    hrv_mean = [0] * n
-    hrv_mean_n = [0] * n
-    for k in range(len(y)):
-        hrv_mean[y[k]] += sleep_features[k][hrv_index]
-        hrv_mean_n[y[k]] += 1
-    for i in range(n):
-        hrv_mean[i] = hrv_mean[i] / hrv_mean_n[i] if hrv_mean_n[i] > 0 else 0
-    label_class = sorted(enumerate(hrv_mean), key=lambda i: i[1], reverse=False)
-    new_label = [k[0] for k in label_class]
-    y_out = [new_label.index(k) for k in y]
-    array_sleep_stage = y_out
-    return array_sleep_stage
+        clustering = KMeans(n_clusters=n, random_state=100)
+        clustering.fit(np_data)
+        y = clustering.predict(np_data)
+        hrv_mean = [0] * n
+        hrv_mean_n = [0] * n
+        for k in range(len(y)):
+            hrv_mean[y[k]] += sleep_features[k][hrv_index]
+            hrv_mean_n[y[k]] += 1
+        for i in range(n):
+            hrv_mean[i] = hrv_mean[i] / hrv_mean_n[i] if hrv_mean_n[i] > 0 else 0
+        label_class = sorted(enumerate(hrv_mean), key=lambda i: i[1], reverse=False)
+        new_label = [k[0] for k in label_class]
+        y_out = [new_label.index(k) for k in y]
+        array_sleep_stage = y_out
+        return array_sleep_stage
+    except:
+        raise Exception(f'invalid sleep_features: {sleep_features}')
