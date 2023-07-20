@@ -21,11 +21,11 @@ daily_keys_dict = {
     'health': ['health_score', 'health_hr', 'health_hrv', 'health_stress', 'health_spo2', 'health_temperature',
                'health_blood_pressure'],
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time',
-              'sleep_n3_time', 'sleep_score', 'sleep_nap_time']
+              'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
-
+take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
     """convert a value to score, socre will saturate at p1 and p2, and will be linear between tow points
@@ -86,7 +86,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean"]
         daily_keys = daily_keys_dict['sleep']
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':

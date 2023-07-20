@@ -9,7 +9,7 @@ class HealthModel(BaseEstimator, RegressorMixin):
         self.daily_info = None
         
     def fit(self, features, y=None):
-        from .common import linear_score_model, apply_func_on
+        from .common import linear_score_model, apply_func_on, take_nonzero_mean
         from .preprocessing import smooth
         from .util.filter import filter_valid
         stress_health_score = lambda x: linear_score_model(x, (15, 100), (70, 0))
@@ -27,7 +27,6 @@ class HealthModel(BaseEstimator, RegressorMixin):
                                                                                                             0).to_list()
 
         # stress smaller than 15 is 100, stress bigger than 70 score is 15
-        take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
         take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x)[np.nonzero(x)])
         take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
         stress_arr = stress_model(features)
