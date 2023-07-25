@@ -27,8 +27,11 @@ class HealthModel(BaseEstimator, RegressorMixin):
                                                                                                             0).to_list()
 
         # stress smaller than 15 is 100, stress bigger than 70 score is 15
-        take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x)[np.nonzero(x)])
+        take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x,dtype=int)[np.nonzero(x)])
+        take_nonzero_max = lambda x: 0 if np.all(np.array(x) == 0) else np.max(np.array(x,dtype=int)[np.nonzero(x)])
         take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
+        take_nonzero_float_min = lambda x: 0.0 if np.all(np.array(x) == 0) else np.min(np.array(x, dtype=float)[np.nonzero(x)])
+        take_nonzero_float_max = lambda x: 0.0 if np.all(np.array(x) == 0) else np.max(np.array(x, dtype=float)[np.nonzero(x)])
         stress_arr = stress_model(features)
         stress_mean, stress_max, stress_min = smooth(features['time'], stress_arr, 15)
         features['spo2_mean'] = interp_zero(features['spo2_mean'])
@@ -44,10 +47,20 @@ class HealthModel(BaseEstimator, RegressorMixin):
         daily_info = {}
         stress_mean = take_nonzero_mean(features['stress'])
         daily_info["health_hr"] = take_nonzero_mean(features['hr_mean'])
+        daily_info["health_hr_min"] = take_nonzero_min(features['hr_mean'])
+        daily_info["health_hr_max"] = take_nonzero_max(features['hr_mean'])
         daily_info["health_hrv"] = take_nonzero_mean(features['hrv_mean'])
+        daily_info["health_hrv_min"] = take_nonzero_min(features['hrv_mean'])
+        daily_info["health_hrv_max"] = take_nonzero_max(features['hrv_mean'])
         daily_info["health_stress"] = stress_mean
+        daily_info["health_stress_min"] = take_nonzero_min(features['stress'])
+        daily_info["health_stress_max"] = take_nonzero_max(features['stress'])
         daily_info["health_spo2"] = take_nonzero_mean(features['spo2_100'])
+        daily_info["health_spo2_min"] = take_nonzero_float_min(features['spo2_100'])
+        daily_info["health_spo2_max"] = take_nonzero_float_max(features['spo2_100'])
         daily_info["health_temperature"] = take_nonzero_float(features['T'])
+        daily_info["health_temperature_min"] = take_nonzero_float_min(features['T'])
+        daily_info["health_temperature_max"] = take_nonzero_float_max(features['T'])
         daily_info["health_blood_pressure"] = take_nonzero_mean(features['blood_pressure'])
         # health socre calculated by mean the stress score and hr score
         daily_info["health_score"] = int(np.mean([stress_health_score(stress_mean), hr_score(daily_info["health_hr"])]))

@@ -1,8 +1,8 @@
 {
     "scripts": {
         "build" : "rm -f dist/SOXAI* && python setup.py bdist_wheel",
-        "deploy:demo" : "twine upload --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-packages/ dist/*",
-        "deploy:release" : "twine upload --repository-url  https://asia-northeast1-python.pkg.dev/soxai-api/soxai-sdk/ dist/*",
+        "deploy:demo" : "twine upload  --verbose --repository-url https://asia-northeast1-python.pkg.dev/soxai-demo/python-packages/ dist/*",
+        "deploy:release" : "twine upload  --verbose --repository-url  https://asia-northeast1-python.pkg.dev/soxai-api/soxai-sdk/ dist/*",
         "deploy": "npm run build && npm run deploy:demo && npm run deploy:release"
     }
 }
