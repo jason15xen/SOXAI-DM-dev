@@ -69,57 +69,63 @@ def steps_to_kcal(total_steps, weight=70):
 
 
 def convert_flg_to_activity_category(act_mlc_list):
-    new_act_mlc = []
+    act_category_list = []
     for act_mlc in act_mlc_list:
         if act_mlc == 0:
-            new_act_mlc.append("error")
+            act_category_list.append("error")
         elif act_mlc >= 1 and act_mlc <= 8:
-            new_act_mlc.append("no_output")
+            act_category_list.append("no_output")
         elif act_mlc >= 9 and act_mlc <= 12:
-            new_act_mlc.append("walk")
+            act_category_list.append("walk")
         else:
-            new_act_mlc.append("run")
-    return new_act_mlc
+            act_category_list.append("run")
+    return act_category_list
 
 
-def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list):
-    if len(act_mlc_list) <= 2:
+def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list):
+    if len(act_category_list) <= 2:
         return []
     count = 0
-    act_mlc_store = None
+    act_category_store = None
     activity_cluster = []
     steps_store = []
     activity_start = False
-    for i in range(len(act_mlc_list)):
-        if act_mlc_list[i] in ['walk', 'run']:
-            steps_store.append(steps_list[i])
-        if act_mlc_list[i] == act_mlc_store:
+    for i in range(len(act_category_list)):
+        if act_category_list[i] == act_category_store:
             count += 1
         else:
-            # when activity_type change, if activity_start register activity cluster
+            # when activity_type change, if activity_start, register activity cluster
             if activity_start:
-                calories = steps_to_kcal(steps_to_kcal(np.sum(steps_store)))
-                end_time = time_list[i]
-                duration = (end_time - start_time).total_seconds() / 60
-                activity_cluster.append({
-                    "start_time": start_time,
-                    "end_time": end_time,
-                    "duration": duration,
-                    "type": act_mlc_store,
-                    "calories": calories,
-                    "calories_per_minute": calories / duration,
-                    "distance": 0
-                })
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
                 activity_start = False
-            # when activity_type change, reset count and steps_store and replace act_mlc_store
-            # when steps_store start charge, not reset steps_store
+            # when activity_type change, reset count, steps_store and replace act_category_store
             count = 0
-            if len(steps_store) >= 2:
-                steps_store = []
-            if act_mlc_list[i] in ['walk', 'run']:
-                act_mlc_store = act_mlc_list[i]
+            steps_store = []
+            if act_category_list[i] in ['walk', 'run']:
+                act_category_store = act_category_list[i]
+            else:
+                act_category_store = None
+        if act_category_list[i] in ['walk', 'run']:
+            steps_store.append(steps_list[i])
         # when same activity_type continue more than 15 minutes, new activity start
-        if count == 2:
+        if count == 3:
             activity_start = True
-            start_time = time_list[i-2]
+            start_time = time_list[i-3]
+        # for case activity_cluster continue until last_time
+        if i == len(act_category_list) - 1 and activity_start:
+            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
     return activity_cluster
+
+
+def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store):
+    calories = steps_to_kcal(np.sum(steps_store))
+    duration = (end_time - start_time).total_seconds() / 60
+    activity_cluster.append({
+        "start_time": start_time,
+        "end_time": end_time,
+        "duration": duration,
+        "type": act_category_store,
+        "calories": calories,
+        "calories_per_minute": calories / duration,
+        "distance": 0
+    })
