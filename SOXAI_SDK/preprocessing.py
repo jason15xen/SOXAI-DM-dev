@@ -277,6 +277,8 @@ def create_by_5min_activity_type_list(act_mic_list):
                 act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1]["value"] or \
                 act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1].get("second_value"):
                 act_mic_list[i] = act_mic_list[i-1]
+            else:
+                act_mic_list[i] = act_mic_list[i]["value"]
         else:
             act_mic_list[i] = act_mic_list[i]["value"]
     return act_mic_list

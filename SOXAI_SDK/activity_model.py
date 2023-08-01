@@ -84,17 +84,19 @@ def convert_flg_to_activity_category(act_mlc_list):
 
 def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list):
     if len(act_mlc_list) <= 2:
-        return
+        return []
     count = 0
     act_mlc_store = None
     activity_cluster = []
     steps_store = []
     activity_start = False
     for i in range(len(act_mlc_list)):
+        if act_mlc_list[i] in ['walk', 'run']:
+            steps_store.append(steps_list[i])
         if act_mlc_list[i] == act_mlc_store:
             count += 1
         else:
-            # when activity_type change, register activity cluster
+            # when activity_type change, if activity_start register activity cluster
             if activity_start:
                 calories = steps_to_kcal(steps_to_kcal(np.sum(steps_store)))
                 end_time = time_list[i]
@@ -109,14 +111,15 @@ def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: lis
                     "distance": 0
                 })
                 activity_start = False
-            # when activity_type change, reset count and steps_store
+            # when activity_type change, reset count and steps_store and replace act_mlc_store
+            # when steps_store start charge, not reset steps_store
             count = 0
-            steps_store = []
+            if len(steps_store) >= 2:
+                steps_store = []
+            if act_mlc_list[i] in ['walk', 'run']:
+                act_mlc_store = act_mlc_list[i]
         # when same activity_type continue more than 15 minutes, new activity start
         if count == 2:
             activity_start = True
             start_time = time_list[i-2]
-        if act_mlc_list[i] in ['walk', 'run']:
-            steps_store.append(steps_list[i])
-            act_mlc_store = act_mlc_list[i]
     return activity_cluster
