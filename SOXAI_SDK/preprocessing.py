@@ -86,6 +86,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
+        act_mlc = features_ring_dict['act_mlc']
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = features_ring_dict['lf_hf']
 
@@ -99,11 +100,13 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         dc = remove_invalid(dc)
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
+        act_mlc = remove_invalid(act_mlc)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
 
         # 1. First stage process, getting features from the raw ring-data, processed
         spo2 = get_Spo2(r, dc)
+        act_mlc = create_by_5min_activity_type_list(act_mlc)
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
         spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
@@ -130,7 +133,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'T': remove_invalid(temperature),
             'wear': wear,
             'valid': valid,
-            'dc': dc
+            'dc': dc,
+            'act_mlc': act_mlc
         }
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
@@ -233,3 +237,46 @@ def spo2_r(r):
 
 def get_Spo2(array_r, array_dc):
     return [spo2_r(k) for k in array_r]
+
+
+def create_by_5min_activity_type_dict(act_mic: float):
+    from collections import Counter
+    act_mic_dict = {}
+    if np.isnan(act_mic):
+        act_mic_dict["value"] = 0
+        return act_mic_dict
+    act_mic = str(int(act_mic))
+    # create by 1min activity type.
+    if len(act_mic) == 10:
+        act_mic_list = [act_mic[:2], act_mic[2:4], act_mic[4:6], act_mic[6:8], act_mic[8:10]]
+    elif len(act_mic) == 9:
+        act_mic_list = ["0" + act_mic[:1], act_mic[1:3], act_mic[3:5], act_mic[5:7], act_mic[7:9]]
+    else:
+        # case act_mic = 0
+        act_mic_list = ["00", "00", "00", "00", "00"]
+    counter = Counter(act_mic_list)
+    # extract most exist value in 5 min
+    act_mic_dict["value"] = int(counter.most_common()[0][0])
+    # if 2 kinds of most feequent value, impute by checking before/after value
+    if len(counter.most_common()) >= 2 and counter.most_common()[0][1] == counter.most_common()[1][1]:
+        act_mic_dict["second_value"] = int(counter.most_common()[1][0])
+    # if more than 3 kinds of most frequent value, set activity_type 0
+    if len(counter.most_common()) >= 3 and counter.most_common()[0][1] == counter.most_common()[1][1] == counter.most_common()[2][1]:
+        act_mic_dict["value"] = 0
+    return act_mic_dict
+
+
+def create_by_5min_activity_type_list(act_mic_list):
+    for i in range(len(act_mic_list)):
+        act_mic_list[i] = create_by_5min_activity_type_dict(act_mic_list[i])
+    for i in range(len(act_mic_list)):
+        # if 2 kinds of most frequent value exist, impute by comparing before/after value. 
+        if "second_value" in act_mic_list[i] and i > 0 and i < len(act_mic_list) - 1:
+            if act_mic_list[i-1] == act_mic_list[i]["value"] == act_mic_list[i+1]["value"] or \
+                act_mic_list[i-1] == act_mic_list[i]["value"] == act_mic_list[i+1].get("second_value") or \
+                act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1]["value"] or \
+                act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1].get("second_value"):
+                act_mic_list[i] = act_mic_list[i-1]
+        else:
+            act_mic_list[i] = act_mic_list[i]["value"]
+    return act_mic_list

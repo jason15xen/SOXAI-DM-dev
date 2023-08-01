@@ -9,6 +9,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         self.user_info = user_info
         self.features = None
         self.daily_info = None
+        self.categories = None
     
     def fit(self, features, y=None):
         target_step = 10000
@@ -31,12 +32,14 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
+        activity_categories = convert_flg_to_activity_category(features['act_mlc'])
         self.features = filter_valid(features)
+        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'])
         self.daily_info = daily_info
         return self
     
     def transform(self, features, y=None):
-        return self.features, self.daily_info
+        return self.features, self.daily_info, self.categories
 
 
 def cal_activity_score_by_step(steps, target_value=10000):
@@ -63,3 +66,57 @@ def steps_to_kcal(total_steps, weight=70):
     kcal_y =   [0.028, 0.032, 0.038, 0.045, 0.049, 0.055, 0.060, 0.068, 0.075, 0.082]
     interpolate_func = interpolate.interp1d(weight_x, kcal_y, kind='linear', fill_value='extrapolate')
     return round(total_steps * interpolate_func(weight), 1)
+
+
+def convert_flg_to_activity_category(act_mlc_list):
+    new_act_mlc = []
+    for act_mlc in act_mlc_list:
+        if act_mlc == 0:
+            new_act_mlc.append("error")
+        elif act_mlc >= 1 and act_mlc <= 8:
+            new_act_mlc.append("no_output")
+        elif act_mlc >= 9 and act_mlc <= 12:
+            new_act_mlc.append("walk")
+        else:
+            new_act_mlc.append("run")
+    return new_act_mlc
+
+
+def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list):
+    if len(act_mlc_list) <= 2:
+        return
+    count = 0
+    act_mlc_store = None
+    activity_cluster = []
+    steps_store = []
+    activity_start = False
+    for i in range(len(act_mlc_list)):
+        if act_mlc_list[i] == act_mlc_store:
+            count += 1
+        else:
+            # when activity_type change, register activity cluster
+            if activity_start:
+                calories = steps_to_kcal(steps_to_kcal(np.sum(steps_store)))
+                end_time = time_list[i]
+                duration = (end_time - start_time).total_seconds() / 60
+                activity_cluster.append({
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "duration": duration,
+                    "type": act_mlc_store,
+                    "calories": calories,
+                    "calories_per_minute": calories / duration,
+                    "distance": 0
+                })
+                activity_start = False
+            # when activity_type change, reset count and steps_store
+            count = 0
+            steps_store = []
+        # when same activity_type continue more than 15 minutes, new activity start
+        if count == 2:
+            activity_start = True
+            start_time = time_list[i-2]
+        if act_mlc_list[i] in ['walk', 'run']:
+            steps_store.append(steps_list[i])
+            act_mlc_store = act_mlc_list[i]
+    return activity_cluster

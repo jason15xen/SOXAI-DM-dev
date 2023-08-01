@@ -9,8 +9,8 @@ from sklearn.utils import estimator_html_repr
 
 detail_keys_dict = { 
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min',
-                'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf'],
-    'activity': ['time', 'actigraph', 'calorie', 'steps'],
+                'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
+    'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
     'sleep': ['time', 'hr_mean', 'hrv_mean', 'sleep']
 }
@@ -61,7 +61,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     return {key: input_dict[key] for key in output_keys}
 
 
-def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False):
     """interface for processing the ring raw data,
 
     Args:
@@ -98,7 +98,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
         # calculate daily info based on features
         activity = ActivityModel()
         activity_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
-        features, daily_info = activity_pipeline.fit_transform(ring_data_dict)
+        features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)
     elif process_type == 'health':
         # calculate daily info based on features
         health = HealthModel()
@@ -113,17 +113,22 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None):
     # with open('my_estimator.html', 'w') as f:  
     #     f.write(estimator_html_repr(sleep_pipeline))
 
-    return {'detail': {key: features[key] for key in detail_keys},
-            'daily_info': {key: daily_info[key] for key in daily_keys}}
+    return_dict = {'detail': {key: features[key] for key in detail_keys},
+                   'daily_info': {key: daily_info[key] for key in daily_keys}}
+    if not is_activity_category:
+        return return_dict
+    else:
+        return_dict.update({'activity_category': activity_category})
+        return return_dict
 
 
 def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
         db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf']
+                       'chg', 'lf_hf', 'act_mlc']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf']
+                           'lf_hf', 'act_mlc']
     else:
         db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
                        'chg']
