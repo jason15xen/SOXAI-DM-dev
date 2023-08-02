@@ -32,9 +32,9 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
-        activity_categories = convert_flg_to_activity_category(features['act_mlc'])
+        activity_categories = convert_act_mlc_to_activity_category(features['act_mlc'])
         self.features = filter_valid(features)
-        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'])
+        self.categories = create_walk_run_cluster(activity_categories, features['time'], features['steps'])
         self.daily_info = daily_info
         return self
     
@@ -68,7 +68,7 @@ def steps_to_kcal(total_steps, weight=70):
     return round(total_steps * interpolate_func(weight), 1)
 
 
-def convert_flg_to_activity_category(act_mlc_list):
+def convert_act_mlc_to_activity_category(act_mlc_list):
     act_category_list = []
     for act_mlc in act_mlc_list:
         if act_mlc == 0:
@@ -82,7 +82,7 @@ def convert_flg_to_activity_category(act_mlc_list):
     return act_category_list
 
 
-def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list):
+def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list: list):
     if len(act_category_list) <= 2:
         return []
     count = 0
@@ -94,11 +94,11 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
         if act_category_list[i] == act_category_store:
             count += 1
         else:
-            # when activity_type change, if activity_start, register activity cluster
+            # when act_category change, if activity_start, register activity cluster
             if activity_start:
                 add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
                 activity_start = False
-            # when activity_type change, reset count, steps_store and replace act_category_store
+            # when act_category change, reset count, steps_store and replace act_category_store
             count = 0
             steps_store = []
             if act_category_list[i] in ['walk', 'run']:
@@ -107,11 +107,11 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
                 act_category_store = None
         if act_category_list[i] in ['walk', 'run']:
             steps_store.append(steps_list[i])
-        # when same activity_type continue more than 15 minutes, new activity start
+        # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == 3:
             activity_start = True
             start_time = time_list[i-3]
-        # for case activity_cluster continue until last_time
+        # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
             add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
     return activity_cluster
