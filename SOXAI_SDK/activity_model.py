@@ -73,6 +73,10 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     for act_mlc in act_mlc_list:
         if act_mlc == 0:
             act_category_list.append("error")
+        elif int(act_mlc) == 5:
+            act_category_list.append("swim")
+        elif int(act_mlc) == 6:
+            act_category_list.append("bike")
         elif act_mlc >= 1 and act_mlc <= 8:
             act_category_list.append("no_output")
         elif act_mlc >= 9 and act_mlc <= 12:
@@ -101,11 +105,11 @@ def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list
             # when act_category change, reset count, steps_store and replace act_category_store
             count = 0
             steps_store = []
-            if act_category_list[i] in ['walk', 'run']:
+            if act_category_list[i] in ['walk', 'run', 'swim', 'bike']:
                 act_category_store = act_category_list[i]
             else:
                 act_category_store = None
-        if act_category_list[i] in ['walk', 'run']:
+        if act_category_list[i] in ['walk', 'run', 'swim', 'bike']:
             steps_store.append(steps_list[i])
         # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == 3:
