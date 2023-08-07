@@ -34,7 +34,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_calories'] = total_calories
         activity_categories = convert_act_mlc_to_activity_category(features['act_mlc'])
         self.features = filter_valid(features)
-        self.categories = create_walk_run_cluster(activity_categories, features['time'], features['steps'])
+        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'])
         self.daily_info = daily_info
         return self
     
@@ -86,7 +86,7 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     return act_category_list
 
 
-def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list: list):
+def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list):
     if len(act_category_list) <= 2:
         return []
     count = 0
