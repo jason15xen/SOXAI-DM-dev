@@ -108,7 +108,7 @@ def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list
         if act_category_list[i] in ['walk', 'run']:
             steps_store.append(steps_list[i])
         # when same act_category continue more than 15 minutes, new activity_cluster start
-        if count == 3:
+        if count == 2:
             activity_start = True
             start_time = time_list[i-3]
         # for case activity_cluster continue until last index
