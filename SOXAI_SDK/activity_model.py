@@ -3,6 +3,7 @@ from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
 from .util.filter import filter_valid
 import pandas as pd
+import datetime
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
@@ -127,6 +128,7 @@ def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list
     activity_cluster = []
     steps_store = []
     activity_start = False
+    td_15min = datetime.timedelta(minutes=15)
     for i in range(len(act_category_list)):
         if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
             if activity_start:
@@ -152,7 +154,7 @@ def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list
         # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == 2:
             activity_start = True
-            start_time = time_list[i-3]
+            start_time = time_list[i] - td_15min
         # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
             add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
