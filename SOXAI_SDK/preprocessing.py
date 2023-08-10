@@ -105,8 +105,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             lf_hf = remove_invalid(lf_hf)
 
         # 1. First stage process, getting features from the raw ring-data, processed
+        act_mlc = create_act_mlc_list(act_mlc)
         spo2 = get_Spo2(r, dc)
-        act_mlc = create_by_5min_activity_type_list(act_mlc)
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
         spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
@@ -239,47 +239,18 @@ def get_Spo2(array_r, array_dc):
     return [spo2_r(k) for k in array_r]
 
 
-def create_by_5min_activity_type_dict(act_mic: float):
-    from collections import Counter
-    act_mic_dict = {}
-    if np.isnan(act_mic):
-        act_mic_dict["value"] = 0
-        return act_mic_dict
-    act_mic = str(int(act_mic))
-    # create by 1min act_mlc
-    if len(act_mic) == 10:
-        act_mic_list = [act_mic[:2], act_mic[2:4], act_mic[4:6], act_mic[6:8], act_mic[8:10]]
-    elif len(act_mic) == 9:
-        act_mic_list = ["0" + act_mic[:1], act_mic[1:3], act_mic[3:5], act_mic[5:7], act_mic[7:9]]
-    else:
-        # case act_mic = 0 by remove_valid()
-        act_mic_list = ["00", "00", "00", "00", "00"]
-    counter = Counter(act_mic_list)
-    # extract most frequent value in 5 min
-    act_mic_dict["value"] = int(counter.most_common()[0][0])
-    # if 2 kinds of most frequent value, impute by checking before/after value
-    if len(counter.most_common()) >= 2 and counter.most_common()[0][1] == counter.most_common()[1][1]:
-        act_mic_dict["second_value"] = int(counter.most_common()[1][0])
-    # if more than 3 kinds of most frequent value, set act_mlc 0
-    if len(counter.most_common()) >= 3 and counter.most_common()[0][1] == counter.most_common()[1][1] == counter.most_common()[2][1]:
-        act_mic_dict["value"] = 0
-    return act_mic_dict
-
-
-# from act_mlc rawdata (5 series number), extract most frequent number.
-def create_by_5min_activity_type_list(act_mic_list):
-    for i in range(len(act_mic_list)):
-        act_mic_list[i] = create_by_5min_activity_type_dict(act_mic_list[i])
-    for i in range(len(act_mic_list)):
-        # if 2 kinds of most frequent value, impute by comparing before/after value. 
-        if "second_value" in act_mic_list[i] and i > 0 and i < len(act_mic_list) - 1:
-            if act_mic_list[i-1] == act_mic_list[i]["value"] == act_mic_list[i+1]["value"] or \
-                act_mic_list[i-1] == act_mic_list[i]["value"] == act_mic_list[i+1].get("second_value") or \
-                act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1]["value"] or \
-                act_mic_list[i-1] == act_mic_list[i].get("second_value") == act_mic_list[i+1].get("second_value"):
-                act_mic_list[i] = act_mic_list[i-1]
-            else:
-                act_mic_list[i] = act_mic_list[i]["value"]
+def create_act_mlc_list(act_mic):
+    for i in range(len(act_mic)):
+        if pd.isna(act_mic[i]):
+            act_mic[i] = ["00", "00", "00", "00", "00"]
+            continue
+        act_mic[i] = str(int(act_mic[i]))
+        # create by 1min act_mlc
+        if len(act_mic[i]) == 10:
+            act_mic[i] = [act_mic[i][:2], act_mic[i][2:4], act_mic[i][4:6], act_mic[i][6:8], act_mic[i][8:10]]
+        elif len(act_mic[i]) == 9:
+            act_mic[i] = ["0" + act_mic[i][:1], act_mic[i][1:3], act_mic[i][3:5], act_mic[i][5:7], act_mic[i][7:9]]
         else:
-            act_mic_list[i] = act_mic_list[i]["value"]
-    return act_mic_list
+            # case act_mic = 0 by remove_valid()
+            act_mic[i] = ["00", "00", "00", "00", "00"]
+    return act_mic
