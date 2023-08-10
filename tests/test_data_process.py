@@ -101,6 +101,9 @@ def test_activity():
         for item in data_process(json_process_3, 'activity', user_info)['detail'][key][:4]:
             assert np.isnan(item) == True
         for item in data_process(json_process_3, 'activity', user_info)['detail'][key][4:]:
+            # for act_mlc
+            if type(item) == list:
+                continue
             assert np.isnan(item) == False
 
 
