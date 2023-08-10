@@ -2,6 +2,7 @@ import numpy as np
 from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
 from .util.filter import filter_valid
+import pandas as pd
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
@@ -32,7 +33,8 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
-        activity_categories = convert_act_mlc_to_activity_category(features['act_mlc'])
+        act_mlc = create_by_5min_activity_type_list(features['act_mlc'])
+        activity_categories = convert_act_mlc_to_activity_category(act_mlc)
         self.features = filter_valid(features)
         self.categories = create_walk_run_cluster(activity_categories, features['time'], features['steps'])
         self.daily_info = daily_info
@@ -68,6 +70,41 @@ def steps_to_kcal(total_steps, weight=70):
     return round(total_steps * interpolate_func(weight), 1)
 
 
+def create_by_5min_activity_type_dict(act_mic: float):
+    from collections import Counter
+    act_mic_dict = {}
+    counter = Counter(act_mic)
+    # extract most frequent value in 5 min
+    act_mic_dict["value"] = int(counter.most_common()[0][0])
+    # if 2 kinds of most frequent value, impute by checking before/after value
+    if len(counter.most_common()) >= 2 and counter.most_common()[0][1] == counter.most_common()[1][1]:
+        act_mic_dict["second_value"] = int(counter.most_common()[1][0])
+    # if more than 3 kinds of most frequent value, set act_mlc 0
+    if len(counter.most_common()) >= 3 and counter.most_common()[0][1] == counter.most_common()[1][1] == counter.most_common()[2][1]:
+        act_mic_dict["value"] = 0
+    return act_mic_dict
+
+
+# from act_mlc rawdata (5 series number), extract most frequent number.
+def create_by_5min_activity_type_list(act_mic_list):
+    act_mic_list_new = act_mic_list.copy()
+    for i in range(len(act_mic_list_new)):
+        act_mic_list_new[i] = create_by_5min_activity_type_dict(act_mic_list_new[i])
+    for i in range(len(act_mic_list_new)):
+        # if 2 kinds of most frequent value, impute by comparing before/after value. 
+        if "second_value" in act_mic_list_new[i] and i > 0 and i < len(act_mic_list_new) - 1:
+            if act_mic_list_new[i-1] == act_mic_list_new[i]["value"] == act_mic_list_new[i+1]["value"] or \
+                act_mic_list_new[i-1] == act_mic_list_new[i]["value"] == act_mic_list_new[i+1].get("second_value") or \
+                act_mic_list_new[i-1] == act_mic_list_new[i].get("second_value") == act_mic_list_new[i+1]["value"] or \
+                act_mic_list_new[i-1] == act_mic_list_new[i].get("second_value") == act_mic_list_new[i+1].get("second_value"):
+                act_mic_list_new[i] = act_mic_list_new[i-1]
+            else:
+                act_mic_list_new[i] = act_mic_list_new[i]["value"]
+        else:
+            act_mic_list_new[i] = act_mic_list_new[i]["value"]
+    return act_mic_list_new
+
+
 def convert_act_mlc_to_activity_category(act_mlc_list):
     act_category_list = []
     for act_mlc in act_mlc_list:
@@ -91,6 +128,11 @@ def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list
     steps_store = []
     activity_start = False
     for i in range(len(act_category_list)):
+        if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
+            if activity_start:
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
+                activity_start = False
+            act_category_store = None
         if act_category_list[i] == act_category_store:
             count += 1
         else:
