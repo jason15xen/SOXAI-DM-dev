@@ -159,21 +159,23 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
         if count == 2:
             activity_start = True
             start_time = time_list[i] - td_15min
+            start_time = start_time +  datetime.timedelta(minutes=5)
         # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
             add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
     return activity_cluster
 
+limit_2dig_float = lambda x: float(f'{x:.2f}')
 
 def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store):
     calories = steps_to_kcal(np.sum(steps_store))
     duration = (end_time - start_time).total_seconds() / 60
     activity_cluster.append({
-        "start_time": start_time,
-        "end_time": end_time,
+        "start_time": start_time.isoformat(),
+        "end_time": end_time.isoformat(),
         "duration": duration,
         "type": act_category_store,
         "calories": calories,
-        "calories_per_minute": calories / duration,
+        "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
     })
