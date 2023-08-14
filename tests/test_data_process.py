@@ -27,8 +27,8 @@ for kind in test_num.keys():
             exec(exec_command)
 
 detail_keys = { 
-    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf'],
-    'activity': ['time', 'actigraph', 'calorie', 'steps'],
+    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
+    'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
     'sleep': ['time', 'hr_mean', 'hrv_mean', 'sleep']
 }
@@ -101,6 +101,9 @@ def test_activity():
         for item in data_process(json_process_3, 'activity', user_info)['detail'][key][:4]:
             assert np.isnan(item) == True
         for item in data_process(json_process_3, 'activity', user_info)['detail'][key][4:]:
+            # for act_mlc
+            if type(item) == list:
+                continue
             assert np.isnan(item) == False
 
 

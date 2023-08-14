@@ -2,6 +2,8 @@ import numpy as np
 from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
 from .util.filter import filter_valid
+import pandas as pd
+import datetime
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
@@ -9,6 +11,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         self.user_info = user_info
         self.features = None
         self.daily_info = None
+        self.categories = None
     
     def fit(self, features, y=None):
         target_step = 10000
@@ -31,12 +34,15 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
+        act_mlc = create_by_5min_activity_type_list(features['act_mlc'])
+        activity_categories = convert_act_mlc_to_activity_category(act_mlc)
         self.features = filter_valid(features)
+        self.categories = create_walk_run_cluster(activity_categories, features['time'], features['steps'])
         self.daily_info = daily_info
         return self
     
     def transform(self, features, y=None):
-        return self.features, self.daily_info
+        return self.features, self.daily_info, self.categories
 
 
 def cal_activity_score_by_step(steps, target_value=10000):
@@ -63,3 +69,107 @@ def steps_to_kcal(total_steps, weight=70):
     kcal_y =   [0.028, 0.032, 0.038, 0.045, 0.049, 0.055, 0.060, 0.068, 0.075, 0.082]
     interpolate_func = interpolate.interp1d(weight_x, kcal_y, kind='linear', fill_value='extrapolate')
     return round(total_steps * interpolate_func(weight), 1)
+
+
+def create_by_5min_activity_type_dict(act_mic: float):
+    from collections import Counter
+    act_mic_dict = {}
+    counter = Counter(act_mic)
+    # extract most frequent value in 5 min
+    act_mic_dict["value"] = int(counter.most_common()[0][0])
+    # if 2 kinds of most frequent value, impute by checking before/after value
+    if len(counter.most_common()) >= 2 and counter.most_common()[0][1] == counter.most_common()[1][1]:
+        act_mic_dict["second_value"] = int(counter.most_common()[1][0])
+    # if more than 3 kinds of most frequent value, set act_mlc 0
+    if len(counter.most_common()) >= 3 and counter.most_common()[0][1] == counter.most_common()[1][1] == counter.most_common()[2][1]:
+        act_mic_dict["value"] = 0
+    return act_mic_dict
+
+
+# from act_mlc rawdata (5 series number), extract most frequent number.
+def create_by_5min_activity_type_list(act_mic_list):
+    act_mic_list_new = act_mic_list.copy()
+    for i in range(len(act_mic_list_new)):
+        act_mic_list_new[i] = create_by_5min_activity_type_dict(act_mic_list_new[i])
+    for i in range(len(act_mic_list_new)):
+        # if 2 kinds of most frequent value, impute by comparing before/after value. 
+        if "second_value" in act_mic_list_new[i] and i > 0 and i < len(act_mic_list_new) - 1:
+            if act_mic_list_new[i-1] == act_mic_list_new[i]["value"] == act_mic_list_new[i+1]["value"] or \
+                act_mic_list_new[i-1] == act_mic_list_new[i]["value"] == act_mic_list_new[i+1].get("second_value") or \
+                act_mic_list_new[i-1] == act_mic_list_new[i].get("second_value") == act_mic_list_new[i+1]["value"] or \
+                act_mic_list_new[i-1] == act_mic_list_new[i].get("second_value") == act_mic_list_new[i+1].get("second_value"):
+                act_mic_list_new[i] = act_mic_list_new[i-1]
+            else:
+                act_mic_list_new[i] = act_mic_list_new[i]["value"]
+        else:
+            act_mic_list_new[i] = act_mic_list_new[i]["value"]
+    return act_mic_list_new
+
+
+def convert_act_mlc_to_activity_category(act_mlc_list):
+    act_category_list = []
+    for act_mlc in act_mlc_list:
+        if act_mlc == 0:
+            act_category_list.append("error")
+        elif act_mlc >= 1 and act_mlc <= 8:
+            act_category_list.append("no_output")
+        elif act_mlc >= 9 and act_mlc <= 12:
+            act_category_list.append("walk")
+        else:
+            act_category_list.append("run")
+    return act_category_list
+
+
+def create_walk_run_cluster(act_category_list: list, time_list: list, steps_list: list):
+    if len(act_category_list) <= 2:
+        return []
+    count = 0
+    act_category_store = None
+    activity_cluster = []
+    steps_store = []
+    activity_start = False
+    td_15min = datetime.timedelta(minutes=15)
+    for i in range(len(act_category_list)):
+        if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
+            if activity_start:
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
+                activity_start = False
+            act_category_store = None
+        if act_category_list[i] == act_category_store:
+            count += 1
+        else:
+            # when act_category change, if activity_start, register activity cluster
+            if activity_start:
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
+                activity_start = False
+            # when act_category change, reset count, steps_store and replace act_category_store
+            count = 0
+            steps_store = []
+            if act_category_list[i] in ['walk', 'run']:
+                act_category_store = act_category_list[i]
+            else:
+                act_category_store = None
+        if act_category_list[i] in ['walk', 'run']:
+            steps_store.append(steps_list[i])
+        # when same act_category continue more than 15 minutes, new activity_cluster start
+        if count == 2:
+            activity_start = True
+            start_time = time_list[i] - td_15min
+        # for case activity_cluster continue until last index
+        if i == len(act_category_list) - 1 and activity_start:
+            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
+    return activity_cluster
+
+
+def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store):
+    calories = steps_to_kcal(np.sum(steps_store))
+    duration = (end_time - start_time).total_seconds() / 60
+    activity_cluster.append({
+        "start_time": start_time,
+        "end_time": end_time,
+        "duration": duration,
+        "type": act_category_store,
+        "calories": calories,
+        "calories_per_minute": calories / duration,
+        "distance": 0
+    })

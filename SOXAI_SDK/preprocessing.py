@@ -86,6 +86,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
+        act_mlc = features_ring_dict['act_mlc']
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = features_ring_dict['lf_hf']
 
@@ -99,10 +100,12 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         dc = remove_invalid(dc)
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
+        act_mlc = remove_invalid(act_mlc)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
 
         # 1. First stage process, getting features from the raw ring-data, processed
+        act_mlc = create_act_mlc_list(act_mlc)
         spo2 = get_Spo2(r, dc)
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
@@ -130,7 +133,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'T': remove_invalid(temperature),
             'wear': wear,
             'valid': valid,
-            'dc': dc
+            'dc': dc,
+            'act_mlc': act_mlc
         }
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
@@ -233,3 +237,20 @@ def spo2_r(r):
 
 def get_Spo2(array_r, array_dc):
     return [spo2_r(k) for k in array_r]
+
+
+def create_act_mlc_list(act_mic):
+    for i in range(len(act_mic)):
+        if pd.isna(act_mic[i]):
+            act_mic[i] = ["00", "00", "00", "00", "00"]
+            continue
+        act_mic[i] = str(int(act_mic[i]))
+        # create by 1min act_mlc
+        if len(act_mic[i]) == 10:
+            act_mic[i] = [act_mic[i][:2], act_mic[i][2:4], act_mic[i][4:6], act_mic[i][6:8], act_mic[i][8:10]]
+        elif len(act_mic[i]) == 9:
+            act_mic[i] = ["0" + act_mic[i][:1], act_mic[i][1:3], act_mic[i][3:5], act_mic[i][5:7], act_mic[i][7:9]]
+        else:
+            # case act_mic = 0 by remove_valid()
+            act_mic[i] = ["00", "00", "00", "00", "00"]
+    return act_mic
