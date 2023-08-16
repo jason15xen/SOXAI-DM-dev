@@ -115,9 +115,9 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
             act_category_list.append("swimming")
         elif int(act_mlc) == 6:
             act_category_list.append("bicycle")
-        elif act_mlc >= 1 and act_mlc <= 8:
+        elif act_mlc >= 1 and act_mlc <= 4:
             act_category_list.append("no_output")
-        elif act_mlc >= 9 and act_mlc <= 12:
+        elif act_mlc >= 7 and act_mlc <= 12:
             act_category_list.append("walk")
         else:
             act_category_list.append("run")
