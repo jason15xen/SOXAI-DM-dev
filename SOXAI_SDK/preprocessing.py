@@ -92,7 +92,6 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
         # Get the valid check tag
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
-        print(valid)
         # Define the lambda function that sets the invalid data to 0
         remove_invalid = lambda feature: [valid[i] * k for i, k in enumerate(feature)]
         hr = remove_invalid(hr)
