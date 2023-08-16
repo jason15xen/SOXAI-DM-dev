@@ -92,6 +92,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
         # Get the valid check tag
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
+        print(valid)
         # Define the lambda function that sets the invalid data to 0
         remove_invalid = lambda feature: [valid[i] * k for i, k in enumerate(feature)]
         hr = remove_invalid(hr)
@@ -189,17 +190,17 @@ def smooth(time, data, window_time=10):
 
 def get_valid(time, wear, chg, dc, valid_latency):
     valid = [0 for i in wear]
-    valid[0] = wear[0] > 0 and chg[0] == 0
+    # valid[0] = wear[0] > 0 and chg[0] == 0
     valid_count = 0
     invalid_count = 0
     valid_start = False
-    valid_last = False
+    valid_last = True
     time_last = time[0]
 
     index_buffer = []
     valid_start_last = False
     if len(wear) > 1:
-        for i in range(1, len(wear)):
+        for i in range(0, len(wear)):
             time_current = time[i]
             valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
             if valid_current:
@@ -208,7 +209,7 @@ def get_valid(time, wear, chg, dc, valid_latency):
                     index_buffer.append(i)
                 else:
                     valid_count, invalid_count = 0, 0
-                    index_buffer.clear()
+                    index_buffer=[i]
             else:
                 invalid_count += (time_current - time_last).total_seconds() / 60
 
