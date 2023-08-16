@@ -11,7 +11,7 @@ test_num = {
     'data': 3,
     'process': 3,
     'sleep': 3,
-    'activity': 0,
+    'activity': 1,
     'health': 0,
 }
 
@@ -38,6 +38,8 @@ daily_info_keys = {
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
 }
+
+activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance']
 
 def test_data():
     # Normal data.
@@ -105,6 +107,12 @@ def test_activity():
             if type(item) == list:
                 continue
             assert np.isnan(item) == False
+    
+    # Activity_cluster exist.
+    activity_cluster = data_process(json_activity_1, 'activity', user_info, is_activity_category=True)['activity_category']
+    assert list(activity_cluster[0].keys()) == activity_cluster_keys
+    assert activity_cluster[0]['start_time'] == '2022-10-16T15:10:00+00:00'
+    assert activity_cluster[0]['end_time'] == '2022-10-16T15:40:00+00:00'
 
 
 def test_sleep():
