@@ -34,10 +34,14 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
-        act_mlc = create_by_5min_activity_type_list(features['act_mlc'])
+        if self.user_info is not None and 'activity_time_window' in self.user_info.keys():
+            activity_time_window = self.user_info['activity_time_window']
+        else:
+            activity_time_window = 15
+        act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
         activity_categories = convert_act_mlc_to_activity_category(act_mlc)
         self.features = filter_valid(features)
-        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'])
+        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'], activity_time_window)
         self.daily_info = daily_info
         return self
     
@@ -71,12 +75,19 @@ def steps_to_kcal(total_steps, weight=70):
     return round(total_steps * interpolate_func(weight), 1)
 
 
-def create_by_5min_activity_type_dict(act_mic: float):
+def create_by_5min_activity_type_dict(act_mic: float, activity_time_window):
     from collections import Counter
     act_mic_dict = {}
     counter = Counter(act_mic)
     # extract most frequent value in 5 min
     act_mic_dict["value"] = int(counter.most_common()[0][0])
+    # if activity_time_window = 5min, set 3 times threshold.
+    if activity_time_window == 5:
+        if counter.most_common()[0][1] >= 3:
+            act_mic_dict["value"] = int(counter.most_common()[0][0])
+        else:
+            act_mic_dict["value"] = 0
+        return act_mic_dict
     # if 2 kinds of most frequent value, impute by checking before/after value
     if len(counter.most_common()) >= 2 and counter.most_common()[0][1] == counter.most_common()[1][1]:
         act_mic_dict["second_value"] = int(counter.most_common()[1][0])
@@ -87,10 +98,10 @@ def create_by_5min_activity_type_dict(act_mic: float):
 
 
 # from act_mlc rawdata (5 series number), extract most frequent number.
-def create_by_5min_activity_type_list(act_mic_list):
+def create_by_5min_activity_type_list(act_mic_list, activity_time_window):
     act_mic_list_new = act_mic_list.copy()
     for i in range(len(act_mic_list_new)):
-        act_mic_list_new[i] = create_by_5min_activity_type_dict(act_mic_list_new[i])
+        act_mic_list_new[i] = create_by_5min_activity_type_dict(act_mic_list_new[i], activity_time_window)
     for i in range(len(act_mic_list_new)):
         # if 2 kinds of most frequent value, impute by comparing before/after value. 
         if "second_value" in act_mic_list_new[i] and i > 0 and i < len(act_mic_list_new) - 1:
@@ -124,15 +135,16 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     return act_category_list
 
 
-def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list):
-    if len(act_category_list) <= 2:
+def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list, activity_time_window):
+    activity_min_length = int(activity_time_window / 5)
+    if len(act_category_list) <= activity_min_length - 1:
         return []
     count = 0
     act_category_store = None
     activity_cluster = []
     steps_store = []
     activity_start = False
-    td_15min = datetime.timedelta(minutes=15)
+    td_time_window = datetime.timedelta(minutes=activity_time_window)
     for i in range(len(act_category_list)):
         if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
             if activity_start:
@@ -156,9 +168,9 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
         if act_category_list[i] in ['walk', 'run', 'swimming', 'bicycle']:
             steps_store.append(steps_list[i])
         # when same act_category continue more than 15 minutes, new activity_cluster start
-        if count == 2:
+        if count == activity_min_length - 1 and act_category_store is not None:
             activity_start = True
-            start_time = time_list[i] - td_15min
+            start_time = time_list[i] - td_time_window
             start_time = start_time +  datetime.timedelta(minutes=5)
         # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
