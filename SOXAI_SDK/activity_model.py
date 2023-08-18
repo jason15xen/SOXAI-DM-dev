@@ -83,9 +83,7 @@ def create_by_5min_activity_type_dict(act_mic: float, activity_time_window):
     act_mic_dict["value"] = int(counter.most_common()[0][0])
     # if activity_time_window = 5min, set 3 times threshold.
     if activity_time_window == 5:
-        if counter.most_common()[0][1] >= 3:
-            act_mic_dict["value"] = int(counter.most_common()[0][0])
-        else:
+        if counter.most_common()[0][1] <= 2:
             act_mic_dict["value"] = 0
         return act_mic_dict
     # if 2 kinds of most frequent value, impute by checking before/after value
