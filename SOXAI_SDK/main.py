@@ -32,8 +32,8 @@ def main():
     # features = df_list['2023-01-31'].to_dict('list')
 
     # New influx db data preprocessing with one function, please download the csv file from influx db first
-    query_id = 'soxai_app_233'
-    query_date = '2023-03-18'
+    query_id = '_tmp_soxai_app_233_20230726135051'
+    query_date = '2023-07-26'
     query_last_date = (pd.to_datetime(query_date) - pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     feature_list = get_influx_db_feature(f"demo_data/{query_id}.csv", [query_last_date, query_date], 540)
     features = feature_list[query_date]
@@ -44,22 +44,25 @@ def main():
 
     daily_info = {}
     # TODO: sleep processing time range is 0-24
-    plot_data(data_process(features, 'feature'))
-    sleep_data = data_process(features, 'sleep')
-    plot_data(sleep_data)
-    daily_info.update(sleep_data['daily_info'])
+    # plot_data(data_process(features, 'feature'))
+    # sleep_data = data_process(features, 'sleep')
+    # plot_data(sleep_data)
+    # daily_info.update(sleep_data['daily_info'])
 
-    # TODO: health and activity processing time range is 0-24
-    health_data = data_process(features, 'health')
-    plot_data(health_data)
-    daily_info.update(health_data['daily_info'])
+    # # TODO: health and activity processing time range is 0-24
+    # health_data = data_process(features, 'health')
+    # plot_data(health_data)
+    # daily_info.update(health_data['daily_info'])
 
-    act_data = data_process(features, 'activity')
-    plot_data(act_data)
+    act_data = data_process(features, 'activity', user_info=None, is_activity_category=True)
+    print(act_data.keys())
+    # print(act_data['detail'])
+    print(act_data['activity_category'])
+    # plot_data(act_data)
     daily_info.update(act_data['daily_info'])
 
-    daily_info['qol_score'] = int(
-        np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
+    # daily_info['qol_score'] = int(
+    #     np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
 
     # print(daily_info)
     # pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))

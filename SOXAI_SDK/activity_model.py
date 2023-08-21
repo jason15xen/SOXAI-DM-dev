@@ -20,7 +20,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
             if 'step_goal' in self.user_info.keys() and self.user_info['step_goal'] is not None:
                 target_step = int(self.user_info['step_goal'])
             if 'weight' in self.user_info.keys() and self.user_info['weight'] is not None:
-                user_weight = int(self.user_info['weight'])
+                user_weight = float(self.user_info['weight'])
         target_step = 10000  # fix target step doesn't change with user's setting
 
         filt_step_by_amount = lambda x: 0 if x < 80 else x
@@ -62,7 +62,7 @@ def cal_activity_score_by_step(steps, target_value=10000):
     # return linear_score_model(steps, (2000, 10), (target_value, max_score))
 
 
-def steps_to_kcal(total_steps, weight=70):
+def steps_to_kcal(total_steps, weight=70.4):
     if total_steps < 0:
         return 0
     weight_x = [45, 55, 64, 73, 82, 91, 100, 114, 125, 136]
