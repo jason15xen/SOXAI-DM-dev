@@ -1,7 +1,7 @@
 import numpy as np
 from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
-from .util.filter import filter_valid
+from .util.filter import filter_valid, filter_to_5_10_15min
 import pandas as pd
 import datetime
 
@@ -35,8 +35,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
         if self.user_info is not None and 'activity_time_window' in self.user_info.keys():
-            conv_to_timesof5min = lambda x: int(int(x) / 5)*5 if int(x) % 5 == 0 else int(int(x) / 5)*5 + 5
-            activity_time_window = conv_to_timesof5min(self.user_info['activity_time_window'])
+            activity_time_window = filter_to_5_10_15min(self.user_info['activity_time_window'])
         else:
             activity_time_window = 15
         act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
