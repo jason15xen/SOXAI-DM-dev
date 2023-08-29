@@ -208,8 +208,8 @@ def remove_time_duplicate_categories(categories_except_swimming, categories_swim
     categories_except_swimming_new = []
     for i in range(len(categories_except_swimming)):
         for category_swimming in categories_swimming:
-            if pd.Timestamp(categories_except_swimming[i]['start_time']) <= pd.Timestamp(category_swimming['end_time']) and \
-               pd.Timestamp(categories_except_swimming[i]['end_time']) >= pd.Timestamp(category_swimming['start_time']):
+            if pd.Timestamp(categories_except_swimming[i]['start_time']) < pd.Timestamp(category_swimming['end_time']) and \
+               pd.Timestamp(categories_except_swimming[i]['end_time']) > pd.Timestamp(category_swimming['start_time']):
                 break
         else:
             categories_except_swimming_new.append(categories_except_swimming[i])
