@@ -39,9 +39,14 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         else:
             activity_time_window = 15
         act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
+        act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
+        act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
         activity_categories = convert_act_mlc_to_activity_category(act_mlc)
+        activity_categories_swimming = convert_act_mlc_to_activity_category(act_mlc_swimming)
         self.features = filter_valid(features)
-        self.categories = create_activity_cluster(activity_categories, features['time'], features['steps'], activity_time_window)
+        categories_except_swimming = create_activity_cluster(activity_categories, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'])
+        categories_swimming = create_activity_cluster(activity_categories_swimming, features['time'], features['steps'], activity_time_window, ['swimming'])
+        self.categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
         self.daily_info = daily_info
         return self
     
@@ -115,6 +120,14 @@ def create_by_5min_activity_type_list(act_mic_list, activity_time_window):
     return act_mic_list_new
 
 
+def correct_swimming_noise(act_mlc_list):
+    act_mlc_list_swimming = act_mlc_list.copy()
+    for i in range(len(act_mlc_list_swimming)):
+        if "05" in act_mlc_list_swimming[i]:
+            act_mlc_list_swimming[i] = ["05", "05", "05", "05", "05"]
+    return act_mlc_list_swimming
+
+
 def convert_act_mlc_to_activity_category(act_mlc_list):
     act_category_list = []
     for act_mlc in act_mlc_list:
@@ -133,7 +146,7 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     return act_category_list
 
 
-def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list, activity_time_window):
+def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list, activity_time_window, detect_activity_list):
     activity_min_length = int(activity_time_window / 5)
     if len(act_category_list) <= activity_min_length - 1:
         return []
@@ -159,11 +172,11 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
             # when act_category change, reset count, steps_store and replace act_category_store
             count = 0
             steps_store = []
-            if act_category_list[i] in ['walk', 'run', 'swimming', 'bicycle']:
+            if act_category_list[i] in detect_activity_list:
                 act_category_store = act_category_list[i]
             else:
                 act_category_store = None
-        if act_category_list[i] in ['walk', 'run', 'swimming', 'bicycle']:
+        if act_category_list[i] in detect_activity_list:
             steps_store.append(steps_list[i])
         # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == activity_min_length - 1 and act_category_store is not None:
@@ -189,3 +202,17 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
         "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
     })
+
+# if time duplicate, swimming prior
+def remove_time_duplicate_categories(categories_except_swimming, categories_swimming):
+    categories_except_swimming_new = []
+    for i in range(len(categories_except_swimming)):
+        for category_swimming in categories_swimming:
+            if pd.Timestamp(categories_except_swimming[i]['start_time']) <= pd.Timestamp(category_swimming['end_time']) and \
+               pd.Timestamp(categories_except_swimming[i]['end_time']) >= pd.Timestamp(category_swimming['start_time']):
+                break
+        else:
+            categories_except_swimming_new.append(categories_except_swimming[i])
+    categories = categories_except_swimming_new + categories_swimming
+    categories = sorted(categories, key=lambda x: x['start_time'])
+    return categories
