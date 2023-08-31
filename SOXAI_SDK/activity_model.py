@@ -155,29 +155,34 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
     activity_cluster = []
     steps_store = []
     activity_start = False
+    walk_count = 0
+    run_count = 0
     td_time_window = datetime.timedelta(minutes=activity_time_window)
     for i in range(len(act_category_list)):
         if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
             if activity_start:
-                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count)
                 activity_start = False
             act_category_store = None
-        if act_category_list[i] == act_category_store:
+        if act_category_list[i] == act_category_store or (act_category_list[i] in ["walk", "run"] and act_category_store in ["walk", "run"]):
             count += 1
         else:
             # when act_category change, if activity_start, register activity cluster
             if activity_start:
-                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store)
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count)
                 activity_start = False
             # when act_category change, reset count, steps_store and replace act_category_store
             count = 0
             steps_store = []
+            walk_count = 0
+            run_count = 0
             if act_category_list[i] in detect_activity_list:
                 act_category_store = act_category_list[i]
             else:
                 act_category_store = None
         if act_category_list[i] in detect_activity_list:
             steps_store.append(steps_list[i])
+            walk_count, run_count = add_walk_run_count(act_category_list[i], walk_count, run_count)
         # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == activity_min_length - 1 and act_category_store is not None:
             activity_start = True
@@ -185,15 +190,15 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
             start_time = start_time +  datetime.timedelta(minutes=5)
         # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
-            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store)
+            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store, walk_count, run_count)
     return activity_cluster
 
 limit_2dig_float = lambda x: float(f'{x:.2f}')
 
-def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store):
+def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store, walk_count, run_count):
     calories = steps_to_kcal(np.sum(steps_store))
     duration = (end_time - start_time).total_seconds() / 60
-    activity_cluster.append({
+    cluster_dict = {
         "start_time": start_time.isoformat(),
         "end_time": end_time.isoformat(),
         "duration": duration,
@@ -201,7 +206,20 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
         "calories": calories,
         "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
-    })
+    }
+    if walk_count > 0 and run_count > 0:
+        cluster_dict["type"] = "walk/run"
+        cluster_dict["walk_count"] = walk_count
+        cluster_dict["run_count"] = run_count
+    activity_cluster.append(cluster_dict)
+
+
+def add_walk_run_count(type, walk_count, run_count):
+    if type == "walk":
+        walk_count += 1
+    elif type == "run":
+        run_count += 1
+    return walk_count, run_count
 
 # if time duplicate, swimming prior
 def remove_time_duplicate_categories(categories_except_swimming, categories_swimming):
