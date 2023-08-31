@@ -207,6 +207,7 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
         "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
     }
+    # case walk run mix cluster
     if walk_count > 0 and run_count > 0:
         cluster_dict["type"] = "walk/run"
         cluster_dict["walk_count"] = walk_count
