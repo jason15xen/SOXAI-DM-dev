@@ -12,13 +12,13 @@ class HealthModel(BaseEstimator, RegressorMixin):
         from .common import linear_score_model, apply_func_on, take_nonzero_mean
         from .preprocessing import smooth
         from .util.filter import filter_valid
-        stress_health_score = lambda x: linear_score_model(x, (15, 100), (70, 0))
+        stress_health_score = lambda x: 0 if x == 0 else linear_score_model(x, (15, 100), (70, 0))
         # HR socre, take the min hr from hr series, when hr smaller than 50, hr_score is 100
-        hr_score = lambda x: linear_score_model(x, (50, 100), (100, 50))
+        hr_score = lambda x: 0 if x == 0 else linear_score_model(x, (50, 100), (100, 50))
 
         # spo2_cal = lambda x: int(100*x) if int(x*100) < 100 else 99
         spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
-            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
         temp_filter = lambda x: x if 30 < x < 50 else 0
         hr_filter = lambda x: x if 40 < x < 150 else 0
