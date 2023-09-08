@@ -123,7 +123,10 @@ def create_by_5min_activity_type_list(act_mic_list, activity_time_window):
 def correct_swimming_noise(act_mlc_list):
     act_mlc_list_swimming = act_mlc_list.copy()
     for i in range(len(act_mlc_list_swimming)):
-        if "05" in act_mlc_list_swimming[i]:
+        temp_list = []
+        for act_mlc in act_mlc_list_swimming[i]:
+            temp_list.append(int(act_mlc))
+        if "05" in act_mlc_list_swimming[i] and np.mean(temp_list) >= 5:
             act_mlc_list_swimming[i] = ["05", "05", "05", "05", "05"]
     return act_mlc_list_swimming
 
