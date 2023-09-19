@@ -76,8 +76,8 @@ def create_train_data(downloads_train_data= True, downloads_raw_data=True):
     id_token = response.json()['idToken']
     if downloads_train_data:
         download_firestore_data("train", id_token)
-    df = pd.read_csv("sample.csv")
-    df_uid_list = df['uid'].to_list()
+    train_df = pd.read_csv("ML_data/activity_record.csv")
+    df_uid_list = train_df['uid'].to_list()
     uid_list = []
     for uid in df_uid_list:
         if uid not in uid_list:
@@ -95,21 +95,22 @@ def create_train_data(downloads_train_data= True, downloads_raw_data=True):
         temp_df = pd.read_csv(f"ML_data/user_data/{uid}.csv")
         temp_df['_time'] = iso_time_str(temp_df['_time'])
         df_dict[uid] = temp_df
-    original_df = pd.read_csv('ML_data/activity_record.csv')
+    cols = ['id', 'label', '_time', 'act_mlc']
+    original_df = pd.DataFrame(index=[], columns=cols)
     id = 0
-    for i in range(len(df.index)):
-        start_time = pd.Timestamp(df['start_time'][i])
-        # G1 ring updated.
+    for i in range(len(train_df.index)):
+        start_time = pd.Timestamp(train_df['start_time'][i])
+        # G1 ring updated time.
         if start_time <= pd.Timestamp("20230808 00:00:00+09:00"):
             continue
-        end_time = pd.Timestamp(df['end_time'][i])
+        end_time = pd.Timestamp(train_df['end_time'][i])
         if end_time - start_time < td_15_min:
             continue
         query_str = "_time >= \'" + start_time.isoformat() + "\' & _time <= \'" + end_time.isoformat() + "\' "
         print(query_str)
-        uid = df['uid'][i]
+        uid = train_df['uid'][i]
         df_copy = df_dict[uid].query(query_str).copy()
-        df_copy['label'] = df['type'][i]
+        df_copy['label'] = train_df['type'][i]
         df_copy['id'] = id
         df_copy_new = df_copy[['id', 'label', '_time', 'act_mlc']]
         original_df = pd.concat([original_df, df_copy_new])
