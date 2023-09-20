@@ -212,8 +212,11 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
     }
     # case walk run mix cluster
     if walk_count > 0 and run_count > 0:
-        # cluster_dict["type"] = "run"
-        cluster_dict["type"] = "walk"
+        walk_ratio = walk_count / (walk_count + run_count)
+        if walk_ratio >= 0.5:
+            cluster_dict["type"] = "walk"
+        else:
+            cluster_dict["type"] = "run"
         cluster_dict["walk_count"] = walk_count
         cluster_dict["run_count"] = run_count
     activity_cluster.append(cluster_dict)
