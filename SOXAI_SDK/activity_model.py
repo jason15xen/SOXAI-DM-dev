@@ -23,7 +23,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
                 user_weight = float(self.user_info['weight'])
         target_step = 10000  # fix target step doesn't change with user's setting
 
-        filt_step_by_amount = lambda x: 0 if x < 80 else x
+        filt_step_by_amount = lambda x: 0 if x < 20 else x
         features['steps'] = list(map(filt_step_by_amount, features['steps']))
         total_steps = np.sum(features['steps'])
         calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
