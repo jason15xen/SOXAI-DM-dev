@@ -8,9 +8,9 @@ from sklearn.utils import estimator_html_repr
 import httpx
 import datetime
 
-
-detail_keys_dict = { 
-    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min',
+detail_keys_dict = {
+    'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max',
+                'spo2_min',
                 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
@@ -20,15 +20,20 @@ detail_keys_dict = {
 daily_keys_dict = {
     'feature': [],
     'activity': ['activity_score', 'activity_calories', 'activity_steps'],
-    'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max",
-               "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max",
+    'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min",
+               "health_hrv_max",
+               "health_stress", "health_stress_min", "health_stress_max", "health_spo2", "health_spo2_min",
+               "health_spo2_max",
                "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time',
-              'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time',
+              'sleep_n2_time',
+              'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean',
+              'sleep_sleep_latency']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
+
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
     """convert a value to score, socre will saturate at p1 and p2, and will be linear between tow points
@@ -62,11 +67,12 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
             input_dict[new_key] = input_dict.pop(old_key)
     return {key: input_dict[key] for key in output_keys}
 
+
 # Download and save train data.
-def create_train_data(downloads_train_data= True, downloads_raw_data=True):
+def create_train_data(downloads_train_data=True, downloads_raw_data=True):
     api_url = "https://soxai-firebase.df.r.appspot.com/api/login"
     response = httpx.post(
-        url=api_url, 
+        url=api_url,
         json={
             "email": "test@soxai.co.jp",
             "password": "Asdf#(39",
@@ -152,19 +158,19 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     from .sleep_model import SleepModel
     from .activity_model import ActivityModel
     from .health_model import HealthModel
-    
+
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_sleep = TimeFilterFeatures(is_sleep=True)
     time_filter_not_sleep = TimeFilterFeatures(is_sleep=False)
     process = FeaturesProcess()
     if process_type == 'sleep':
-        # calculate daily info based on 
+        # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time", "hr_mean", "hrv_mean"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "sleep_latency"]
         daily_keys = daily_keys_dict['sleep']
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
@@ -174,7 +180,8 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     elif process_type == 'activity':
         # calculate daily info based on features
         activity = ActivityModel(user_info)
-        activity_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
+        activity_pipeline = Pipeline(
+            [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
         features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)
     elif process_type == 'health':
         # calculate daily info based on features
@@ -187,7 +194,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     # save pipeline diagram html file.
     # fill in pipeline name you want to save.
     # set_config(display='diagram')
-    # with open('my_estimator.html', 'w') as f:  
+    # with open('my_estimator.html', 'w') as f:
     #     f.write(estimator_html_repr(sleep_pipeline))
 
     return_dict = {'detail': {key: features[key] for key in detail_keys},
@@ -223,5 +230,5 @@ def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
     df = change_to_local_time(df, time_zone_mins)
     df_list = spilt_df_with_day_list(df, day_list, time_zone_mins, to_feature_list=True)
     return df_list
-    
+
     # features = df_list['2023-01-31'].to_dict('list')
