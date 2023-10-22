@@ -157,7 +157,7 @@ def wakeup_temp(soxai_temp_data):
 
 
     #remove "naps", sleeps shorter than 4 hours
-    leng = len(my_time)                                                       
+    leng = len(my_time)
     for i in range(leng):
         if len(my_time["Day" + str(i + 1)])*5 < 60*4: 
             my_time.pop("Day"+str(i + 1), None);
@@ -436,7 +436,6 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp,Temp_Matri
         
         #Two temps are generated (in case one cannot make a prediction)
         #I think there should be a step to cut the soxai_temp_data to avoid repetition... 
-        lowest_temp = max_temp_fun(soxai_temp_data)
         
         #Obtained predictions for completed cycles
         x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(sleep_temp,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
@@ -483,16 +482,15 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp,CSV_fi
     hmm_terms = convert_to_hmm(soxai_period_data_copy['Blood flow intensity'].tolist())
     
     #Initial values:
-    cycle_numbers = soxai_period_data['Cycle number'].tolist()
+    cycle_numbers = soxai_period_data_copy['Cycle number'].tolist()
     i = new_cycles[0]
     Period_length = cycle_numbers.count(i)
     ind2 = 0
     # TODO:modify⓵
-    if CSV_file['Calendar Dates'].iloc[-1] == 0 or CSV_file['Calendar Dates'].iloc[-1]<=soxai_period_data_copy['Date of menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['Average cycle length'].iloc[-1])):
+    if CSV_file['Calendar Dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['Calendar Dates'].iloc[-1])<=soxai_period_data_copy['Date of menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['Average cycle length'].iloc[-1])):
         cyc_l = int(CSV_file['Average cycle length'].iloc[-1])
     else:
         cyc_l = int((CSV_file['Calendar Dates'].iloc[-1]-soxai_period_data_copy['Date of menstruation'].iloc[0]).days+1)
-    print(cyc_l)
     Period_flow = ['1NA'] * int(cyc_l)
     Period_flow[0:Period_length] = hmm_terms
     Cycle_length = [cyc_l] * cyc_l
@@ -503,14 +501,10 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp,CSV_fi
         Calendar_dates.append(Calendar_dates[-1]+datetime.timedelta(1))
     
     #Two temps are generated (in case one cannot make a prediction)
-    # sleep_temp = wakeup_temp(soxai_temp_data) 
-    lowest_temp = max_temp_fun(soxai_temp_data)
     
     #Obtained predictions for completed cycles
     x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-    if x ==0: #if no prediction can be made due to data not being good
-        x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(lowest_temp, Calendar_dates,Period_flow,Period_length,Temp_Matrixr) 
-    
+        
     confidence = confidence_score(Unc_temp_seq, Temperature_obs,w_d)
     confidence = [confidence] * cyc_l
     uncertain = [uncertainty] * cyc_l
@@ -959,8 +953,10 @@ class HiddenMarkovModel:
             self.score_history[epoch] = score
 
 
-def ovulation_process(soxai_period_data, sleep_temp):
-    CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
+def ovulation_process(CSV_file, soxai_period_data, sleep_temp, update_past_cycles=False):
+    Temp_Matrixr=np.array([[0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1]])
+    if update_past_cycles:
+        CSV_file,Temp_Matrixr = initialize_output(CSV_file, soxai_period_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
     return CSV_file, Temp_Matrixr
 
@@ -976,8 +972,8 @@ def ovulation_process(soxai_period_data, sleep_temp):
 #-------------------------
 #Sabrina Crepaldi data
 #-------------------------
-soxai_period_data = pd.DataFrame(pd.read_csv('Flow_dates_SC_v3.csv'))
-soxai_temp_data = pd.DataFrame(pd.read_csv('sabrina_crepaldi_temp.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
+# soxai_period_data = pd.DataFrame(pd.read_csv('demo_data/Flow_dates_SC_v3.csv'))
+# soxai_temp_data = pd.DataFrame(pd.read_csv('demo_data/sabrina_crepaldi_temp.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
 
 #-------------------------
 #Kanako I. data
@@ -1017,18 +1013,18 @@ soxai_temp_data = pd.DataFrame(pd.read_csv('sabrina_crepaldi_temp.csv'), columns
 
 
 #Due to a change in the parameter name in the temperature CSV file
-soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
+# soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
 
 #Predictions
 # CSV_file,Temp_Matrixr = initialize_output(soxai_period_data) #will run once initially if there is no CSV file
 # CSV_file = pd.read_csv('name_predictions.csv')
-sleep_temp = wakeup_temp(soxai_temp_data)
+# sleep_temp = wakeup_temp(soxai_temp_data)
 # if 'CSV_file' in locals(): #runs every day
     # CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
-CSV_file,Temp_Matrixr = ovulation_process(soxai_period_data, sleep_temp)
+# CSV_file,Temp_Matrixr = ovulation_process(soxai_period_data, sleep_temp)
 
 
 #Save prediction data
 # path = r'C:\Users\15149\Desktop\Internships\Testing data\name'
-CSV_file.to_csv("name_predictions.csv")
+# CSV_file.to_csv("name_predictions.csv")
 # print(CSV_file['Uncovered sequence'])
