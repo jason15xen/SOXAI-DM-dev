@@ -956,7 +956,7 @@ class HiddenMarkovModel:
 def ovulation_process(CSV_file, soxai_period_data, sleep_temp, update_past_cycles=False):
     Temp_Matrixr=np.array([[0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1]])
     if update_past_cycles:
-        CSV_file,Temp_Matrixr = initialize_output(CSV_file, soxai_period_data)
+        CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
     return CSV_file, Temp_Matrixr
 
