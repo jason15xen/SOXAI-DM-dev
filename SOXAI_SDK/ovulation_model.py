@@ -398,8 +398,8 @@ def confidence_score(Unc_temp_seq, Temperature_obs,w_d):
     return CS
         
         
-    
-# TODO:modyfy⓶
+
+
 def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp,Temp_Matrixr):
     '''Create a new dataframe (matrix) for completed cycles.
         These cycles have fixed data because the cycle is completed, and no new temperature data is added.'''
@@ -486,7 +486,7 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp,CSV_fi
     i = new_cycles[0]
     Period_length = cycle_numbers.count(i)
     ind2 = 0
-    # TODO:modify⓵
+
     if CSV_file['Calendar Dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['Calendar Dates'].iloc[-1])<=soxai_period_data_copy['Date of menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['Average cycle length'].iloc[-1])):
         cyc_l = int(CSV_file['Average cycle length'].iloc[-1])
     else:
@@ -544,7 +544,7 @@ def complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_len
     if Temp_Matrix == 0:
         Temp_Matrix = Temp_Matrixr; Rest = 0
     else: Temp_Matrixr = Temp_Matrix
-    
+
     
     pi = ProbabilityVector({'1hM':1,"2lM":0,"3lE":0,"4hE":0,"5Ovu":0,
                           "6Rise":0,"7hP":0,"8Ep":0,"9.0lP":0,"9.9end":0})
