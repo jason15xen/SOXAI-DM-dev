@@ -28,7 +28,7 @@ daily_keys_dict = {
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time',
               'sleep_n2_time',
               'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean',
-              'sleep_sleep_latency']
+              'sleep_latency']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))

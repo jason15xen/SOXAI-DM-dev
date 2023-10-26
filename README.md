@@ -11,6 +11,10 @@ jupyter notebook
 ```
 
 open test_DM_model.ipynb to play with the data.
+# Refresh gcloud sdk login status:
+```bash
+gcloud auth login 
+```
 
 # Create and upload private package to Articraft Registry
 

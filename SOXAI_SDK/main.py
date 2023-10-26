@@ -44,10 +44,10 @@ def main():
 
     daily_info = {}
     # TODO: sleep processing time range is 0-24
-    # plot_data(data_process(features, 'feature'))
-    # sleep_data = data_process(features, 'sleep')
-    # plot_data(sleep_data)
-    # daily_info.update(sleep_data['daily_info'])
+    plot_data(data_process(features, 'feature'))
+    sleep_data = data_process(features, 'sleep')
+    plot_data(sleep_data)
+    daily_info.update(sleep_data['daily_info'])
 
     # # TODO: health and activity processing time range is 0-24
     # health_data = data_process(features, 'health')
@@ -61,10 +61,10 @@ def main():
     # plot_data(act_data)
     daily_info.update(act_data['daily_info'])
 
-    # daily_info['qol_score'] = int(
-    #     np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
+    daily_info['qol_score'] = int(
+        np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
 
-    # print(daily_info)
+    print(daily_info)
     # pd.DataFrame(health_data['detail']).plot(x='time',subplots=True,figsize=(12,8))
     plt.show()
 
