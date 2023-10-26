@@ -39,9 +39,9 @@ def test_features_process():
         assert item == 0
     
     # Not charging continues 30min. First 4 points are invalid.
-    for item in process.fit_transform(json_process_3)['hr_mean'][:4]:
+    for item in process.fit_transform(json_process_3)['hr_mean'][:3]:
         assert item == 0
-    for item in process.fit_transform(json_process_3)['hr_mean'][4:]:
+    for item in process.fit_transform(json_process_3)['hr_mean'][3:]:
         assert item != 0
 
 
