@@ -1,6 +1,5 @@
 import pandas as pd
 
-
 def change_to_local_time(df, timedelta=540):
     import datetime
     tz_info = datetime.timezone(datetime.timedelta(minutes=timedelta))
@@ -58,3 +57,21 @@ def convert_to_local_time(time_str,time_zone_mins=540):
         return pd_time.isoformat()
     except:
         return None
+
+
+def utc_offset_mins(wearing_data):
+    '''Accounts for the local time. 
+        Changes dates and time to local time'''
+    from datetime import datetime, timedelta
+    wearing_data['_time'] = pd.to_datetime( wearing_data['_time'], format='%Y-%m-%d %H:%M:%S%z')
+    
+    time = wearing_data['_time'].tolist(); 
+    mins = wearing_data['utc_offset_mins'].tolist()
+    mins = [timedelta(hours = x / 60) for x in mins]
+    for i in range(len(time)):
+        time[i] = time[i] +mins[i]  
+    
+    wearing_data = wearing_data.drop(['_time','utc_offset_mins','sleep_sleep'],axis = 1)
+    wearing_data.insert(1,'_time',time,True)
+    wearing_data = wearing_data.drop(['index'],axis=1)
+    return wearing_data

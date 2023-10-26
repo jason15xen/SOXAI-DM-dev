@@ -13,6 +13,9 @@ import pandas as pd
 from scipy import stats
 import math
 import statistics
+from .util.ovulation_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix
+from .util.statictics_score import confidence_score
+from .util.filter import my_data
 
 
 #---------------------------------------------------------------------------
@@ -97,151 +100,6 @@ def transition_probabilities():
     Trans_Matx=ProbabilityMatrix({'1hM' : bleeding_probabilities["p1"], '2lM' : bleeding_probabilities["p2"], '3lE' : bleeding_probabilities["p3"], '4hE' : bleeding_probabilities["p4"],'5Ovu' : bleeding_probabilities["p5"], '6Rise' : bleeding_probabilities["p6"], '7hP' : bleeding_probabilities["p7"], '8Ep' : bleeding_probabilities["p8"], '9.0lP' : bleeding_probabilities["p9"], '9.9end' : bleeding_probabilities["p10"]})
     return Trans_Matx
 
-def wearing_data_func(soxai_temp_data):
-    '''Only keeps the data when the user wears the ring
-        Valid data only if sleep_sleep > -1 and sleep_sleep != None.'''
-        
-    wearing_data = soxai_temp_data.copy()    
-    indx = []
-    for i in range(len(wearing_data)):
-        if not (wearing_data['sleep_sleep'].iloc[i] > -1 and wearing_data['sleep_sleep'].iloc[i] != None) :
-            indx.append(i)
-    indx.reverse()
-    wearing_data = wearing_data.drop(indx).reset_index()
-    
-    wearing_data = utc_offset_mins(wearing_data)
-
-    return wearing_data
-
-
-def utc_offset_mins(wearing_data):
-    '''Accounts for the local time. 
-        Changes dates and time to local time'''
-    from datetime import datetime, timedelta
-    wearing_data['_time'] = pd.to_datetime( wearing_data['_time'], format='%Y-%m-%d %H:%M:%S%z')
-    
-    time = wearing_data['_time'].tolist(); 
-    mins = wearing_data['utc_offset_mins'].tolist()
-    mins = [timedelta(hours = x / 60) for x in mins]
-    for i in range(len(time)):
-        time[i] = time[i] +mins[i]  
-    
-    wearing_data = wearing_data.drop(['_time','utc_offset_mins','sleep_sleep'],axis = 1)
-    wearing_data.insert(1,'_time',time,True)
-    wearing_data = wearing_data.drop(['index'],axis=1)
-    return wearing_data
-
-   
-
-def wakeup_temp(soxai_temp_data):
-    '''The name is slightly misleading, 
-        but it's the temperature during each night (sleep). '''
-   
-    from datetime import datetime, timedelta
-    wakeup_temps = wearing_data_func(soxai_temp_data)
-    wakeup_temps = wakeup_temps.dropna(how='all') #formatting
-    wakeup_temps = wakeup_temps.rename(columns={'_time':'time'}) #formatting
-
-    temp_state = wakeup_temps['temperature'].tolist(); time_state = wakeup_temps['time'].tolist()
-    
-    my_time = {}; my_temps = {}; my_sleep = {}
-    ii = 1; my_time["Day" + str(ii)] = []; my_temps["Day" + str(ii)] = []; my_sleep["Day" + str(ii)] = []
-    
-    #Divide sleeps into nights of sleep
-    for i in range(1,len(temp_state)):
-        if (time_state[i]-time_state[i - 1]).seconds/60 > 60:
-            ii += 1; my_time["Day"+str(ii)] = []; my_temps["Day" + str(ii)] = [];my_sleep["Day" + str(ii)] = []
-        
-        my_time["Day" + str(ii)].append(time_state[i]);
-        my_temps["Day" + str(ii)].append(temp_state[i]); 
-
-
-    #remove "naps", sleeps shorter than 4 hours
-    leng = len(my_time)
-    for i in range(leng):
-        if len(my_time["Day" + str(i + 1)])*5 < 60*4: 
-            my_time.pop("Day"+str(i + 1), None);
-            my_temps.pop("Day"+str(i + 1), None);
-    
-
-    
-    m = list(my_time.values()); len_m = len(m); i = 0
-    n=list(my_temps.values())
-    while i<len_m - 1:
-        if str(m[i][0])[:-9] == str(m[i + 1][0])[:-9]:
-            m[i] += m[i + 1]; del m[i + 1]; del n[i + 1]; len_m = len(m); 
-        i += 1
-            
-            
-    mylist = []; mylist2 = [] 
-    for i in m:
-        mylist2.append(str(i[0])[:-9])
-        mylist.append(i[0])
-    
-    #Clean up list (remove na)
-    newlist = []
-    for l in n:
-        newlist.append( [x for x in l if not np.isnan(x)])
-        
-        
-    x = []; r = []; 
-    for i in range(len(newlist)):
-        x.append(list(abs(stats.zscore(newlist[i]))))
-    for i in range(len(x)):
-            s = [];
-            for ii in range(len(x[i])):
-                if x[i][ii] < 1.5: #outlier removal (can edit this line)
-                    s += [n[i][ii]]
-            #choose either mean, max, median:        
-            #s = statistics.mean(s)   #mean temperatures 
-            #s = max(s)                #max temperatures
-            s = statistics.median(s) #median temperatures
-            r.append(s)
- 
-    
-    
-    #Change time stamp to dates
-    #to avoid having the same date 2x, remove time and change to sleep day order
-    mylist2 = [datetime.strptime(str(mylist[i])[0:10],'%Y-%m-%d') for i in range(len(mylist))]
-    
-    for i in range(len(mylist) - 1):
-        if mylist[i].hour < 12: #for people who go to bed in the early morning
-            mylist2[i] = mylist2[i] - timedelta(1)
-    
-    d = {"date":mylist2, 'Temperature Deviation (°C)':r}
-    df = pd.DataFrame(data=d)
-    df['date'] = pd.to_datetime(df['date'], format='%Y/%m/%d %H:%M:%S')
-    
-    
-    return df
-
-
-def max_temp_fun(soxai_original_data):
-    '''Maximum temperature of the day'''
-    str_len = 15
-    lowest_t = soxai_original_data.copy()
-    lowest_t = lowest_t.dropna(how='all')
-    lowest_t = lowest_t.rename(columns={'_time':'time'})
-    lowest_t['time'] = (lowest_t['time'].astype(str).str[:-str_len])
-    lowest_t['time'] = pd.to_datetime(lowest_t['time'], format='%Y-%m-%d')
-    lowest_t = lowest_t.groupby(['time']).max().reset_index()
-    lowest_t = lowest_t.rename(columns={'temperature':'Temperature Deviation (°C)'})
-    lowest_t = lowest_t.rename(columns={'time':'date'})
-    return lowest_t
-
-
-def my_data(Temperature_seq):
-    '''Removes 1NA from list (when there is no user input), but preserves indices for list calculations.'''
-    import math
-    a = [];ind = [];
-    for x in range(len(Temperature_seq)):
-        if isinstance(Temperature_seq[x], float) and not math.isnan(Temperature_seq[x]):
-            a.append(Temperature_seq[x])
-        elif isinstance(Temperature_seq[x], str) and Temperature_seq[x] != "1NA":
-            a.append(Temperature_seq[x])
-        else: ind.append(x)
-
-    return a,ind
 
 def temperature_weighing(Temperature_seq,Period_length):
     '''Each temperature must be weighed before classification.
@@ -290,6 +148,7 @@ def temperature_weighing(Temperature_seq,Period_length):
     else: w_d = []
             
     return w_d
+
 
 def temperature_probabilities(Temperature_seq,Period_length):
     '''Temperature probability functions (PDF) for bleeding emissions.
@@ -346,9 +205,6 @@ def temperature_probabilities(Temperature_seq,Period_length):
         Temp_Matx, T_low, T_high = 0, 0, 0
 
     return Temp_Matx, T_low, T_high,w_d
-          
-
-
     
 
 def temperature_observations(Calendar_dates,Temperature_seq, T_low, T_high):
@@ -356,7 +212,6 @@ def temperature_observations(Calendar_dates,Temperature_seq, T_low, T_high):
     #To avoid too early predictions:
     Temperature_obs = ['1NA'] * len(Calendar_dates) 
     Temperature_obs[-1] = '5End'
-    
     
     for i in range(0, len(Temperature_seq)):
         if Temperature_seq[i] != '1NA':
@@ -367,37 +222,6 @@ def temperature_observations(Calendar_dates,Temperature_seq, T_low, T_high):
     Temperature_obs[-1:] = ['5End'] #for complete cycles only
     
     return Temperature_obs
-        
-     
-
-def confidence_score(Unc_temp_seq, Temperature_obs,w_d):   
-    '''Returns the confidence score of the uncovered temperature sequence.'''
-    
-    #Parameter CT:
-    ov_index = Unc_temp_seq.index('5Ovu')
-    min_index = max(ov_index - 3,0)
-    max_index = min(ov_index + 3,len(Unc_temp_seq) - 1)
-    leng = max_index-min_index + 1
-    
-    x = np.linspace(-leng/2, leng/2, leng)
-    mu, sigma = 0, 2 # mean and standard deviation, chosen from the paper
-    normalized_distribution = stats.norm.pdf(x, mu, sigma)
-    CT = 0; ii = 0
-    for i in range(min_index,max_index + 1):
-        B_d = 1
-        if Temperature_obs[i] == '1NA': B_d = 0
-        CT += B_d * normalized_distribution[ii]; ii += 1
-                   
-    #Parameter CWT:
-    if w_d != []:
-        CWT = statistics.mean(w_d)
-        #Confidence score:
-        CS = round((CT+CWT + 1)/3,2)
-    else: CS = 0.0
-    
-    return CS
-        
-        
 
 
 def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp,Temp_Matrixr):
@@ -458,8 +282,6 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp,Temp_Matri
         temp_obs += Temperature_obs
     
     df = output_csv(cal_column,cyc_len_col,period_len_col,period_flow,cycle_num,temp_sequence,temp_obs,uncertain,confidence)
-    
-
     return df, Temp_Matrixr
 
 
@@ -511,7 +333,6 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp,CSV_fi
     
     df = output_csv(Calendar_dates,Cycle_length,period_length,Period_flow,i,Unc_temp_seq,Temperature_obs,uncertain,confidence)
 
-    
     return df, Temp_Matrixr
 
 
@@ -562,7 +383,6 @@ def complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_len
     return x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d
 
 
-
 def parameter_reset(CSV_file, soxai_period_data):
     '''Defaults to the last cycle (incomplete) in the csv of predictions. 
         So past predictions of complete cycles do not have to be computed again.'''
@@ -572,6 +392,7 @@ def parameter_reset(CSV_file, soxai_period_data):
     cycle_numbers_set = list(set(soxai_period_data['Cycle number']))
     new_cycles = []; new_cycles += [i for i in cycle_numbers_set if (i == last_cyc_logged and last_period_flow != '6end') or i > last_cyc_logged]
     return new_cycles
+
 
 def new_cycle_predictions(CSV_file,sleep_temp, soxai_period_data,Temp_Matrixr):
     '''Daily predictions for new cycles after initial inputs from user'''
@@ -636,321 +457,6 @@ def new_cycle_predictions(CSV_file,sleep_temp, soxai_period_data,Temp_Matrixr):
         CSV_file = CSV_file.drop(labels='index', axis=1)
 
     return CSV_file,Temp_Matrixr.values
-    
-
-
-#---------------------------------------------------------------------------
-#Main Classes
-#---------------------------------------------------------------------------
-class ProbabilityVector:
-    
-    def __init__(self, probabilities: dict):
-        states = probabilities.keys() #We will have 10 states 
-        probs  = probabilities.values()
-        assert len(states) == len(probs), "The probabilities must match the states."
-        assert len(states) == len(set(states)), "The states must be unique."
-        assert abs(sum(probs) - 1.0) < 1e-12, "The probabilities must sum up to 1."
-        assert len(list(filter(lambda x: 0 <= x <= 1, probs))) == len(probs), "The probabilities must be numbers in the interval of [0, 1]."
-        
-        self.states = sorted(probabilities)
-        self.values = np.array(list(map(lambda x: 
-            probabilities[x], self.states))).reshape(1, -1)
-        
-    @classmethod
-    def initialize(cls, states: list):
-        size = len(states)
-        rand = np.random.rand(size) / (size**2) + 1 / size
-        rand /= rand.sum(axis=0)
-        return cls(dict(zip(states, rand)))
-    
-    @classmethod
-    def from_numpy(cls, array: np.ndarray, states: list):
-        return cls(dict(zip(states, list(array))))
-
-    @property
-    def dict(self):
-        return {k:v for k, v in zip(self.states, list(self.values.flatten()))}
-
-    @property
-    def df(self):
-        return pd.DataFrame(self.values, columns=self.states, index=['probability'])
-
-    def __repr__(self):
-        return "P({}) = {}.".format(self.states, self.values)
-
-    def __eq__(self, other):
-        if not isinstance(other, ProbabilityVector):
-            raise NotImplementedError
-        if (self.states == other.states) and (self.values == other.values).all():
-            return True
-        return False
-
-    def __getitem__(self, state: str) -> float:
-        if state not in self.states:
-            raise ValueError("Requesting unknown probability state from vector.")
-        index = self.states.index(state)
-        return float(self.values[0, index])
-
-    def __mul__(self, other) -> np.ndarray:
-        if isinstance(other, ProbabilityVector):
-            return self.values * other.values
-        elif isinstance(other, (int, float)):
-            return self.values * other
-        else:
-            NotImplementedError
-
-    def __rmul__(self, other) -> np.ndarray:
-        return self.__mul__(other)
-
-    def __matmul__(self, other) -> np.ndarray:
-        if isinstance(other, ProbabilityMatrix):
-            return self.values @ other.values
-
-    def __truediv__(self, number) -> np.ndarray:
-        if not isinstance(number, (int, float)):
-            raise NotImplementedError
-        x = self.values
-        return x / number if number != 0 else x / (number + 1e-12)
-
-    def argmax(self):
-        index = self.values.argmax()
-        return self.states[index]
-
-
-class ProbabilityMatrix:
-    def __init__(self, prob_vec_dict: dict):
-        
-        assert len(prob_vec_dict) > 1, "The number of input probability vector must be greater than 1."
-        assert len(set([str(x.states) for x in prob_vec_dict.values()])) == 1,  "All internal states of all the vectors must be identical."
-        assert len(prob_vec_dict.keys()) == len(set(prob_vec_dict.keys())), "All observables must be unique."
-
-        self.states      = sorted(prob_vec_dict)
-        self.observables = prob_vec_dict[self.states[0]].states
-        self.values      = np.stack([prob_vec_dict[x].values \
-                           for x in self.states]).squeeze() 
-
-    @classmethod
-    def initialize(cls, states: list, observables: list):
-        size = len(states)
-        rand = np.random.rand(size, len(observables)) \
-             / (size**2) + 1 / size
-        rand /= rand.sum(axis=1).reshape(-1, 1)
-        aggr = [dict(zip(observables, rand[i, :])) for i in range(0,len(states))]
-        pvec = [ProbabilityVector(x) for x in aggr]
-        return cls(dict(zip(states, pvec)))
-
-    @classmethod
-    def from_numpy(cls, array: 
-                  np.ndarray, 
-                  states: list, 
-                  observables: list):
-        p_vecs = [ProbabilityVector(dict(zip(observables, x))) \
-                  for x in array]
-        return cls(dict(zip(states, p_vecs)))
-
-    @property
-    def dict(self):
-        return self.df.to_dict()
-
-    @property
-    def df(self):
-        return pd.DataFrame(self.values, 
-               columns=self.observables, index=self.states)
-
-    def __repr__(self):
-        return "PM {} states: {} -> obs: {}.".format(
-            self.values.shape, self.states, self.observables)
-
-    def __getitem__(self, observable: str) -> np.ndarray:
-        if observable not in self.observables:
-            raise ValueError("Requesting unknown probability observable from the matrix.")
-        index = self.observables.index(observable)
-        return self.values[:, index].reshape(-1, 1)
-    
-class HiddenMarkovChain:
-    def __init__(self, T, E, pi):
-        self.T = T  # transmission matrix A
-        self.E = E  # emission matrix B
-        self.pi = pi
-        self.states = pi.states
-        self.observables = E.observables
-    
-    def __repr__(self):
-        return "HML states: {} -> observables: {}.".format(len(self.states), len(self.observables))
-    
-    @classmethod
-    def initialize(cls, states: list, observables: list):
-        T = ProbabilityMatrix.initialize(states, states)
-        E = ProbabilityMatrix.initialize(states, observables)
-        pi = ProbabilityVector.initialize(states)
-        return cls(T, E, pi)
-    
-    def score(self, observations: list) -> float:
-            alphas = self._alphas(observations)
-            return float(alphas[-1].sum())
-
-class HiddenMarkovChain_Simulation(HiddenMarkovChain):
-    def run(self, length: int) -> (list, list):
-        assert length >= 0, "The chain needs to be a non-negative number."
-        s_history = [0] * (length + 1)
-        o_history = [0] * (length + 1)
-        
-        prb = self.pi.values
-        obs = prb @ self.E.values
-        s_history[0] = str(np.random.choice(self.states, p=prb.flatten()))
-        o_history[0] = str(np.random.choice(self.observables, p=obs.flatten()))
-        t=1
-        while (t<length+1):
-            prb = self.T.values[self.states.index(s_history[t-1]),:] #probability of future state given current state
-            obs = (prb @ self.E.values).reshape(1,5)
-            s_history[t] = str(np.random.choice(self.states, p=prb.flatten()))
-            o_history[t] = str(np.random.choice(self.observables, p=obs.flatten()))
-            
-            while (o_history[t] == self.observables[4] and t != length):
-                o_history[t] = str(np.random.choice(self.observables,p=obs.flatten()))
-                
-            while ((s_history[t] == self.states[9] and t != length) ):
-                s_history[t] = str(np.random.choice(self.states, p=prb.flatten()))
-                #rerun if end is predicted before the last position, or if bleeding is predicted after bleeding period            
-            t += 1 
-        return o_history, s_history
-
-class HiddenMarkovChain_Uncover(HiddenMarkovChain_Simulation):
-    
-    def _alphas(self, observations: list) -> np.ndarray:
-        alphas = np.zeros((len(observations), len(self.states)))
-        alphas[0, :] = self.pi.values * self.E[observations[0]].T
-        for t in range(1, len(observations)):
-            alphas[t, :] = (alphas[t - 1, :] @ self.T.values) * self.E[observations[t]].T
-        return alphas
-    
-    def _betas(self, observations: list) -> np.ndarray:
-        betas = np.zeros((len(observations), len(self.states)))
-        betas[-1,:] = 1
-        
-        for t in range(len(observations) - 2, -1, -1):
-              betas[t, :] = (self.T.values @ (self.E[observations[t + 1]] * betas[t + 1, :].reshape(-1, 1))).reshape(1, -1)
-        return betas
- 
-    
-    def uncover(self, observations: list) -> list:
-        '''Uncover the most probable sequence of states.'''
-        
-        alphas = self._alphas(observations)
-        betas = self._betas(observations)
-        alpha_bet = alphas * betas
-        maxargs = alpha_bet.argmax(axis=1) #most likely state for each day
-        
-        state5 = alpha_bet[:,4].tolist() #column 4 is the ovulation column
-        day = state5.index(max(state5))  #the maximum of column 4 is the most likely day of ovulation
-        maxargs[day] = 4 #thus, override the maxargs array for that day where ovulation occurs
-        
-        if not all(num == 0 for num in state5):
-            #Uncertainty
-            sums = sum(state5)
-            uncertainty = np.std([i/sums for i in state5])
-        else:
-            uncertainty = 2
-            
-
-        #If we are interested in the sequence of states for each day:
-            
-        #Forward-backward algorithm
-        states = ['1hM',"2lM","3lE","4hE","5Ovu","6Rise","7hP","8Ep","9.0lP","9.9end"]
-        chain_dict = {"1hM": ["1hM","2lM"], "2lM" : ["2lM","3lE"] , "3lE":["3lE","4hE"],
-                      "4hE":["3lE","4hE","5Ovu"],"5Ovu":["6Rise","7hP"],"6Rise":["6Rise","7hP"],
-                      "7hP":["7hP","8Ep","9.0lP","9.9end"],"8Ep":["7hP","8Ep","9.0lP"],
-                      "9.0lP":["9.0lP","9.9end"],"9.9end":["9.9end"]}
-        chain_dict_rev = {"1hM":["1hM"], "2lM":["1hM","2lM"], "3lE":["2lM","3lE","4hE"],"4hE":["3lE","4hE"],
-                        "5Ovu":["4hE"], "6Rise":["5Ovu","6Rise"], "7hP":["5Ovu","6Rise","7hP","8Ep"],
-                        "8Ep":["7hP","8Ep"],"9.0lP":["7hP","8Ep","9.0lP"], "9.9end":["7hP","9.0lP","9.9end"]}
-        
-        
-        for i in range(day-1,-1,-1): #from start to ovulation day (backwards)
-            prev = chain_dict_rev[states[maxargs[i + 1]]]
-            if states[maxargs[i]] not in prev:
-                a = []
-                for ii in prev:
-                    a.append(alpha_bet[i, states.index(ii)])
-                maxargs[i] = states.index(prev[a.index(max(a))]) #append possible state of highest probability 
-        
-        for i in range(day + 1,len(maxargs)): #from ovulation day to end (forward)
-            nex = chain_dict[states[maxargs[i - 1]]]
-            a = []
-            for ii in nex:
-                a.append(alpha_bet[i,states.index(ii)])
-            maxargs[i] = states.index(nex[a.index(max(a))]) #append possible state of highest probability
-        
-
-        return list(map(lambda x: self.states[x], maxargs)), uncertainty
-    
-
-#For training of the model 
-#Not used right now, but the code works if we end up needing it:
-    
-class HiddenMarkovLayer(HiddenMarkovChain_Uncover):
-    def _digammas(self, observations: list) -> np.ndarray:
-        L, N = len(observations), len(self.states)
-        digammas = np.zeros((L - 1, N, N))
-
-        alphas = self._alphas(observations)
-        betas = self._betas(observations)
-        score = self.score(observations)
-        for t in range(L - 1):
-            P1 = (alphas[t, :].reshape(-1, 1) * self.T.values)
-            P2 = self.E[observations[t + 1]].T * betas[t + 1].reshape(1, -1)
-            digammas[t, :, :] = P1 * P2 / score
-        return digammas
-    
-class HiddenMarkovModel:
-    def __init__(self, hml: HiddenMarkovLayer):
-        self.layer = hml
-        self._score_init = 0
-        self.score_history = []
-
-    @classmethod
-    def initialize(cls, states: list, observables: list):
-        layer = HiddenMarkovLayer.initialize(states, observables)
-        return cls(layer)
-
-    def update(self, observations: list) -> float:
-        alpha = self.layer._alphas(observations)
-        beta = self.layer._betas(observations)
-        digamma = self.layer._digammas(observations)
-        score = alpha[-1].sum()
-        gamma = alpha * beta / score 
-
-        L = len(alpha)
-        obs_idx = [self.layer.observables.index(x) \
-                  for x in observations]
-        capture = np.zeros((L, len(self.layer.states), len(self.layer.observables)))
-        for t in range(L):
-            capture[t, :, obs_idx[t]] = 1.0
-
-        #pi = gamma[0] #pi does not update
-        T = digamma.sum(axis=0) / gamma[:-1].sum(axis=0).reshape(-1, 1)
-        E = (capture * gamma[:, :, np.newaxis]).sum(axis=0) / gamma.sum(axis=0).reshape(-1, 1)
-
-        
-        self.layer.pi = ProbabilityVector({'1hM':0.5,"2lM":0.5,"3lE":0,"4hE":0,"5Ovu":0,"6Rise":0,"7hP":0,"8Ep":0,"9.0lP":0,"9.9end":0})
-        self.layer.T = ProbabilityMatrix.from_numpy(T, self.layer.states, self.layer.states)
-        self.layer.E = ProbabilityMatrix.from_numpy(E, self.layer.states, self.layer.observables)
-            
-        return score
-
-    def train(self, observations: list, epochs: int, tol=None):
-        self._score_init = 0
-        self.score_history = (epochs + 1) * [0]
-        early_stopping = isinstance(tol, (int, float))
-
-        for epoch in range(1, epochs + 1):
-            score = self.update(observations)
-            print("Training... epoch = {} out of {}, score = {}.".format(epoch, epochs, score))
-            if early_stopping and abs(self._score_init - score) / score < tol:
-                print("Early stopping.")
-                break
-            self._score_init = score
-            self.score_history[epoch] = score
 
 
 def ovulation_process(CSV_file, soxai_period_data, sleep_temp, update_past_cycles=False):
