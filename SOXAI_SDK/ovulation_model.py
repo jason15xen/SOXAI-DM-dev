@@ -13,10 +13,9 @@ import pandas as pd
 from scipy import stats
 import math
 import statistics
-from .util.ovulation_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix
+from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix
 from .util.statictics_score import confidence_score
 from .util.filter import my_data
-
 
 #---------------------------------------------------------------------------
 #Git commands
@@ -185,7 +184,6 @@ def temperature_probabilities(Temperature_seq,Period_length):
         Low = [abs(x-(T_low)) for x in x_pdf]; High = [abs(x-(T_high)) for x in x_pdf]
         low_index = Low.index(min(Low)); high_index = High.index(min(High))
          
-         
         #Dictionary with states and probabilities
         #Temperature probabilities, as defined in paper
         temperature_probabilities = {}
@@ -263,13 +261,8 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp,Temp_Matri
         
         #Obtained predictions for completed cycles
         x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(sleep_temp,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-        
-        if x == 0: #if no prediction can be made due to data not being good
-           x, Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(lowest_temp,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-        
-
+                
         confident = confidence_score(Unc_temp_seq, Temperature_obs,w_d)
-        
         
         cal_column += Calendar_dates
         cyc_len_col += [Cycle_length] * Cycle_length
@@ -365,7 +358,6 @@ def complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_len
     if Temp_Matrix == 0:
         Temp_Matrix = Temp_Matrixr; Rest = 0
     else: Temp_Matrixr = Temp_Matrix
-
     
     pi = ProbabilityVector({'1hM':1,"2lM":0,"3lE":0,"4hE":0,"5Ovu":0,
                           "6Rise":0,"7hP":0,"8Ep":0,"9.0lP":0,"9.9end":0})
@@ -430,7 +422,6 @@ def new_cycle_predictions(CSV_file,sleep_temp, soxai_period_data,Temp_Matrixr):
         if CSV_file['Cycle Number'].iloc[0] == 0: CSV_file=CSV_file.drop(labels=0, axis=0) #delete previous predictions
         CSV_file = CSV_file.reset_index()  
         CSV_file = CSV_file.drop(labels='index', axis=1)
-    
     
     #Part 2: Current cycle  
     new_cycles = parameter_reset(CSV_file, soxai_period_data)

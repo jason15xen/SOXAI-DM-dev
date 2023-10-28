@@ -10,6 +10,7 @@ def filter_valid(features):
     df.loc[df['valid'] == 0, df.columns != 'time'] = np.NaN
     return df.to_dict('list')
 
+
 def filter_to_5_10_15min(value):
     try:
         value = int(value)
