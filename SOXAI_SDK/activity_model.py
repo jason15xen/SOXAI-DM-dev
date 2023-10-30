@@ -41,11 +41,9 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
         act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
         act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
-        activity_categories = convert_act_mlc_to_activity_category(act_mlc)
-        activity_categories_swimming = convert_act_mlc_to_activity_category(act_mlc_swimming)
         self.features = filter_valid(features)
-        categories_except_swimming = create_activity_cluster(activity_categories, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'])
-        categories_swimming = create_activity_cluster(activity_categories_swimming, features['time'], features['steps'], activity_time_window, ['swimming'])
+        categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
+        categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
         self.categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
         self.daily_info = daily_info
         return self
@@ -149,7 +147,8 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     return act_category_list
 
 
-def create_activity_cluster(act_category_list: list, time_list: list, steps_list: list, activity_time_window, detect_activity_list):
+def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list, activity_time_window, detect_activity_list, weight, act_list):
+    act_category_list = convert_act_mlc_to_activity_category(act_mlc_list)
     activity_min_length = int(activity_time_window / 5)
     if len(act_category_list) <= activity_min_length - 1:
         return []
@@ -164,7 +163,8 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
     for i in range(len(act_category_list)):
         if i >= 1 and (time_list[i] - time_list[i-1]).seconds > 300:
             if activity_start:
-                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count)
+                end_index = i-1
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count, weight, start_index, end_index, act_list)
                 activity_start = False
             act_category_store = None
         if act_category_list[i] == act_category_store or (act_category_list[i] in ["walk", "run"] and act_category_store in ["walk", "run"]):
@@ -172,7 +172,8 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
         else:
             # when act_category change, if activity_start, register activity cluster
             if activity_start:
-                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count)
+                end_index = i-1
+                add_activity_cluster(start_time, time_list[i-1], activity_cluster, steps_store, act_category_store, walk_count, run_count, weight, start_index, end_index, act_list)
                 activity_start = False
             # when act_category change, reset count, steps_store and replace act_category_store
             count = 0
@@ -189,16 +190,18 @@ def create_activity_cluster(act_category_list: list, time_list: list, steps_list
         # when same act_category continue more than 15 minutes, new activity_cluster start
         if count == activity_min_length - 1 and act_category_store is not None:
             activity_start = True
+            start_index = i - activity_min_length + 1
             start_time = time_list[i] - td_time_window
             start_time = start_time +  datetime.timedelta(minutes=5)
         # for case activity_cluster continue until last index
         if i == len(act_category_list) - 1 and activity_start:
-            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store, walk_count, run_count)
+            end_index = i
+            add_activity_cluster(start_time, time_list[i], activity_cluster, steps_store, act_category_store, walk_count, run_count, weight, start_index, end_index, act_list)
     return activity_cluster
 
 limit_2dig_float = lambda x: float(f'{x:.2f}')
 
-def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store, walk_count, run_count):
+def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, act_category_store, walk_count, run_count, weight, start_index, end_index, act_mlc_list):
     calories = steps_to_kcal(np.sum(steps_store))
     duration = (end_time - start_time).total_seconds() / 60
     cluster_dict = {
@@ -219,7 +222,22 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
             cluster_dict["type"] = "run"
         cluster_dict["walk_count"] = walk_count
         cluster_dict["run_count"] = run_count
+    act_mlc_cluster_mean = calculate_cluster_mean(act_mlc_list, start_index, end_index)
+    cluster_dict["mean"] = act_mlc_cluster_mean
+    if cluster_dict["type"] == "walk" and act_mlc_cluster_mean <= 7:
+        return
+    if cluster_dict["type"] == "bicycle" and act_mlc_cluster_mean <= 6.4:
+        return
     activity_cluster.append(cluster_dict)
+
+
+def calculate_cluster_mean(act_mlc_list, start_index, end_index):
+    cluster_list = []
+    act_mlc_list_copy = act_mlc_list.copy()
+    for i in range(start_index, end_index):
+        for j in range(5):
+            cluster_list.append(int(act_mlc_list_copy[i].pop()))
+    return np.mean(cluster_list)
 
 
 def add_walk_run_count(type, walk_count, run_count):
