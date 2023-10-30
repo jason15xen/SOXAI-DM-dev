@@ -27,6 +27,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         HRv_features = features_input_dict['hrv_mean']
         temperature_features = features_input_dict['T']
         valid = features_input_dict['valid']
+        ZC_features = features_input_dict['actigraph']
+
 
         # get the length of the features
         num_one_feature = len(time_feature)
@@ -182,11 +184,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "efficiency": 0,
                     "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
                     "hr_mean": 0,
-                    "hrv_mean": 0
+                    "hrv_mean": 0,
+                    "sleep_latency": 0,
                 }
                 return self
             else:
 
+                latency_zc_th = 400
+                latency_max_count = 2
                 try:
                     time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
@@ -194,11 +199,34 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[
                                                             sleep_out_trip[0]:sleep_out_trip[1]] + [
                                                     -1]
+                    latency_count = 0
+                    latency_index = sleep_out_trip[0] - 2
+                    latency = 10 - sleep_time_features[latency_index]
+                    latency_index -= 1
+                    while latency_count < latency_max_count and latency_index > 0:
+                        if ZC_features[latency_index] < latency_zc_th:
+                            latency += 5
+                            latency_count += 1
+                            latency_index -= 1
+                        else:
+                            break
+
                 except:
                     time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+                    latency_count = 0
+                    latency_index = sleep_out_trip[0]
+                    latency = 10 - sleep_time_features[latency_index]
+                    latency_index -= 1
+                    while latency_count < latency_max_count and latency_index > 0:
+                        if ZC_features[latency_index] < latency_zc_th:
+                            latency += 5
+                            latency_count += 1
+                            latency_index -= 1
+                        else:
+                            break
 
                 try:
                     start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(minutes=sleep_time_features[sleep_out_trip[0] - 2])
@@ -261,7 +289,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "sleep_score": linear_score_model(sleep_s, (0, 0), (100, 100)),
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
-                "hrv_mean": take_nonzero_mean(HRv_features_output)
+                "hrv_mean": take_nonzero_mean(HRv_features_output),
+                "sleep_latency": latency,
             }
         else:
             self.detail_out = {
@@ -282,7 +311,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "efficiency": 0,
                 "nap_time": 0,
                 "hr_mean": 0,
-                "hrv_mean": 0
+                "hrv_mean": 0,
+                "sleep_latency": 0,
             }
         return self
 

@@ -36,7 +36,7 @@ detail_keys = {
 daily_info_keys = {
     'activity': ['activity_score', 'activity_calories', 'activity_steps'],
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean']
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_latency']
 }
 
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance']
@@ -100,9 +100,9 @@ def test_activity():
     for key in detail_keys['activity']:
         if key == "time":
             continue
-        for item in data_process(json_process_3, 'activity', user_info)['detail'][key][:4]:
+        for item in data_process(json_process_3, 'activity', user_info)['detail'][key][:3]:
             assert np.isnan(item) == True
-        for item in data_process(json_process_3, 'activity', user_info)['detail'][key][4:]:
+        for item in data_process(json_process_3, 'activity', user_info)['detail'][key][3:]:
             # for act_mlc
             if type(item) == list:
                 continue
@@ -151,7 +151,7 @@ def test_health():
     for key in detail_keys['health']:
         if key == "time":
             continue
-        for item in data_process(json_process_3, 'health', user_info)['detail'][key][:4]:
+        for item in data_process(json_process_3, 'health', user_info)['detail'][key][:3]:
             assert np.isnan(item) == True
-        for item in data_process(json_process_3, 'health', user_info)['detail'][key][4:]:
+        for item in data_process(json_process_3, 'health', user_info)['detail'][key][3:]:
             assert np.isnan(item) == False
