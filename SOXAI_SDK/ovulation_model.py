@@ -17,6 +17,36 @@ from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, Pro
 from .util.statictics_score import confidence_score
 from .util.filter import my_data
 
+menstrual_state_flg_converter = {
+    "Period flow": {
+        "1NA": 1,
+        "2High": 2,
+        "3Medi": 3,
+        "4Li": 4,
+        "5sp": 5,
+        "6end": 6
+    },
+    "Uncovered sequence": {
+        "1hM": 1,
+        "2lM": 2,
+        "3lE": 3,
+        "4hE": 4,
+        "5Ovu": 5,
+        "6Rise": 6,
+        "7hP": 7,
+        "8Ep": 8,
+        "9.0lP": 9,
+        "9.9end": 10
+    },
+    "Temperature observed": {
+        "1NA": 1,
+        "2Low": 2,
+        "3Mid": 3,
+        "4High": 4,
+        "5End": 5
+    }
+}
+
 #---------------------------------------------------------------------------
 #Git commands
 #---------------------------------------------------------------------------
@@ -455,6 +485,7 @@ def ovulation_process(CSV_file, soxai_period_data, sleep_temp, update_past_cycle
     if update_past_cycles:
         CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
+    CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
 
 
