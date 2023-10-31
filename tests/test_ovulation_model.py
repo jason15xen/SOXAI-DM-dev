@@ -13,11 +13,11 @@ def test_temperature_probabilities():
 
 # this error happens when input menstrual period overlap.
 def test_menstrual_period_overlap():
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError):
         soxai_period_data = pd.DataFrame(pd.read_csv('tests/csv/test_menstrual_period_overlap.csv'))
         soxai_temp_data = pd.DataFrame(pd.read_csv('demo_data/sabrina_crepaldi_temp.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
         soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
-        sleep_temp = wakeup_temp(soxai_temp_data)
+        sleep_temp_max, sleep_temp_median = wakeup_temp(soxai_temp_data)
         # predictions
         CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
-        CSV_file,Temp_Matrixr = ovulation_process(CSV_file, soxai_period_data, sleep_temp, True)
+        CSV_file,Temp_Matrixr = ovulation_process(CSV_file, soxai_period_data, sleep_temp_max, sleep_temp_median,  True)

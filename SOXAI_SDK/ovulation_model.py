@@ -357,7 +357,7 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sl
 def complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_length,Temp_Matrixr):
     '''Ovulation predictions for past cycles, that are completed. 
         Useful for the beta testing, when we receive many past cycles' data at once.'''
-        
+    
     temp_list = sleep_temp['Temperature Deviation (°C)'].tolist()
     temp_dates = sleep_temp['date'].tolist()
 
@@ -455,6 +455,14 @@ def evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Perio
         uncertainty = uncertainty_n
         w_d = w_d_n  
         confident = confident_n
+    
+    else:
+        Unc_temp_seq = Unc_temp_seq_x
+        Temperature_obs = Temperature_obs_x
+        Temp_Matrixr = Temp_Matrixr_x
+        uncertainty = uncertainty_x
+        w_d = w_d_x
+        confident = confident_x
 
     return Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident
 
