@@ -449,7 +449,6 @@ def new_cycle_predictions(CSV_file,sleep_temp, soxai_period_data,Temp_Matrixr):
         #Update new predictions
         CSV_file = pd.concat([CSV_file,df]).reset_index().drop(labels='index', axis=1)
        
-        if CSV_file['Cycle Number'].iloc[0] == 0: CSV_file=CSV_file.drop(labels=0, axis=0) #delete previous predictions
         CSV_file = CSV_file.reset_index()  
         CSV_file = CSV_file.drop(labels='index', axis=1)
     
@@ -472,7 +471,9 @@ def new_cycle_predictions(CSV_file,sleep_temp, soxai_period_data,Temp_Matrixr):
         while CSV_file['Cycle Number'].tolist()[::-1][i] == new_cycles[-1]: #search from the top (faster)
             i += 1
         CSV_file = CSV_file.drop(labels=range(len(CSV_file)-i, idx), axis=0) #delete previous predictions
-        
+        # delete initial value row of CSV_file. 
+        if CSV_file['Cycle Number'].iloc[0] == 0: 
+            CSV_file=CSV_file.drop(labels=0, axis=0)
         #Update new predictions
         CSV_file = pd.concat([CSV_file,df2]).reset_index()  
         CSV_file = CSV_file.drop(labels='index', axis=1)
