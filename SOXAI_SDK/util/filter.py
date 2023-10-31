@@ -61,43 +61,78 @@ def wakeup_temp(soxai_temp_data):
         if str(m[i][0])[:-9] == str(m[i + 1][0])[:-9]:
             m[i] += m[i + 1]; del m[i + 1]; del n[i + 1]; len_m = len(m); 
         i += 1
-            
-    mylist = []; mylist2 = [] 
-    for i in m:
-        mylist2.append(str(i[0])[:-9])
-        mylist.append(i[0])
-    
+
     #Clean up list (remove na)
     newlist = []
     for l in n:
         newlist.append( [x for x in l if not np.isnan(x)])
-    
-    x = []; r = []; 
+
+    # Outlier removal and sleep temperature extraction
+    x = []; 
     for i in range(len(newlist)):
-        x.append(list(abs(stats.zscore(newlist[i]))))
+        x.append(list(abs(stats.zscore(newlist[i])))) # z score
+    outlier = 1.5
+    r_max = max_temp(x, n, outlier)
+    r_med = median_temp(x, n, outlier)
+
+    # Change time stamp to dates
+    # To avoid having the same date 2x, remove time and change to sleep day order
+    # This is to avoid problems if someone goes to bed at 1 am and then 11 pm on the same day
+    mylist = []; mylist2 = []; mylist3 = []
+    for i in m:
+        mylist.append(i[0])
+        mylist3.append(i[-1])
+    
+    # Fall asleep time:
+    mylist2 = [datetime.strptime(str(mylist[i])[0:10],'%Y-%m-%d') for i in range(len(mylist))]
+    # Wakeup time:
+    mylist3 = [datetime.strptime(str(mylist3[i])[0:10],'%Y-%m-%d') for i in range(len(mylist3))]
+
+    for i in range(len(mylist) - 1):
+        if mylist[i].hour < 5 and mylist3[i] != mylist3[i+1]: 
+        # for people who go to bed in the early morning
+            mylist2[i] = mylist2[i] - timedelta(1)
+
+    # Format data into dataframes for output
+    df_max = temperature_df(r_max, mylist2)
+    df_med = temperature_df(r_med, mylist2)
+
+    return df_max, df_med
+
+
+def max_temp(x, n, outlier):
+    '''This function returns data for the maximum temperature.'''
+    r_max = []
+    # Outlier removal
     for i in range(len(x)):
             s = [];
             for ii in range(len(x[i])):
-                if x[i][ii] < 1.5: #outlier removal (can edit this line)
+                if x[i][ii] < outlier: #outlier removal (can edit this line)
                     s += [n[i][ii]]
-            #choose either mean, max, median:        
-            #s = statistics.mean(s)   #mean temperatures 
-            #s = max(s)                #max temperatures
-            s = statistics.median(s) #median temperatures
-            r.append(s)
- 
-    #Change time stamp to dates
-    #to avoid having the same date 2x, remove time and change to sleep day order
-    mylist2 = [datetime.strptime(str(mylist[i])[0:10],'%Y-%m-%d') for i in range(len(mylist))]
+            s = max(s)                # max temperatures
+            r_max.append(s)
+    return r_max
     
-    for i in range(len(mylist) - 1):
-        if mylist[i].hour < 12: #for people who go to bed in the early morning
-            mylist2[i] = mylist2[i] - timedelta(1)
-    
+
+def median_temp(x, n, outlier):
+    '''This function returns data for the median temperature.'''
+    # Outlier removal
+    r_med = []
+    for i in range(len(x)):
+            s = [];
+            for ii in range(len(x[i])):
+                if x[i][ii] < outlier: # outlier removal
+                    s += [n[i][ii]]
+            s = statistics.median(s) # median temperatures
+            r_med.append(s)
+    return r_med
+
+
+def temperature_df(r, mylist2):
+    '''This function formats the temperature data in a data frame.'''
     d = {"date":mylist2, 'Temperature Deviation (°C)':r}
     df = pd.DataFrame(data=d)
     df['date'] = pd.to_datetime(df['date'], format='%Y/%m/%d %H:%M:%S')
-    
     return df
 
 
@@ -117,20 +152,6 @@ def wearing_data_func(soxai_temp_data):
     return wearing_data
 
 
-def max_temp_fun(soxai_original_data):
-    '''Maximum temperature of the day'''
-    str_len = 15
-    lowest_t = soxai_original_data.copy()
-    lowest_t = lowest_t.dropna(how='all')
-    lowest_t = lowest_t.rename(columns={'_time':'time'})
-    lowest_t['time'] = (lowest_t['time'].astype(str).str[:-str_len])
-    lowest_t['time'] = pd.to_datetime(lowest_t['time'], format='%Y-%m-%d')
-    lowest_t = lowest_t.groupby(['time']).max().reset_index()
-    lowest_t = lowest_t.rename(columns={'temperature':'Temperature Deviation (°C)'})
-    lowest_t = lowest_t.rename(columns={'time':'date'})
-    return lowest_t
-
-
 def my_data(Temperature_seq):
     '''Removes 1NA from list (when there is no user input), but preserves indices for list calculations.'''
     import math
@@ -143,3 +164,11 @@ def my_data(Temperature_seq):
         else: ind.append(x)
 
     return a,ind
+
+
+def my_find(l, x):
+    'Finds the index of ovulation, returns 0 if no ovulation'
+    if x in l:
+        return l.index(x)
+    else:
+        return 0
