@@ -18,7 +18,7 @@ from .util.statictics_score import confidence_score
 from .util.filter import my_data, my_find
 
 menstrual_state_flg_converter = {
-    "Period flow": {
+    "period_flow": {
         "1NA": 1,
         "2High": 2,
         "3Medi": 3,
@@ -26,7 +26,7 @@ menstrual_state_flg_converter = {
         "5sp": 5,
         "6end": 6
     },
-    "Uncovered sequence": {
+    "uncovered_sequence": {
         "1hM": 1,
         "2lM": 2,
         "3lE": 3,
@@ -38,7 +38,7 @@ menstrual_state_flg_converter = {
         "9.0lP": 9,
         "9.9end": 10
     },
-    "Temperature observed": {
+    "temperature_observed": {
         "1NA": 1,
         "2Low": 2,
         "3Mid": 3,
@@ -65,9 +65,9 @@ def initialize_output(soxai_period_data):
     if 'CSV_file' not in locals() : #if the output csv is not generated (first time prediction)
         
         #Initial values:
-        input_cycle_length = soxai_period_data['Input cycle length'][0]
-        input_period_length = soxai_period_data['Input period length'][0]
-        d = {'Cycle Number': [0], 'Calendar Dates': [0], 'Period flow':['6end'], "Cycle length":[input_cycle_length],"Period length": [input_period_length], "Average cycle length":[input_cycle_length], "Uncovered sequence":['PERIOD']}
+        input_cycle_length = soxai_period_data['input_cycle_length'][0]
+        input_period_length = soxai_period_data['input_period_length'][0]
+        d = {'cycle_number': [0], 'calendar_dates': [0], 'period_flow':['6end'], "cycle_length":[input_cycle_length],"period_length": [input_period_length], "average_cycle_length":[input_cycle_length], "uncovered_sequence":['PERIOD']}
         CSV_file = pd.DataFrame(data = d)
     if 'Temp_Matrixr' not in locals() :
          Temp_Matrixr=np.array([[0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1]])
@@ -257,13 +257,13 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
         These cycles have fixed data because the cycle is completed, and no new temperature data is added.'''
     
     #Convert str dates to datetime
-    soxai_period_data['Date of menstruation'] = pd.to_datetime(soxai_period_data['Date of menstruation'])
+    soxai_period_data['date_of_menstruation'] = pd.to_datetime(soxai_period_data['date_of_menstruation'])
         
     #Convert str Blood flow intensity to HMM terms
-    hmm_terms = convert_to_hmm(soxai_period_data['Blood flow intensity'].tolist())
+    hmm_terms = convert_to_hmm(soxai_period_data['blood_flow_intensity'].tolist())
         
     #Initial values:
-    cycle_numbers = soxai_period_data['Cycle number'].tolist()
+    cycle_numbers = soxai_period_data['cycle_number'].tolist()
     
     #For CSV file
     cal_column = [];  cyc_len_col = []; period_len_col = []; period_flow = [];
@@ -273,7 +273,7 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
         Period_days = cycle_numbers.count(i)
         ind2 = cycle_numbers.index(i)
         ind1 = cycle_numbers.index(i + 1)
-        cyc_l = (soxai_period_data['Date of menstruation'][ind1]-soxai_period_data['Date of menstruation'][ind2]).days
+        cyc_l = (soxai_period_data['date_of_menstruation'][ind1]-soxai_period_data['date_of_menstruation'][ind2]).days
         
         Period_flow = ['1NA'] * int(cyc_l)
         Period_flow[0:Period_days] = hmm_terms[ind2:ind1]
@@ -282,7 +282,7 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
         Cycle_length = cyc_l
         Period_length = Period_days
 
-        Calendar_dates = [soxai_period_data['Date of menstruation'][ind2]]
+        Calendar_dates = [soxai_period_data['date_of_menstruation'][ind2]]
         for ii in range(cyc_l - 1): 
             Calendar_dates.append(Calendar_dates[-1] + datetime.timedelta(1))
         
@@ -309,7 +309,7 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
 def output_csv(cal_column,cyc_len_col,period_len_col,period_flow,cycle_num,temp_sequence,temp_obs,uncertain,confidence):
     '''Formats the output csv file for the user.'''
         
-    d = {'Cycle Number': cycle_num, 'Calendar Dates': cal_column, 'Period flow':period_flow, "Cycle length":cyc_len_col,"Period length": period_len_col,"Temperature observed":temp_obs,"Uncovered sequence":temp_sequence,"Confidence":confidence, "Uncertainty":uncertain}
+    d = {'cycle_number': cycle_num, 'calendar_dates': cal_column, 'period_flow':period_flow, "cycle_length":cyc_len_col,"period_length": period_len_col,"temperature_observed":temp_obs,"uncovered_sequence":temp_sequence,"confidence":confidence, "uncertainty":uncertain}
     df = pd.DataFrame(data=d)
     return df
  
@@ -319,27 +319,27 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sl
         The current cycle is incomplete cycles and predictions must be updated as new days of temperature data are added.'''
     
     #Convert str dates to datetime
-    soxai_period_data_copy['Date of menstruation'] = pd.to_datetime(soxai_period_data_copy['Date of menstruation'])
+    soxai_period_data_copy['date_of_menstruation'] = pd.to_datetime(soxai_period_data_copy['date_of_menstruation'])
         
     #Convert str Blood flow intensity to HMM terms
-    hmm_terms = convert_to_hmm(soxai_period_data_copy['Blood flow intensity'].tolist())
+    hmm_terms = convert_to_hmm(soxai_period_data_copy['blood_flow_intensity'].tolist())
     
     #Initial values:
-    cycle_numbers = soxai_period_data_copy['Cycle number'].tolist()
+    cycle_numbers = soxai_period_data_copy['cycle_number'].tolist()
     i = new_cycles[0]
     Period_length = cycle_numbers.count(i)
     ind2 = 0
 
-    if CSV_file['Calendar Dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['Calendar Dates'].iloc[-1])<=soxai_period_data_copy['Date of menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['Average cycle length'].iloc[-1])):
-        cyc_l = int(CSV_file['Average cycle length'].iloc[-1])
+    if CSV_file['calendar_dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['calendar_dates'].iloc[-1])<=soxai_period_data_copy['date_of_menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['average_cycle_length'].iloc[-1])):
+        cyc_l = int(CSV_file['average_cycle_length'].iloc[-1])
     else:
-        cyc_l = int((CSV_file['Calendar Dates'].iloc[-1]-soxai_period_data_copy['Date of menstruation'].iloc[0]).days+1)
+        cyc_l = int((CSV_file['calendar_dates'].iloc[-1]-soxai_period_data_copy['date_of_menstruation'].iloc[0]).days+1)
     Period_flow = ['1NA'] * int(cyc_l)
     Period_flow[0:Period_length] = hmm_terms
     Cycle_length = [cyc_l] * cyc_l
     period_length = [Period_length] * cyc_l
     
-    Calendar_dates = [soxai_period_data_copy['Date of menstruation'][ind2]]
+    Calendar_dates = [soxai_period_data_copy['date_of_menstruation'][ind2]]
     for ii in range(cyc_l - 1): 
         Calendar_dates.append(Calendar_dates[-1]+datetime.timedelta(1))
             
@@ -470,10 +470,10 @@ def evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Perio
 def parameter_reset(CSV_file, soxai_period_data):
     '''Defaults to the last cycle (incomplete) in the csv of predictions. 
         So past predictions of complete cycles do not have to be computed again.'''
-    last_cyc_logged = CSV_file["Cycle Number"].iloc[-1]
-    last_period_flow = CSV_file["Period flow"].iloc[-1]
+    last_cyc_logged = CSV_file["cycle_number"].iloc[-1]
+    last_period_flow = CSV_file["period_flow"].iloc[-1]
     
-    cycle_numbers_set = list(set(soxai_period_data['Cycle number']))
+    cycle_numbers_set = list(set(soxai_period_data['cycle_number']))
     new_cycles = []; new_cycles += [i for i in cycle_numbers_set if (i == last_cyc_logged and last_period_flow != '6end') or i > last_cyc_logged]
     return new_cycles
 
@@ -490,7 +490,7 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
     if len(new_cycles) > 1: #assumes newcycles!=[], and for past cycles
             
         #delete useless data (data already predicted)
-        idx = soxai_period_data['Cycle number'].tolist().index(new_cycles[0])
+        idx = soxai_period_data['cycle_number'].tolist().index(new_cycles[0])
         soxai_period_data = soxai_period_data.drop(labels = range(0, idx), axis = 0).reset_index()
         soxai_period_data = soxai_period_data.drop(labels = 'index', axis = 1)
 
@@ -498,11 +498,11 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
         df,Temp_Matrixr = dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_temp_median,Temp_Matrixr)
         
         #Calculate average cycle length (useful info)
-        avg_cyc = int(len(df)/df['Cycle Number'].iloc[-1])
-        df["Average cycle length"] = [avg_cyc] * len(df)
+        avg_cyc = int(len(df)/df['cycle_number'].iloc[-1])
+        df["average_cycle_length"] = [avg_cyc] * len(df)
         
         #Delete past predictions for incomplete cycles if they exist, and re-update using new data
-        cyc_num_list = CSV_file['Cycle Number'].tolist()[::-1]
+        cyc_num_list = CSV_file['cycle_number'].tolist()[::-1]
         i = 0
         while cyc_num_list[i] == new_cycles[0]: #search from the top (faster)
             i += 1
@@ -517,24 +517,24 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
     #Part 2: Current cycle  
     new_cycles = parameter_reset(CSV_file, soxai_period_data)
     if new_cycles != []:  #assumes newcycles!=[], and for current cycle
-        avg_cyc = CSV_file['Average cycle length'].iloc[-1]
+        avg_cyc = CSV_file['average_cycle_length'].iloc[-1]
         
         #delete useless data (data already predicted)
-        idx = soxai_period_data_copy['Cycle number'].tolist().index(new_cycles[-1])
+        idx = soxai_period_data_copy['cycle_number'].tolist().index(new_cycles[-1])
         soxai_period_data_copy = soxai_period_data_copy.drop(labels=range(0, idx), axis=0).reset_index()
         soxai_period_data_copy = soxai_period_data_copy.drop(labels='index', axis=1)
             
         #Generate new prediction
         df2,Temp_Matrixr = dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sleep_temp_median,CSV_file,Temp_Matrixr)
-        df2["Average cycle length"] = [avg_cyc] * len(df2)
+        df2["average_cycle_length"] = [avg_cyc] * len(df2)
         
         #Delete past predictions if they exist for current incomplete cycle
         i = 0
-        while CSV_file['Cycle Number'].tolist()[::-1][i] == new_cycles[-1]: #search from the top (faster)
+        while CSV_file['cycle_number'].tolist()[::-1][i] == new_cycles[-1]: #search from the top (faster)
             i += 1
         CSV_file = CSV_file.drop(labels=range(len(CSV_file)-i, idx), axis=0) #delete previous predictions
         # delete initial value row of CSV_file. 
-        if CSV_file['Cycle Number'].iloc[0] == 0: 
+        if CSV_file['cycle_number'].iloc[0] == 0: 
             CSV_file=CSV_file.drop(labels=0, axis=0)
         #Update new predictions
         CSV_file = pd.concat([CSV_file,df2]).reset_index()  
@@ -543,10 +543,8 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
     return CSV_file,Temp_Matrixr.values
 
 
-def ovulation_process(CSV_file, soxai_period_data, sleep_temp_max,sleep_temp_median, update_past_cycles=False):
-    Temp_Matrixr=np.array([[0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1], [0,0,0,0,1]])
-    if update_past_cycles:
-        CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
+def ovulation_process(soxai_period_data, sleep_temp_max,sleep_temp_median):
+    CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp_max,sleep_temp_median, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
     CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
