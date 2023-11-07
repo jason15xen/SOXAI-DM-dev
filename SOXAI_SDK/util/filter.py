@@ -130,7 +130,7 @@ def median_temp(x, n, outlier):
 
 def temperature_df(r, mylist2):
     '''This function formats the temperature data in a data frame.'''
-    d = {"date":mylist2, 'Temperature Deviation (°C)':r}
+    d = {"date":mylist2, 'temp_value':r}
     df = pd.DataFrame(data=d)
     df['date'] = pd.to_datetime(df['date'], format='%Y/%m/%d %H:%M:%S')
     return df

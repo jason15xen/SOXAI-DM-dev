@@ -358,7 +358,7 @@ def complete_cycle_predictions(sleep_temp, Calendar_dates,Period_flow,Period_len
     '''Ovulation predictions for past cycles, that are completed. 
         Useful for the beta testing, when we receive many past cycles' data at once.'''
     
-    temp_list = sleep_temp['Temperature Deviation (°C)'].tolist()
+    temp_list = sleep_temp['temp_value'].tolist()
     temp_dates = sleep_temp['date'].tolist()
 
     d1 = Calendar_dates[0]
