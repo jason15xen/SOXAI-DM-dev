@@ -546,7 +546,7 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
 def ovulation_process(soxai_period_data, sleep_temp_max,sleep_temp_median):
     CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp_max,sleep_temp_median, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
-    CSV_file.replace(menstrual_state_flg_converter)
+    CSV_file = CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
 
 
