@@ -1,4 +1,4 @@
-from SOXAI_SDK import temperature_probabilities, wakeup_temp, ovulation_process, initialize_output
+from SOXAI_SDK import temperature_probabilities, wakeup_temp, ovulation_process, TempValueError
 import pytest
 import pandas as pd
 
@@ -8,7 +8,7 @@ all_same_temperature = [
 
 # this error happens when one cycle's temperature are all same except 1NA.
 def test_temperature_probabilities():
-    with pytest.raises(AssertionError):
+    with pytest.raises(TempValueError):
         temperature_probabilities(all_same_temperature, 5)
 
 # this error happens when input menstrual period overlap.
@@ -19,5 +19,4 @@ def test_menstrual_period_overlap():
         soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
         sleep_temp_max, sleep_temp_median = wakeup_temp(soxai_temp_data)
         # predictions
-        CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
-        CSV_file,Temp_Matrixr = ovulation_process(CSV_file, soxai_period_data, sleep_temp_max, sleep_temp_median,  True)
+        CSV_file,Temp_Matrixr = ovulation_process(soxai_period_data, sleep_temp_max, sleep_temp_median)
