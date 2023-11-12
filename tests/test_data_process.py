@@ -39,7 +39,7 @@ daily_info_keys = {
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_latency']
 }
 
-activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance']
+activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
 
 def test_data():
     # Normal data.

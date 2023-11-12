@@ -13,7 +13,7 @@ import pandas as pd
 from scipy import stats
 import math
 import statistics
-from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix
+from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
 from .util.statictics_score import confidence_score
 from .util.filter import my_data, my_find
 
@@ -404,33 +404,43 @@ def evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Perio
         We noticed that higher confidence score generally gives the best prediction
         when dates are close to each other'''
 
-    # Maximum temp predictions
-    Unc_temp_seq_x, Temperature_obs_x, Temp_Matrixr_x, uncertainty_x, w_d_x = complete_cycle_predictions(sleep_temp_max,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-    confident_x = confidence_score(Unc_temp_seq_x, Temperature_obs_x,w_d_x)
+    try:
+        # Maximum temp predictions
+        Unc_temp_seq_x, Temperature_obs_x, Temp_Matrixr_x, uncertainty_x, w_d_x = complete_cycle_predictions(sleep_temp_max,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+        confident_x = confidence_score(Unc_temp_seq_x, Temperature_obs_x,w_d_x)
 
-    # Median temp predictions
-    Unc_temp_seq_n, Temperature_obs_n, Temp_Matrixr_n, uncertainty_n, w_d_n = complete_cycle_predictions(sleep_temp_median,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-    confident_n = confidence_score(Unc_temp_seq_n, Temperature_obs_n,w_d_n)
+        # Median temp predictions
+        Unc_temp_seq_n, Temperature_obs_n, Temp_Matrixr_n, uncertainty_n, w_d_n = complete_cycle_predictions(sleep_temp_median,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+        confident_n = confidence_score(Unc_temp_seq_n, Temperature_obs_n,w_d_n)
 
-    # Keep only the best predictions:
+        # Keep only the best predictions:
 
-    ov_x = my_find(Unc_temp_seq_x, '5Ovu') # index of ovulation (day) for maximum
-    ov_n = my_find(Unc_temp_seq_n,'5Ovu') # index of ovulation (day) for median
+        ov_x = my_find(Unc_temp_seq_x, '5Ovu') # index of ovulation (day) for maximum
+        ov_n = my_find(Unc_temp_seq_n,'5Ovu') # index of ovulation (day) for median
 
-    if ov_x and ov_n: # If both max/med temps produce an ovulation prediction
+        if ov_x and ov_n: # If both max/med temps produce an ovulation prediction
 
-        if abs(ov_x - ov_n) <= 5 and confident_n > confident_x : 
-            # (1) If there are less than 5 days between predictions and median confidence score is higher: use median
-                Unc_temp_seq = Unc_temp_seq_n
-                Temperature_obs = Temperature_obs_n
-                Temp_Matrixr = Temp_Matrixr_n
-                uncertainty = uncertainty_n
-                w_d = w_d_n
-                confident = confident_n
-        else:
-            # (1) If there are less than 5 days between predictions and max confidence score is higher: use max
-            # (2) If there are more than 5 days between predictions: use max
-            # Explanation: One tester had abnormal median and mean temperatures, but max was fine.
+            if abs(ov_x - ov_n) <= 5 and confident_n > confident_x : 
+                # (1) If there are less than 5 days between predictions and median confidence score is higher: use median
+                    Unc_temp_seq = Unc_temp_seq_n
+                    Temperature_obs = Temperature_obs_n
+                    Temp_Matrixr = Temp_Matrixr_n
+                    uncertainty = uncertainty_n
+                    w_d = w_d_n
+                    confident = confident_n
+            else:
+                # (1) If there are less than 5 days between predictions and max confidence score is higher: use max
+                # (2) If there are more than 5 days between predictions: use max
+                # Explanation: One tester had abnormal median and mean temperatures, but max was fine.
+                    Unc_temp_seq = Unc_temp_seq_x
+                    Temperature_obs = Temperature_obs_x
+                    Temp_Matrixr = Temp_Matrixr_x
+                    uncertainty = uncertainty_x
+                    w_d = w_d_x
+                    confident = confident_x
+
+        elif ov_x and not ov_n:
+            # If only max temps generate a prediction: use max
                 Unc_temp_seq = Unc_temp_seq_x
                 Temperature_obs = Temperature_obs_x
                 Temp_Matrixr = Temp_Matrixr_x
@@ -438,33 +448,29 @@ def evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Perio
                 w_d = w_d_x
                 confident = confident_x
 
-    elif ov_x and not ov_n:
-        # If only max temps generate a prediction: use max
+        elif ov_n and not ov_x:
+            # If only median temps generate a prediction: use median
+            Unc_temp_seq = Unc_temp_seq_n
+            Temperature_obs = Temperature_obs_n
+            Temp_Matrixr = Temp_Matrixr_n
+            uncertainty = uncertainty_n
+            w_d = w_d_n  
+            confident = confident_n
+        
+        else:
             Unc_temp_seq = Unc_temp_seq_x
             Temperature_obs = Temperature_obs_x
             Temp_Matrixr = Temp_Matrixr_x
             uncertainty = uncertainty_x
             w_d = w_d_x
             confident = confident_x
-
-    elif ov_n and not ov_x:
-        # If only median temps generate a prediction: use median
-        Unc_temp_seq = Unc_temp_seq_n
-        Temperature_obs = Temperature_obs_n
-        Temp_Matrixr = Temp_Matrixr_n
-        uncertainty = uncertainty_n
-        w_d = w_d_n  
-        confident = confident_n
-    
-    else:
-        Unc_temp_seq = Unc_temp_seq_x
-        Temperature_obs = Temperature_obs_x
-        Temp_Matrixr = Temp_Matrixr_x
-        uncertainty = uncertainty_x
-        w_d = w_d_x
-        confident = confident_x
-
-    return Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident
+        return Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident
+    except TempValueError:
+        # for this error, set temp = []
+        sleep_temp = sleep_temp_max[:0]
+        Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d = complete_cycle_predictions(sleep_temp,Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+        confident = confidence_score(Unc_temp_seq, Temperature_obs,w_d)
+        return Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident
 
 
 def parameter_reset(CSV_file, soxai_period_data):

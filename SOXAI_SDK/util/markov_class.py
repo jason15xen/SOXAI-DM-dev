@@ -184,16 +184,19 @@ class HiddenMarkovModel:
 
 class ProbabilityVector:
     def __init__(self, probabilities: dict):
-        states = probabilities.keys() #We will have 10 states 
-        probs  = probabilities.values()
-        assert len(states) == len(probs), "The probabilities must match the states."
-        assert len(states) == len(set(states)), "The states must be unique."
-        assert abs(sum(probs) - 1.0) < 1e-12, "The probabilities must sum up to 1."
-        assert len(list(filter(lambda x: 0 <= x <= 1, probs))) == len(probs), "The probabilities must be numbers in the interval of [0, 1]."
-        
-        self.states = sorted(probabilities)
-        self.values = np.array(list(map(lambda x: 
-            probabilities[x], self.states))).reshape(1, -1)
+        try:
+            states = probabilities.keys() #We will have 10 states 
+            probs  = probabilities.values()
+            assert len(states) == len(probs), "The probabilities must match the states."
+            assert len(states) == len(set(states)), "The states must be unique."
+            assert abs(sum(probs) - 1.0) < 1e-12, "The probabilities must sum up to 1."
+            assert len(list(filter(lambda x: 0 <= x <= 1, probs))) == len(probs), "The probabilities must be numbers in the interval of [0, 1]."
+            
+            self.states = sorted(probabilities)
+            self.values = np.array(list(map(lambda x: 
+                probabilities[x], self.states))).reshape(1, -1)
+        except AssertionError:
+            raise TempValueError
         
     @classmethod
     def initialize(cls, states: list):
@@ -305,3 +308,7 @@ class ProbabilityMatrix:
             raise ValueError("Requesting unknown probability observable from the matrix.")
         index = self.observables.index(observable)
         return self.values[:, index].reshape(-1, 1)
+
+
+class TempValueError(Exception):
+    pass

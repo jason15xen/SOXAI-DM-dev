@@ -1,4 +1,4 @@
-UDID,Date of menstruation,Blood flow intensity,Cycle number,Input period length,Input cycle length
+UDID,date_of_menstruation,blood_flow_intensity,cycle_number,input_period_length,input_cycle_length
 soxai_app_2014,2023-02-19,Medium,1,5,30
 soxai_app_2014,2023-02-20,Light,1,,
 soxai_app_2014,2023-02-21,Light,1,,
