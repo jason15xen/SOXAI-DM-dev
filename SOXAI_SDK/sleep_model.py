@@ -398,7 +398,7 @@ def classify_chronotype(sleep_start_time_list):
     elif mean_start_time > compare_time_1 and mean_start_time <= compare_time_2:
         return 'morning'
     elif mean_start_time > compare_time_2 and mean_start_time <= compare_time_3:
-        return 'intermidiate'
+        return 'intermediate'
     elif mean_start_time > compare_time_3 and mean_start_time <= compare_time_4:
         return 'night'
     elif mean_start_time > compare_time_4 and mean_start_time <= compare_time_5:

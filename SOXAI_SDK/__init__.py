@@ -5,3 +5,4 @@ from SOXAI_SDK.util.time import convert_to_local_time
 from SOXAI_SDK.util.plot import plot_data
 from SOXAI_SDK.ovulation_model import ovulation_process, initialize_output, temperature_probabilities
 from SOXAI_SDK.util.filter import wakeup_temp
+from SOXAI_SDK.sleep_model import choronotype_process
