@@ -29,9 +29,9 @@ class HealthModel(BaseEstimator, RegressorMixin):
         # stress smaller than 15 is 100, stress bigger than 70 score is 15
         take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x,dtype=int)[np.nonzero(x)])
         take_nonzero_max = lambda x: 0 if np.all(np.array(x) == 0) else np.max(np.array(x,dtype=int)[np.nonzero(x)])
+        take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
         take_nonzero_float_min = lambda x: 0.0 if np.all(np.array(x) == 0) else np.min(np.array(x, dtype=float)[np.nonzero(x)])
         take_nonzero_float_max = lambda x: 0.0 if np.all(np.array(x) == 0) else np.max(np.array(x, dtype=float)[np.nonzero(x)])
-        take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
         stress_arr = stress_model(features)
         stress_mean, stress_max, stress_min = smooth(features['time'], stress_arr, 15)
         features['spo2_mean'] = interp_zero(features['spo2_mean'])
