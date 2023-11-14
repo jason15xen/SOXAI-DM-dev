@@ -32,7 +32,7 @@ daily_keys_dict = {
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
 take_nanmax = lambda x: 0 if np.all(pd.isna(x)) else int(np.nanmax(x))
-take_nonzero_nanmean_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.nanmean(np.array(x)[np.nonzero(x)], dtype=float)
+take_nonzero_nanmean_float = lambda x: 0.0 if np.all(np.equal(x, 0) | pd.isna(x)) else np.nanmean(np.array(x)[np.nonzero(x)], dtype=float)
 
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
