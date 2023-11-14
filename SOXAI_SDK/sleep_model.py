@@ -202,7 +202,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
-                    ahi_features_output = AHI_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    AHI_features_output = AHI_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     respirate_features_output = respirate_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[
                                                             sleep_out_trip[0]:sleep_out_trip[1]] + [
@@ -224,7 +224,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     respirate_features_output += respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    ahi_features_output += AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    AHI_features_output += AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
                     latency_count = 0
                     latency_index = sleep_out_trip[0]
@@ -282,7 +282,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "hr_mean": HR_features_output,
                 "hrv_mean": HRv_features_output,
                 "respiration": respirate_features_output,
-                "ahi": ahi_features_output,
+                "ahi": AHI_features_output,
                 "sleep": sleep_stage_features_output,
             }
             print(f"sleep_time_features:len= {len(sleep_time_features)}, ")
@@ -303,7 +303,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "hr_mean": take_nonzero_mean(HR_features_output),
                 "hrv_mean": take_nonzero_mean(HRv_features_output),
                 "respiration_rate": take_nonzero_float(respirate_features_output),
-                "ahi_max": take_nanmax(ahi_features_output),
+                "ahi_max": take_nanmax(AHI_features_output),
                 "sleep_latency": latency,
             }
         else:
