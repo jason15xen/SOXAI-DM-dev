@@ -18,7 +18,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.detail_out = None
 
     def fit(self, features_input_dict, y=None):
-        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_float, take_nanmax
+        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -302,7 +302,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
                 "hrv_mean": take_nonzero_mean(HRv_features_output),
-                "respiration_rate": take_nonzero_float(respirate_features_output),
+                "respiration_rate": take_nonzero_nanmean_float(respirate_features_output),
                 "ahi_max": take_nanmax(AHI_features_output),
                 "sleep_latency": latency,
             }
