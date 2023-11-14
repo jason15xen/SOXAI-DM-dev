@@ -12,7 +12,7 @@ detail_keys_dict = {
                 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
-    'sleep': ['time', 'hr_mean', 'hrv_mean', 'sleep']
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi', 'sleep']
 }
 
 daily_keys_dict = {
@@ -26,11 +26,13 @@ daily_keys_dict = {
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time',
               'sleep_n2_time',
               'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean',
-              'sleep_latency']
+              'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
 take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=int)
+take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
+take_nanmax = lambda x: 0 if np.all(pd.isna(x)) else int(np.nanmax(x))
 
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
@@ -92,7 +94,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "sleep_latency"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency"]
         daily_keys = daily_keys_dict['sleep']
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
@@ -132,9 +134,9 @@ def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
         db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf', 'act_mlc']
+                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf', 'act_mlc']
+                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
     else:
         db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
                        'chg']
