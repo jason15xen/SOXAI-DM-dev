@@ -358,3 +358,50 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
         return array_sleep_stage
     except:
         raise Exception(f'invalid sleep_features: {sleep_features}')
+
+
+def choronotype_process(sleep_info_df):
+    is_valid_sleep_data, sleep_info_df = extract_valid_sleep_total_time(sleep_info_df)
+    if not is_valid_sleep_data:
+        return None
+    chronotype = classify_chronotype(sleep_info_df["sleep_start_time_offset_mins"].to_list())
+    return chronotype
+
+# determine whether sleep data is valid or not and delete invalid sleep start time.
+def extract_valid_sleep_total_time(sleep_info_df):
+    count = 0
+    for index, row in sleep_info_df.iterrows():
+        if row["sleep_total_time"] >= 180:
+            count += 1
+        else:
+            sleep_info_df["sleep_start_time_offset_mins"][index] = np.nan
+    if count >= 30:
+        return True, sleep_info_df
+    else:
+        return False, sleep_info_df
+
+
+def classify_chronotype(sleep_start_time_list):
+    sigma_start_time = np.nanstd(sleep_start_time_list)
+    mean_start_time = np.nanmean(sleep_start_time_list)
+    # threshold determined by past data.
+    if sigma_start_time > 60:
+        return 'irregular'
+    compare_time_base = -300 #datetime.time(19, 0, 0)
+    compare_time_1 = -180 #datetime.time(21, 0, 0)
+    compare_time_2 = -60 #datetime.time(23, 0, 0)
+    compare_time_3 = 0 #datetime.time(0, 0, 0)
+    compare_time_4 = 60 #datetime.time(1, 0, 0)
+    compare_time_5 = 360 #datetime.time(6, 0, 0)
+    if mean_start_time >= compare_time_base and mean_start_time <= compare_time_1:
+        return 'early_morning'
+    elif mean_start_time > compare_time_1 and mean_start_time <= compare_time_2:
+        return 'morning'
+    elif mean_start_time > compare_time_2 and mean_start_time <= compare_time_3:
+        return 'intermediate'
+    elif mean_start_time > compare_time_3 and mean_start_time <= compare_time_4:
+        return 'night'
+    elif mean_start_time > compare_time_4 and mean_start_time <= compare_time_5:
+        return 'late_night'
+    else:
+        return "day_night_reverse"
