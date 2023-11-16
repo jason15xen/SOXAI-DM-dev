@@ -233,10 +233,8 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
 
 def calculate_cluster_mean(act_mlc_list, start_index, end_index):
     cluster_list = []
-    act_mlc_list_copy = act_mlc_list.copy()
     for i in range(start_index, end_index):
-        for j in range(5):
-            cluster_list.append(int(act_mlc_list_copy[i].pop()))
+        cluster_list.extend(map(int, act_mlc_list[i]))
     return np.mean(cluster_list)
 
 
