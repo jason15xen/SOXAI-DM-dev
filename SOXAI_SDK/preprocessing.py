@@ -89,9 +89,14 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         act_mlc = features_ring_dict['act_mlc']
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = features_ring_dict['lf_hf']
-
+        ahi = features_ring_dict['ahi']
+        respirate_rate = features_ring_dict['respirate_rate']
+        ppg_config_0 = features_ring_dict['ppg_config_0']
+        
         # Get the valid check tag
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
+        ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
+        ahi = [ah * ppg_7 * ppg_5 for ah, ppg_7, ppg_5 in zip(ahi, ppg_config_0_7, ppg_config_0_5)]
         # Define the lambda function that sets the invalid data to 0
         remove_invalid = lambda feature: [valid[i] * k for i, k in enumerate(feature)]
         hr = remove_invalid(hr)
@@ -101,6 +106,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
         act_mlc = remove_invalid(act_mlc)
+        ahi = remove_invalid(ahi)
+        respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
 
@@ -134,7 +141,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'wear': wear,
             'valid': valid,
             'dc': dc,
-            'act_mlc': act_mlc
+            'act_mlc': act_mlc,
+            'ahi': ahi,
+            'respirate_rate': respirate_rate
         }
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
@@ -226,6 +235,23 @@ def get_valid(time, wear, chg, dc, valid_latency):
                 valid[i] = 1
             valid_start_last = valid_start
     return valid
+
+
+def get_valid_ahi(ppg_config_0):
+    ppg_config_0_7 = []
+    ppg_config_0_5 = []
+    for ppg in ppg_config_0:
+        if pd.isna(ppg):
+            ppg_config_0_7.append(0)
+            ppg_config_0_5.append(0)
+            continue
+        ppg = int(ppg)
+        ppg_config_0_bin = format(ppg, 'b')
+        while len(ppg_config_0_bin) < 8:
+            ppg_config_0_bin = '0' + ppg_config_0_bin
+        ppg_config_0_7.append(int(ppg_config_0_bin[0]))
+        ppg_config_0_5.append(int(ppg_config_0_bin[2]))
+    return ppg_config_0_7, ppg_config_0_5
 
 
 def spo2_r(r):

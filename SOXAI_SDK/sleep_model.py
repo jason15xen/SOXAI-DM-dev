@@ -18,13 +18,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.detail_out = None
 
     def fit(self, features_input_dict, y=None):
-        from .common import linear_score_model, inplace_dict_keys, daily_keys_dict, take_nonzero_mean
+        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
         sleep_stage_features_out = [-1] * len(time_feature)  # for output the sleep prediction
         HR_features = features_input_dict['hr_mean']
         HRv_features = features_input_dict['hrv_mean']
+        AHI_features = features_input_dict['ahi']
+        respirate_features = features_input_dict['respirate_rate']
         temperature_features = features_input_dict['T']
         valid = features_input_dict['valid']
         ZC_features = features_input_dict['actigraph']
@@ -170,6 +172,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "time": [],
                     "hr_mean": [],
                     "hrv_mean": [],
+                    "respiration": [],
+                    "ahi": [],
                     "sleep": [],
                 }
                 self.daily_out = {
@@ -185,6 +189,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
                     "hr_mean": 0,
                     "hrv_mean": 0,
+                    "respiration_rate": 0,
+                    "ahi_max": 0,
                     "sleep_latency": 0,
                 }
                 return self
@@ -196,6 +202,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    AHI_features_output = AHI_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    respirate_features_output = respirate_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     sleep_stage_features_output = [-1] * 2 + sleep_stage_features_out[
                                                             sleep_out_trip[0]:sleep_out_trip[1]] + [
                                                     -1]
@@ -215,6 +223,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    respirate_features_output += respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    AHI_features_output += AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
                     latency_count = 0
                     latency_index = sleep_out_trip[0]
@@ -271,6 +281,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "time": time_feature_output,
                 "hr_mean": HR_features_output,
                 "hrv_mean": HRv_features_output,
+                "respiration": respirate_features_output,
+                "ahi": AHI_features_output,
                 "sleep": sleep_stage_features_output,
             }
             print(f"sleep_time_features:len= {len(sleep_time_features)}, ")
@@ -290,6 +302,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
                 "hrv_mean": take_nonzero_mean(HRv_features_output),
+                "respiration_rate": take_nonzero_nanmean_float(respirate_features_output),
+                "ahi_max": take_nanmax(AHI_features_output),
                 "sleep_latency": latency,
             }
         else:
@@ -297,6 +311,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "time": [],
                 "hr_mean": [],
                 "hrv_mean": [],
+                "respiration": [],
+                "ahi": [],
                 "sleep": [],
             }
             self.daily_out = {
@@ -312,6 +328,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "nap_time": 0,
                 "hr_mean": 0,
                 "hrv_mean": 0,
+                "respiration_rate": 0,
+                "ahi_max": 0,
                 "sleep_latency": 0,
             }
         return self
