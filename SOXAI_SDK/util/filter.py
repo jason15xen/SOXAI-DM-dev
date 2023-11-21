@@ -31,10 +31,10 @@ def wakeup_temp(soxai_temp_data):
     '''The name is slightly misleading, but it's the temperature during each night (sleep). '''
 
     # Format data
-    wakeup_temps = wearing_data_func(soxai_temp_data)
-    wakeup_temps = wakeup_temps.dropna(subset=['temperature'])
+    soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
+    wakeup_temps = soxai_temp_data.dropna(subset=['temperature'])
     wakeup_temps = wakeup_temps.rename(columns={'_time':'time'}) #formatting
-    
+    wakeup_temps = utc_offset_mins(wakeup_temps)
     
     # Calculate the time difference between consecutive entries in minutes
     time_diff = wakeup_temps['time'].diff().dt.total_seconds() / 60
@@ -90,7 +90,6 @@ def wearing_data_func(soxai_temp_data):
             indx.append(i)
     indx.reverse()
     wearing_data = wearing_data.drop(indx).reset_index()
-    wearing_data = utc_offset_mins(wearing_data)
 
     return wearing_data
 

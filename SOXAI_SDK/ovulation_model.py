@@ -15,7 +15,7 @@ import math
 import statistics
 from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
 from .util.statictics_score import confidence_score
-from .util.filter import my_data, my_find
+from .util.filter import my_data, my_find, wakeup_temp
 
 menstrual_state_flg_converter = {
     "period_flow": {
@@ -549,8 +549,9 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
     return CSV_file,Temp_Matrixr.values
 
 
-def ovulation_process(soxai_period_data, sleep_temp_max,sleep_temp_median):
+def ovulation_process(soxai_period_data, soxai_temp_data):
     CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
+    sleep_temp_max,sleep_temp_median = wakeup_temp(soxai_temp_data)
     CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp_max,sleep_temp_median, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
     CSV_file = CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
