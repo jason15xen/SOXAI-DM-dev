@@ -71,34 +71,6 @@ def wakeup_temp(soxai_temp_data):
     return df_max, df_med
 
 
-def max_temp(x, n, outlier):
-    '''This function returns data for the maximum temperature.'''
-    r_max = []
-    # Outlier removal
-    for i in range(len(x)):
-            s = [];
-            for ii in range(len(x[i])):
-                if x[i][ii] < outlier: # outlier removal
-                    s += [n[i][ii]]
-            s = max(s)                # max temperatures
-            r_max.append(s)
-    return r_max
-    
-
-def median_temp(x, n, outlier):
-    '''This function returns data for the median temperature.'''
-    # Outlier removal
-    r_med = []
-    for i in range(len(x)):
-            s = [];
-            for ii in range(len(x[i])):
-                if x[i][ii] < outlier: # outlier removal
-                    s += [n[i][ii]]
-            s = statistics.median(s) # median temperatures
-            r_med.append(s)
-    return r_med
-
-
 def temperature_df(r, mylist2):
     '''This function formats the temperature data in a data frame.'''
     d = {"date":mylist2, 'temp_value':r}
