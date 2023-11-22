@@ -17,8 +17,8 @@ class HealthModel(BaseEstimator, RegressorMixin):
         hr_score = lambda x: 0 if x == 0 else linear_score_model(x, (50, 100), (100, 50))
 
         # spo2_cal = lambda x: int(100*x) if int(x*100) < 100 else 99
-        spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
-            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+        spo2_cal = lambda x: int(-17.3301 * (x ** 2) -1.56 * x + 105.8155) if int(-17.3301 * (x ** 2) -1.56 * x + 105.8155) < 100 and int(
+            -17.3301 * (x ** 2) -1.56 * x + 105.8155) > 85 else 99 if x != 0 and int(-17.3301 * (x ** 2) -1.56 * x + 105.8155) > 100 else 0
 
         temp_filter = lambda x: x if 30 < x < 50 else 0
         hr_filter = lambda x: x if 40 < x < 150 else 0
