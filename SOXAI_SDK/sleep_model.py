@@ -383,9 +383,9 @@ def extract_valid_sleep_total_time(sleep_info_df):
 
 def classify_chronotype(sleep_start_time_list):
     sigma_start_time = np.nanstd(sleep_start_time_list)
-    mean_start_time = np.nanmean(sleep_start_time_list)
+    median_start_time = np.nanmedian(sleep_start_time_list)
     # threshold determined by past data.
-    if sigma_start_time > 60:
+    if sigma_start_time > 240:
         return 'irregular'
     compare_time_base = -300 #datetime.time(19, 0, 0)
     compare_time_1 = -180 #datetime.time(21, 0, 0)
@@ -393,15 +393,15 @@ def classify_chronotype(sleep_start_time_list):
     compare_time_3 = 0 #datetime.time(0, 0, 0)
     compare_time_4 = 60 #datetime.time(1, 0, 0)
     compare_time_5 = 360 #datetime.time(6, 0, 0)
-    if mean_start_time >= compare_time_base and mean_start_time <= compare_time_1:
+    if median_start_time >= compare_time_base and median_start_time <= compare_time_1:
         return 'early_morning'
-    elif mean_start_time > compare_time_1 and mean_start_time <= compare_time_2:
+    elif median_start_time > compare_time_1 and median_start_time <= compare_time_2:
         return 'morning'
-    elif mean_start_time > compare_time_2 and mean_start_time <= compare_time_3:
+    elif median_start_time > compare_time_2 and median_start_time <= compare_time_3:
         return 'intermediate'
-    elif mean_start_time > compare_time_3 and mean_start_time <= compare_time_4:
+    elif median_start_time > compare_time_3 and median_start_time <= compare_time_4:
         return 'night'
-    elif mean_start_time > compare_time_4 and mean_start_time <= compare_time_5:
+    elif median_start_time > compare_time_4 and median_start_time <= compare_time_5:
         return 'late_night'
     else:
         return "day_night_reverse"
