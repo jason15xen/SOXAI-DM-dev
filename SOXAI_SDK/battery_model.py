@@ -1,6 +1,6 @@
 import pandas as pd
 
-def battery_filter(raw_data_df):
+def filter_discharging_curve(raw_data_df):
     raw_data_df['_time'] = pd.to_datetime(raw_data_df['_time'])
 
     # drop non-required row.
