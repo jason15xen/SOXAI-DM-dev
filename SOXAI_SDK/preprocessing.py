@@ -110,6 +110,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
+            
+        temp_filter = lambda x: x if 30 < x < 50 else 0
+        hr_filter = lambda x: x if 40 < x < 150 else 0
+        hr = [hr_filter(k) for k in hr]
+        temperature = [temp_filter(k) for k in temperature]
 
         # 1. First stage process, getting features from the raw ring-data, processed
         act_mlc = create_act_mlc_list(act_mlc)
