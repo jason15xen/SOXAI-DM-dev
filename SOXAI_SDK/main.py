@@ -55,12 +55,12 @@ def main():
     # plot_data(health_data)
     # daily_info.update(health_data['daily_info'])
 
-    # act_data = data_process(features, 'activity', user_info=None, is_activity_category=True)
-    # print(act_data.keys())
-    # print(act_data['detail'])
-    # print(act_data['activity_category'])
-    # plot_data(act_data)
-    # daily_info.update(act_data['daily_info'])
+    act_data = data_process(features, 'activity', user_info=None, is_activity_category=True)
+    print(act_data.keys())
+    print(act_data['detail'])
+    print(act_data['activity_category'])
+    plot_data(act_data)
+    daily_info.update(act_data['daily_info'])
 
     # daily_info['qol_score'] = int(
     #     np.mean([daily_info['sleep_score'], daily_info['activity_score'], daily_info['health_score']]))
