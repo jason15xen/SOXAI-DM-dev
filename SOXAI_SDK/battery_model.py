@@ -29,7 +29,7 @@ default_battery_curve_sample = {
         3.94, 3.92, 3.91, 3.9, 3.84, 3.81, 3.8, 3.79, 3.77, 3.76, 3.75, 3.74, 3.73,
         3.72, 3.7194, 3.7146, 3.7098, 3.705, 3.7003, 3.6979, 3.6931, 3.6811, 3.6788,
         3.6716, 3.6668, 3.6596, 3.6549, 3.6525, 3.65, 3.6453, 3.6429, 3.6405, 3.631,
-        3.6262, 3.6166, 3.5999, 3.45, 3.3706, 3.2965
+        3.6262, 3.6166, 3.5999, 3.3706, 3.2965
     ]
 }
 
@@ -90,7 +90,6 @@ def restore_battery_curve(battery_cluster):
         return default_battery_curve_sample
     parameter_list_final = {}
     parameter_list_all = calculate_battery_curve_features(battery_cluster)
-    print(parameter_list_all)
     for key in parameter_list_all.keys():
         parameter_list = parameter_list_all[key]
         if len(parameter_list_all[key]) > 0:
@@ -107,9 +106,9 @@ def restore_battery_curve(battery_cluster):
         return default_battery_curve_sample
     else:
         if "gradient_range_2" not in parameter_list_final.keys():
-            parameter_list_final["gradient_range_2"] = parameter_list_final["gradient_range_1"] * 0.7
+            parameter_list_final["gradient_range_2"] = parameter_list_final["gradient_range_1"] * 0.000255 / 0.000533
         if "gradient_range_3" not in parameter_list_final.keys():
-            parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 1.5
+            parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 0.001 / 0.000255
     # calculate regression curve from parameter.
     return parameter_list_final
 
@@ -145,9 +144,6 @@ def calculate_battery_curve_features(battery_cluster_list):
         battery_list_range_1 = battery_list_copy[battery_list_copy >= 3.9]
         battery_list_range_2 = battery_list_copy[(battery_list_copy < 3.9) & (battery_list_copy >= 3.68)]
         battery_list_range_3 = battery_list_copy[battery_list_copy < 3.68]
-        print(len(battery_list_range_1))
-        print(len(battery_list_range_2))
-        print(len(battery_list_range_3))
         # calculate each parameters.
         return_dict["max_voltage"].append(max(battery_list_copy))
         if len(battery_list_range_1) > 50 and (battery_list_range_1[-1] - battery_list_range_1[0]) != 0:
