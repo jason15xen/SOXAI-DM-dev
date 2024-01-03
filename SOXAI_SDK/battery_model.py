@@ -1,23 +1,49 @@
 import pandas as pd
+import numpy as np
+
+default_battery_curve_sample = {
+    "running_hours_array": [
+        0, 0.8304000000000045, 2.2415999999999983, 3.361920000000005,
+        4.5244800000000005, 6.184320000000003, 8.67456, 9.671040000000005,
+        12.119999999999997, 13.863360000000004, 15.481920000000002,
+        17.473919999999996, 19.009919999999997, 20.047679999999996,
+        21.417599999999997, 22.62048, 23.907840000000004, 35.903040000000004,
+        42.62688, 44.66112, 46.52832000000001, 50.804159999999996, 53.95776,
+        56.282880000000006, 58.399680000000004, 60.640319999999996,
+        62.010239999999996, 63.38016, 64.12704, 65.33088000000001, 66.74208,
+        67.8624, 68.19456, 69.5232, 71.43263999999999, 72.51168000000001, 73.632,
+        74.96064, 75.8736, 77.53344, 78.44736, 79.98240000000001, 80.89632, 82.8048,
+        83.59392, 84.29952, 85.1712, 85.95936, 86.87232, 94.40448, 96
+    ],
+    "percent_calibration": [
+        1.0, 0.99135, 0.97665, 0.96498, 0.95287, 0.93558, 0.90964, 0.89926, 0.87375,
+        0.85559, 0.83873, 0.81798, 0.80198, 0.79117, 0.7769, 0.76437, 0.75096,
+        0.62601, 0.55597, 0.53478, 0.51533, 0.47079, 0.43794, 0.41372, 0.39167,
+        0.36833, 0.35406, 0.33979, 0.33201, 0.31947, 0.30477, 0.2931, 0.28964,
+        0.2758, 0.25591, 0.24467, 0.233, 0.21916, 0.20965, 0.19236, 0.18284,
+        0.16685, 0.15733, 0.13745, 0.12923, 0.12188, 0.1128, 0.10459, 0.09508,
+        0.01662, 0.0
+    ],
+    "voltage_calibration": [
+        4.14, 4.13, 4.12, 4.11, 4.1, 4.08, 4.06, 4.05, 4.03, 4.02, 4.01, 3.98, 3.95,
+        3.94, 3.92, 3.91, 3.9, 3.84, 3.81, 3.8, 3.79, 3.77, 3.76, 3.75, 3.74, 3.73,
+        3.72, 3.7194, 3.7146, 3.7098, 3.705, 3.7003, 3.6979, 3.6931, 3.6811, 3.6788,
+        3.6716, 3.6668, 3.6596, 3.6549, 3.6525, 3.65, 3.6453, 3.6429, 3.6405, 3.631,
+        3.6262, 3.6166, 3.5999, 3.45, 3.3706, 3.2965
+    ]
+}
+
 
 def battery_process(raw_data_df):
     battery_cluster_filtered = filter_discharging_curve(raw_data_df)
+    return_dict = {}
     if battery_cluster_filtered == "abnormal":
-        return {"bat_state": "abnormal"}
-    battery_curve = fitting_battery_curve(battery_cluster_filtered)
-    return
-
-
-def fitting_battery_curve(battery_cluster_list):
-    parameter_list_all = []
-    for battery_cluster in battery_cluster_list:
-        parameter_list = fitting_by_curve(battery_cluster)
-        parameter_list_all.append(parameter_list)
-    # calculate mean of parameter_list_all.
-    parameter_list_final =
-    # calculate regression curve.
-
-    return 
+        return_dict["bat_state"] = "abnormal"
+        return return_dict
+    return_dict["bat_state"] = "normal"
+    battery_curve_dict = restore_battery_curve(battery_cluster_filtered)
+    return_dict.update(battery_curve_dict)
+    return return_dict
 
 
 def filter_discharging_curve(raw_data_df):
@@ -35,36 +61,102 @@ def filter_discharging_curve(raw_data_df):
     raw_data_df['count'] = raw_data_df['group'].map(count)
 
     if len(raw_data_df) == 0:
-        return None
-    five_minute_point_per_four_hours = int(10 * 24 / 5)
+        return []
+    min_length = 100
     max_group_value = max(raw_data_df['group'].to_list())
 
     battery_cluster_list = []
     error_count = 0
     for i in range(max_group_value):
         df_ = raw_data_df[raw_data_df['group'] == i]
-        # filter by count.
-        if len(df_) < five_minute_point_per_four_hours:
+        if len(df_) <= min_length:
             continue
-        # print(df_['_time'].to_list()[0])
         list_ = df_['battery'].to_list()
-        if not filter_battery_cluster_by_gradient(list_, five_minute_point_per_four_hours):
+        is_error = filter_battery_curve_by_threshold(list_)
+        if is_error is True:
             error_count += 1
             continue
         if error_count >= 3:
             return "abnormal"
         battery_cluster_list.append(list_)
     # extract 3 long cluster.
-    if len(battery_cluster_list) > 3:
+    if len(battery_cluster_list) > 1:
         battery_cluster_list = sorted(battery_cluster_list, key=len, reverse=True)[:3]
     return battery_cluster_list
 
-# if absolute value of gradient is high, inform caution.
-def filter_battery_cluster_by_gradient(battery_list, list_range):
-    gradient = (battery_list[list_range] - battery_list[0]) / (5 * list_range)
-    # threshold is decided by user's error data.
-    gradient_threshold = -0.0004
-    if gradient < gradient_threshold:
-        return False
+
+def restore_battery_curve(battery_cluster):
+    if len(battery_cluster) == 0:
+        return default_battery_curve_sample
+    parameter_list_final = {}
+    parameter_list_all = calculate_battery_curve_features(battery_cluster)
+    print(parameter_list_all)
+    for key in parameter_list_all.keys():
+        parameter_list = parameter_list_all[key]
+        if len(parameter_list_all[key]) > 0:
+            # if len(parameter_list_all[key]) > 1:
+                # outlier removal.
+                # std = std(parameter_list_all[key])
+            if key == "max_voltage":
+                parameter_list_final[key] = max(parameter_list)
+            else:
+                parameter_list_final[key] = np.mean(parameter_list)
+    if parameter_list_final["max_voltage"] < 4:
+        parameter_list_final["max_voltage"] = 4.1
+    if "gradient_range_1" not in parameter_list_final.keys():
+        return default_battery_curve_sample
     else:
+        if "gradient_range_2" not in parameter_list_final.keys():
+            parameter_list_final["gradient_range_2"] = parameter_list_final["gradient_range_1"] * 0.7
+        if "gradient_range_3" not in parameter_list_final.keys():
+            parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 1.5
+    # calculate regression curve from parameter.
+    return parameter_list_final
+
+# if absolute value of gradient is high, inform caution.
+def filter_battery_curve_by_threshold(battery_list):
+    battery_list_copy = []
+    battery_list_copy.extend(battery_list)
+    battery_list_copy = np.array(battery_list_copy)
+    battery_list_range_1_2 = battery_list_copy[battery_list_copy >= 3.68]
+    if len(battery_list_range_1_2) > 0:
+        gradient = (battery_list_range_1_2[-1] - battery_list_range_1_2[0]) / len(battery_list_range_1_2)
+    else:
+        return False
+    gradient_threshold = -0.003
+    if gradient < gradient_threshold:
         return True
+    else:
+        return False
+
+
+def calculate_battery_curve_features(battery_cluster_list):
+    return_dict = {
+        "max_voltage": [],
+        "gradient_range_1": [],
+        "gradient_range_2": [],
+        "gradient_range_3": []
+    }
+    for battery_list in battery_cluster_list:
+        battery_list_copy = []
+        battery_list_copy.extend(battery_list)
+        battery_list_copy = np.array(battery_list_copy)
+        # separate into each range.
+        battery_list_range_1 = battery_list_copy[battery_list_copy >= 3.9]
+        battery_list_range_2 = battery_list_copy[(battery_list_copy < 3.9) & (battery_list_copy >= 3.68)]
+        battery_list_range_3 = battery_list_copy[battery_list_copy < 3.68]
+        print(len(battery_list_range_1))
+        print(len(battery_list_range_2))
+        print(len(battery_list_range_3))
+        # calculate each parameters.
+        return_dict["max_voltage"].append(max(battery_list_copy))
+        if len(battery_list_range_1) > 50 and (battery_list_range_1[-1] - battery_list_range_1[0]) != 0:
+            gradient_range_1 = (battery_list_range_1[-1] - battery_list_range_1[0]) / len(battery_list_range_1)
+            return_dict["gradient_range_1"].append(gradient_range_1)
+        if len(battery_list_range_2) > 50 and (battery_list_range_2[-1] - battery_list_range_2[0]) != 0:
+            gradient_range_2 = (battery_list_range_2[-1] - battery_list_range_2[0]) / len(battery_list_range_2)
+            return_dict["gradient_range_2"].append(gradient_range_2)
+        if len(battery_list_range_3) > 50 and (battery_list_range_3[-1] - battery_list_range_3[0]) != 0:
+            gradient_range_3 = (battery_list_range_3[-1] - battery_list_range_3[0]) / len(battery_list_range_3)
+            return_dict["gradient_range_3"].append(gradient_range_3)
+    return return_dict
