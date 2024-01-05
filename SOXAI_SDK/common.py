@@ -17,7 +17,7 @@ detail_keys_dict = {
 
 daily_keys_dict = {
     'feature': [],
-    'activity': ['activity_score', 'activity_calories', 'activity_steps'],
+    'activity': ['activity_score', 'activity_calories', 'activity_steps', 'activity_ree_calories'],
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min",
                "health_hrv_max",
                "health_stress", "health_stress_min", "health_stress_max", "health_spo2", "health_spo2_min",

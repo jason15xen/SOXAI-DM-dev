@@ -15,12 +15,25 @@ class ActivityModel(BaseEstimator, RegressorMixin):
     
     def fit(self, features, y=None):
         target_step = 10000
-        user_weight = 70
+        user_weight = 60
+        user_height = 165
+        age = 30
+        gender = 0.5 # 1 for male, 0 for female
+
         if self.user_info is not None:
             if 'step_goal' in self.user_info.keys() and self.user_info['step_goal'] is not None:
                 target_step = int(self.user_info['step_goal'])
             if 'weight' in self.user_info.keys() and self.user_info['weight'] is not None:
                 user_weight = float(self.user_info['weight'])
+            if 'height' in self.user_info.keys() and self.user_info['height'] is not None:
+                user_height = float(self.user_info['height'])
+            if 'gender' in self.user_info.keys() and self.user_info['gender'] is not None:
+                gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
+                gender = gender_converter(self.user_info['gender'])
+            if 'date_of_birth' in self.user_info.keys() and self.user_info['date_of_birth'] is not None:
+                age = datetime.datetime.now().year - int(self.user_info['date_of_birth'].split('-')[0])
+                age = 30 if age < 0 or age > 120 else age
+            
         target_step = 10000  # fix target step doesn't change with user's setting
 
         filt_step_by_amount = lambda x: 0 if x < 20 else x
@@ -34,6 +47,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_score'] = actvity_socore
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
+        daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
         if self.user_info is not None and 'activity_time_window' in self.user_info.keys():
             activity_time_window = filter_to_5_10_15min(self.user_info['activity_time_window'])
         else:
@@ -51,6 +65,10 @@ class ActivityModel(BaseEstimator, RegressorMixin):
     def transform(self, features, y=None):
         return self.features, self.daily_info, self.categories
 
+
+def cal_ree_calorie(sex, weight, height, age):
+    # refer https://www.sciencedirect.com/science/article/abs/pii/S0002916523166986
+    return 9.99 * weight + 6.25 * height - 4.92 * age + 166 * sex - 161
 
 def cal_activity_score_by_step(steps, target_value=10000):
     from .common import linear_score_model
