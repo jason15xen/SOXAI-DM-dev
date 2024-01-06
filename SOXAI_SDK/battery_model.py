@@ -35,8 +35,13 @@ default_battery_curve_sample = {
 
 
 def battery_process(raw_data_df):
-    battery_cluster_filtered = filter_discharging_curve(raw_data_df)
     return_dict = {}
+    if raw_data_df is None:
+        return_dict["bat_state"] = "normal"
+        battery_curve_dict = restore_battery_curve([])
+        return_dict.update(battery_curve_dict)
+        return return_dict
+    battery_cluster_filtered = filter_discharging_curve(raw_data_df)
     if battery_cluster_filtered == "abnormal":
         return_dict["bat_state"] = "abnormal"
         return return_dict
@@ -47,6 +52,8 @@ def battery_process(raw_data_df):
 
 
 def filter_discharging_curve(raw_data_df):
+    if len(raw_data_df) == 0:
+        return []
     raw_data_df['_time'] = pd.to_datetime(raw_data_df['_time'])
 
     # drop non-required row.
@@ -60,8 +67,6 @@ def filter_discharging_curve(raw_data_df):
     count = raw_data_df.groupby('group')['_time'].count()
     raw_data_df['count'] = raw_data_df['group'].map(count)
 
-    if len(raw_data_df) == 0:
-        return []
     min_length = 100
     max_group_value = max(raw_data_df['group'].to_list())
 
@@ -84,10 +89,19 @@ def filter_discharging_curve(raw_data_df):
         battery_cluster_list = sorted(battery_cluster_list, key=len, reverse=True)[:3]
     return battery_cluster_list
 
-
+"""
+this function restores battery curve from past data by two cases.
+⓵ full curve exist (4.1 ~ 3.5V) → using only the longest curve.
+⓶ only partial curve exist → execute fitting by using 3 long curve.
+"""
 def restore_battery_curve(battery_cluster):
     if len(battery_cluster) == 0:
         return default_battery_curve_sample
+    longest_cluster = battery_cluster[0]
+    if longest_cluster[-1] <= 3.5 and longest_cluster[0] >= 4.1:
+        # using only longest curve.
+        battery_curve = interpolate_full_curve(longest_cluster)
+        return battery_curve
     parameter_list_final = {}
     parameter_list_all = calculate_battery_curve_features(battery_cluster)
     for key in parameter_list_all.keys():
@@ -110,7 +124,8 @@ def restore_battery_curve(battery_cluster):
         if "gradient_range_3" not in parameter_list_final.keys():
             parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 0.001 / 0.000255
     # calculate regression curve from parameter.
-    return parameter_list_final
+    battery_curve = fitting_function(parameter_list_final, default_battery_curve_sample["voltage_calibration"])
+    return battery_curve
 
 # if absolute value of gradient is high, inform caution.
 def filter_battery_curve_by_threshold(battery_list):
@@ -156,3 +171,24 @@ def calculate_battery_curve_features(battery_cluster_list):
             gradient_range_3 = (battery_list_range_3[-1] - battery_list_range_3[0]) / len(battery_list_range_3)
             return_dict["gradient_range_3"].append(gradient_range_3)
     return return_dict
+
+
+def fitting_function(parameter_list, voltage_list):
+    running_hours_list = []
+    inflection_time_first = (parameter_list["max_voltage"] - 3.95) / parameter_list["gradient1"]
+    inflection_time_second = (3.95 - 3.68) / parameter_list["gradient2"] + inflection_time_first
+    for voltage in voltage_list:
+        if voltage > 3.95:
+            time = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient1"]
+            running_hours_list.append(time)
+        elif voltage >= 3.68:
+            time = (voltage - 3.95) / parameter_list["gradient2"] + inflection_time_first
+            running_hours_list.append(time)
+        else:
+            time = (voltage - 3.68) / parameter_list["gradient3"] + inflection_time_second
+            running_hours_list.append(time)
+    return running_hours_list
+
+
+def interpolate_full_curve(battery_curve):
+    return
