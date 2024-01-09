@@ -106,7 +106,7 @@ def restore_battery_curve(battery_cluster):
         return default_battery_curve_sample["running_hours_array"], default_battery_curve_sample["percent_calibration"]
     longest_cluster = battery_cluster[0]
     if longest_cluster[-1] <= 3.5 and longest_cluster[0] >= 4.1:
-        # using only longest curve.
+        # using one longest curve.
         running_hours_array, percent_calibration = interpolate_full_curve(longest_cluster)
         return running_hours_array, percent_calibration
     
@@ -192,16 +192,16 @@ def fitting_battery_function(parameter_list, voltage_list):
     # print(inflection_time_first, inflection_time_second)
     for voltage in voltage_list:
         if voltage > 3.95:
-            time = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
-            hour = time * 5 / 60
+            time_index = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
+            hour =  time_index_hour_converter(time_index)
             running_hours_array.append(hour)
         elif voltage >= 3.68:
-            time = (voltage - 3.95) / parameter_list["gradient_range_2"] + inflection_time_first
-            hour = time * 5 / 60
+            time_index = (voltage - 3.95) / parameter_list["gradient_range_2"] + inflection_time_first
+            hour =  time_index_hour_converter(time_index)
             running_hours_array.append(hour)
         else:
-            time = (voltage - 3.68) / parameter_list["gradient_range_3"] + inflection_time_second
-            hour = time * 5 / 60
+            time_index = (voltage - 3.68) / parameter_list["gradient_range_3"] + inflection_time_second
+            hour = time_index_hour_converter(time_index)
             running_hours_array.append(hour)
     percent_calibration = create_percent_calibration(running_hours_array)
     return running_hours_array, percent_calibration
@@ -214,17 +214,19 @@ def interpolate_full_curve(battery_curve):
     """
     print('interpolate process')
     # ⓵ process
-    battery_curve = np.array(battery_curve)
-    for i in range(1, len(battery_curve)):
-        if battery_curve[i] - battery_curve[i-1] > 0:
-            battery_curve[i] = battery_curve[i-1]
-    unique_value_list = sorted(np.unique(battery_curve), reverse=True)
+    battery_curve_copy = []
+    battery_curve_copy.extend(battery_curve)
+    battery_curve_copy = np.array(battery_curve_copy)
+    for i in range(1, len(battery_curve_copy)):
+        if battery_curve_copy[i] - battery_curve_copy[i-1] > 0:
+            battery_curve_copy[i] = battery_curve_copy[i-1]
+    unique_value_list = sorted(np.unique(battery_curve_copy), reverse=True)
 
     # ⓶ process
     battery_curve_new = []
     for j in range(len(unique_value_list)-1):
         unique_value = unique_value_list[j]
-        unique_list = battery_curve[battery_curve == unique_value]
+        unique_list = battery_curve_copy[battery_curve_copy == unique_value]
         gradient = (unique_value_list[j] - unique_value_list[j+1]) / len(unique_list)
         add_list = []
         for k in range(len(unique_list)):
@@ -240,16 +242,16 @@ def interpolate_full_curve(battery_curve):
     
     running_hours_array = []
     for voltage in default_battery_curve_sample["voltage_calibration"]:
-        idx = idx_of_the_nearest(battery_curve, voltage)
-        hour = idx * 5 / 60
+        time_index = index_of_the_nearest(battery_curve, voltage)
+        hour = time_index_hour_converter(time_index)
         running_hours_array.append(hour)
     percent_calibration = create_percent_calibration(running_hours_array)
     return running_hours_array, percent_calibration
 
 
-def idx_of_the_nearest(data, value):
-    idx = np.argmin(np.abs(np.array(data) - value))
-    return idx
+def index_of_the_nearest(data, value):
+    index = np.argmin(np.abs(np.array(data) - value))
+    return index
 
 
 def create_percent_calibration(running_hours_array):
@@ -258,3 +260,8 @@ def create_percent_calibration(running_hours_array):
     for item in running_hours_array:
         percent_calibration.append(1 - item/max_hour)
     return percent_calibration
+
+# time_index is per 5min.
+def time_index_hour_converter(time_index):
+    hour = time_index * 5 / 60
+    return hour
