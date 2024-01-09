@@ -37,12 +37,15 @@ default_battery_curve_sample = {
 def battery_process(raw_data_df):
     return_dict = {}
     if raw_data_df is None:
+        print('return sample')
         return_dict["bat_state"] = "normal"
-        battery_curve_dict = restore_battery_curve([])
-        return_dict.update(battery_curve_dict)
+        running_hours_array, percent_calibration = restore_battery_curve([])
+        return_dict["running_hours_array"] = running_hours_array
+        return_dict["percent_calibration"] = percent_calibration
         return return_dict
     battery_cluster_filtered = filter_discharging_curve(raw_data_df)
     if battery_cluster_filtered == "abnormal":
+        print('abnormal detected')
         return_dict["bat_state"] = "abnormal"
         return return_dict
     return_dict["bat_state"] = "normal"
@@ -95,10 +98,11 @@ def filter_discharging_curve(raw_data_df):
 def restore_battery_curve(battery_cluster):
     """
     this function restores battery curve from past data by two cases.
-    ⓵ full curve exist (4.1 ~ 3.5V) → using only the longest curve.
+    ⓵ full curve exist (4.1 ~ 3.5V) → interpolate one longest curve.
     ⓶ only partial curve exist → execute fitting by using 3 long curve.
     """
     if len(battery_cluster) == 0:
+        print('return sample')
         return default_battery_curve_sample["running_hours_array"], default_battery_curve_sample["percent_calibration"]
     longest_cluster = battery_cluster[0]
     if longest_cluster[-1] <= 3.5 and longest_cluster[0] >= 4.1:
@@ -129,7 +133,7 @@ def restore_battery_curve(battery_cluster):
         if "gradient_range_3" not in parameter_list_final.keys():
             parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 0.001 / 0.000255
     # calculate regression curve from parameter.
-    running_hours_array, percent_calibration = fitting_function(parameter_list_final, default_battery_curve_sample["voltage_calibration"])
+    running_hours_array, percent_calibration = fitting_battery_function(parameter_list_final, default_battery_curve_sample["voltage_calibration"])
     return running_hours_array, percent_calibration
 
 # if absolute value of gradient is large, inform caution.
@@ -138,11 +142,11 @@ def filter_battery_curve_by_threshold(battery_list):
     battery_list_copy.extend(battery_list)
     battery_list_copy = np.array(battery_list_copy)
     battery_list_range_1_2 = battery_list_copy[battery_list_copy >= 3.68]
-    if len(battery_list_range_1_2) > 0:
+    if len(battery_list_range_1_2) > 50:
         gradient = (battery_list_range_1_2[-1] - battery_list_range_1_2[0]) / len(battery_list_range_1_2)
     else:
         return False
-    gradient_threshold = -0.003
+    gradient_threshold = -0.002
     if gradient < gradient_threshold:
         return True
     else:
@@ -178,21 +182,29 @@ def calculate_battery_curve_features(battery_cluster_list):
     return return_dict
 
 
-def fitting_function(parameter_list, voltage_list):
-    running_hours_list = []
-    inflection_time_first = (parameter_list["max_voltage"] - 3.95) / parameter_list["gradient1"]
-    inflection_time_second = (3.95 - 3.68) / parameter_list["gradient2"] + inflection_time_first
+def fitting_battery_function(parameter_list, voltage_list):
+    print('fitting process')
+    voltage_list = np.array(voltage_list)
+    voltage_list = voltage_list[voltage_list <= parameter_list['max_voltage']]
+    running_hours_array = []
+    inflection_time_first = (3.95 - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
+    inflection_time_second = (3.68 - 3.95) / parameter_list["gradient_range_2"] + inflection_time_first
+    # print(inflection_time_first, inflection_time_second)
     for voltage in voltage_list:
         if voltage > 3.95:
-            time = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient1"]
-            running_hours_list.append(time)
+            time = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
+            hour = time * 5 / 60
+            running_hours_array.append(hour)
         elif voltage >= 3.68:
-            time = (voltage - 3.95) / parameter_list["gradient2"] + inflection_time_first
-            running_hours_list.append(time)
+            time = (voltage - 3.95) / parameter_list["gradient_range_2"] + inflection_time_first
+            hour = time * 5 / 60
+            running_hours_array.append(hour)
         else:
-            time = (voltage - 3.68) / parameter_list["gradient3"] + inflection_time_second
-            running_hours_list.append(time)
-    return running_hours_list
+            time = (voltage - 3.68) / parameter_list["gradient_range_3"] + inflection_time_second
+            hour = time * 5 / 60
+            running_hours_array.append(hour)
+    percent_calibration = create_percent_calibration(running_hours_array)
+    return running_hours_array, percent_calibration
 
 
 def interpolate_full_curve(battery_curve):
@@ -200,15 +212,17 @@ def interpolate_full_curve(battery_curve):
     ⓵ voltage increase during charging → replace by before value.
     ⓶ same value group → replace by decrease linearly.
     """
+    print('interpolate process')
     # ⓵ process
-    for i in range(len(battery_curve)):
+    battery_curve = np.array(battery_curve)
+    for i in range(1, len(battery_curve)):
         if battery_curve[i] - battery_curve[i-1] > 0:
             battery_curve[i] = battery_curve[i-1]
-    unique_value_list = np.unique(battery_curve)
+    unique_value_list = sorted(np.unique(battery_curve), reverse=True)
 
     # ⓶ process
     battery_curve_new = []
-    for j in range(len(unique_value_list)):
+    for j in range(len(unique_value_list)-1):
         unique_value = unique_value_list[j]
         unique_list = battery_curve[battery_curve == unique_value]
         gradient = (unique_value_list[j] - unique_value_list[j+1]) / len(unique_list)
@@ -216,15 +230,31 @@ def interpolate_full_curve(battery_curve):
         for k in range(len(unique_list)):
             add_list.append(unique_value - gradient*k)
         battery_curve_new.extend(add_list)
+        if j == len(unique_value_list)-2:
+            last_gradient = gradient
+    l = 0
+    while battery_curve_new[-1] > 3.2965:
+        l += 1
+        last_value = battery_curve_new[-1]
+        battery_curve_new.append(last_value - last_gradient*l)
     
     running_hours_array = []
     for voltage in default_battery_curve_sample["voltage_calibration"]:
         idx = idx_of_the_nearest(battery_curve, voltage)
         hour = idx * 5 / 60
         running_hours_array.append(hour)
-    return running_hours_array
+    percent_calibration = create_percent_calibration(running_hours_array)
+    return running_hours_array, percent_calibration
 
 
 def idx_of_the_nearest(data, value):
     idx = np.argmin(np.abs(np.array(data) - value))
     return idx
+
+
+def create_percent_calibration(running_hours_array):
+    percent_calibration = []
+    max_hour = running_hours_array[-1]
+    for item in running_hours_array:
+        percent_calibration.append(1 - item/max_hour)
+    return percent_calibration
