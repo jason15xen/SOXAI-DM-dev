@@ -38,7 +38,7 @@ def battery_process(raw_data_df):
     return_dict = {}
     if raw_data_df is None:
         print('return sample')
-        return_dict["bat_state"] = "normal"
+        return_dict["bat_state"] = "nodata"
         running_hours_array, percent_calibration = restore_battery_curve([])
         return_dict["running_hours_array"] = running_hours_array
         return_dict["percent_calibration"] = percent_calibration
@@ -71,6 +71,9 @@ def filter_discharging_curve(raw_data_df):
     raw_data_df['count'] = raw_data_df['group'].map(count)
 
     min_length = 100
+    group_list = raw_data_df['group'].to_list()
+    if len(group_list) == 0:
+        return []
     max_group_value = max(raw_data_df['group'].to_list())
 
     battery_cluster_list = []
