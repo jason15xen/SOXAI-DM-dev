@@ -54,7 +54,9 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 elif self.filter_type == 'custom':
                     if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
                         raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
-                    start_time = local_time + pd.Timedelta(str(self.custom_start_time_mins)+ 'min')
+                    # shift -30 mins of start time to get sleep latency
+                    start_time_shift = self.custom_start_time_mins - 30
+                    start_time = local_time + pd.Timedelta(str(start_time_shift)+ 'min')
                     end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
                 else: 
                     # default
