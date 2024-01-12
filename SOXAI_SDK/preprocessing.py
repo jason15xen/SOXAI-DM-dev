@@ -2,13 +2,17 @@ from sklearn.base import BaseEstimator, TransformerMixin
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
-    def __init__(self, is_sleep=True, query_day=None):
-        self.is_sleep = is_sleep
+    def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
+        # filter_type: 'sleep' or 'day' or 'custom'
+        self.filter_type = filter_type
         self.query_day = query_day
         self.features = None
+        self.custom_start_time_mins = custom_start_time_mins
+        self.custom_end_time_mins = custom_end_time_mins
         
     def transform(self, features):
         return self.features
@@ -41,10 +45,19 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 else:
                     local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
                 df = pd.DataFrame(features)
-                if self.is_sleep:
+                if self.filter_type == 'sleep':
                     start_time = local_time + pd.Timedelta('-4h')
                     end_time = local_time + pd.Timedelta('20h')
-                else:
+                elif self.filter_type == 'day':
+                    start_time = local_time + pd.Timedelta('0h')
+                    end_time = local_time + pd.Timedelta('23h59min')
+                elif self.filter_type == 'custom':
+                    if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
+                        raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
+                    start_time = local_time + pd.Timedelta(str(self.custom_start_time_mins)+ 'min')
+                    end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
+                else: 
+                    # default
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
                 query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
