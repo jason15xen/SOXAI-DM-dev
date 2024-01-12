@@ -113,16 +113,23 @@ def restore_battery_curve(battery_cluster):
     
     parameter_list_final = {}
     parameter_list_all = calculate_battery_curve_features(battery_cluster)
+    # print(parameter_list_all)
     for key in parameter_list_all.keys():
         parameter_list = parameter_list_all[key]
-        if len(parameter_list_all[key]) > 0:
-            # if len(parameter_list_all[key]) > 1:
-                # outlier removal.
-                # std = std(parameter_list_all[key])
+        if len(parameter_list) > 0:
             if key == "max_voltage":
                 parameter_list_final[key] = max(parameter_list)
             else:
-                parameter_list_final[key] = np.mean(parameter_list)
+                parameter_list_copy = np.array(parameter_list)
+                if len(parameter_list_copy) == 3:
+                    # outlier removal.
+                    mean_value = np.mean(parameter_list_copy)
+                    abs_value = np.abs(parameter_list_copy - mean_value)
+                    parameter_list_copy = parameter_list_copy[abs_value < 0.0001]
+                    # print(abs_value)
+                    # print(parameter_list_copy)
+                parameter_mean = np.mean(parameter_list_copy)
+                parameter_list_final[key] = parameter_mean
 
     if parameter_list_final["max_voltage"] < 4:
         parameter_list_final["max_voltage"] = 4.1
