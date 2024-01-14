@@ -138,8 +138,6 @@ def restore_battery_curve(battery_cluster):
     else:
         if "gradient_range_2" not in parameter_list_final.keys():
             parameter_list_final["gradient_range_2"] = parameter_list_final["gradient_range_1"] * 0.000255 / 0.000533
-        if "gradient_range_3" not in parameter_list_final.keys():
-            parameter_list_final["gradient_range_3"] = parameter_list_final["gradient_range_2"] * 0.001 / 0.000255
     # calculate regression curve from parameter.
     battery_dict = fitting_battery_function(parameter_list_final, default_battery_curve_sample["voltage_calibration"])
     return battery_dict
@@ -165,8 +163,7 @@ def calculate_battery_curve_features(battery_cluster_list):
     return_dict = {
         "max_voltage": [],
         "gradient_range_1": [],
-        "gradient_range_2": [],
-        "gradient_range_3": []
+        "gradient_range_2": []
     }
     for battery_list in battery_cluster_list:
         battery_list_copy = []
@@ -175,7 +172,6 @@ def calculate_battery_curve_features(battery_cluster_list):
         # separate into each range.
         battery_list_range_1 = battery_list_copy[battery_list_copy >= 3.95]
         battery_list_range_2 = battery_list_copy[(battery_list_copy < 3.95) & (battery_list_copy >= 3.68)]
-        battery_list_range_3 = battery_list_copy[battery_list_copy < 3.68]
         # calculate each parameters.
         return_dict["max_voltage"].append(max(battery_list_copy))
         if len(battery_list_range_1) > 50 and (battery_list_range_1[-1] - battery_list_range_1[0]) != 0:
@@ -184,9 +180,6 @@ def calculate_battery_curve_features(battery_cluster_list):
         if len(battery_list_range_2) > 50 and (battery_list_range_2[-1] - battery_list_range_2[0]) != 0:
             gradient_range_2 = (battery_list_range_2[-1] - battery_list_range_2[0]) / len(battery_list_range_2)
             return_dict["gradient_range_2"].append(gradient_range_2)
-        if len(battery_list_range_3) > 50 and (battery_list_range_3[-1] - battery_list_range_3[0]) != 0:
-            gradient_range_3 = (battery_list_range_3[-1] - battery_list_range_3[0]) / len(battery_list_range_3)
-            return_dict["gradient_range_3"].append(gradient_range_3)
     return return_dict
 
 
@@ -197,6 +190,8 @@ def fitting_battery_function(parameter_list, voltage_list):
     running_hours_array = []
     inflection_time_first = (3.95 - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
     inflection_time_second = (3.68 - 3.95) / parameter_list["gradient_range_2"] + inflection_time_first
+    time_span_range_3 = inflection_time_second * 5 / 95
+    gradient_range_3 = (3.2965 - 3.68) / time_span_range_3
     for voltage in voltage_list:
         if voltage > 3.95:
             time_index = (voltage - parameter_list["max_voltage"]) / parameter_list["gradient_range_1"]
@@ -207,7 +202,7 @@ def fitting_battery_function(parameter_list, voltage_list):
             hour =  time_index_hour_converter(time_index)
             running_hours_array.append(hour)
         else:
-            time_index = (voltage - 3.68) / parameter_list["gradient_range_3"] + inflection_time_second
+            time_index = (voltage - 3.68) / gradient_range_3 + inflection_time_second
             hour = time_index_hour_converter(time_index)
             running_hours_array.append(hour)
     percent_calibration = create_percent_calibration(running_hours_array)
