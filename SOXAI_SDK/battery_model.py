@@ -39,9 +39,8 @@ def battery_process(raw_data_df):
     if raw_data_df is None:
         print('return sample')
         return_dict["bat_state"] = "nodata"
-        running_hours_array, percent_calibration = restore_battery_curve([])
-        return_dict["running_hours_array"] = running_hours_array
-        return_dict["percent_calibration"] = percent_calibration
+        batter_dict = restore_battery_curve([])
+        return_dict.update(batter_dict)
         return return_dict
     battery_cluster_filtered = filter_discharging_curve(raw_data_df)
     if battery_cluster_filtered == "abnormal":
