@@ -193,6 +193,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "ahi_max": 0,
                     "sleep_latency": 0,
                 }
+                if -1 in AHI_features:
+                    self.daily_out["ahi_max"] = -1
                 return self
             else:
 
@@ -334,6 +336,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "ahi_max": 0,
                 "sleep_latency": 0,
             }
+        if -1 in AHI_features:
+            self.daily_out["ahi_max"] = -1
         return self
 
     def transform(self, features_input_dict, y=None):
