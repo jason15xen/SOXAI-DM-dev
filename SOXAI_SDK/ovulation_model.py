@@ -16,6 +16,8 @@ import statistics
 from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
 from .util.statictics_score import confidence_score
 from .util.filter import my_data, my_find, wakeup_temp
+from bisect import bisect_left, bisect_right
+from statistics import StatisticsError
 
 menstrual_state_flg_converter = {
     "period_flow": {
@@ -96,7 +98,7 @@ def convert_to_hmm(intensity_list):
     for i in intensity_list:
         if i.lower() == "light": hmm_terms.append("4Li")
         elif i.lower() =="medium":hmm_terms.append("3Medi")
-        elif i.lower() =="high": hmm_terms.append("2High")
+        elif i.lower() =="high" or i.lower()=='heavy' : hmm_terms.append("2High")
         elif i.lower() =="spotting": hmm_terms.append("5sp")
     
     return hmm_terms
@@ -252,7 +254,7 @@ def temperature_observations(Calendar_dates,Temperature_seq, T_low, T_high):
     return Temperature_obs
 
 
-def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_temp_median,Temp_Matrixr):
+def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_Matrixr):
     '''Create a new dataframe (matrix) for completed cycles.
         These cycles have fixed data because the cycle is completed, and no new temperature data is added.'''
     
@@ -268,7 +270,13 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
     #For CSV file
     cal_column = [];  cyc_len_col = []; period_len_col = []; period_flow = [];
     cycle_num = []; temp_sequence = []; temp_obs = []; uncertain = []; confidence = []
-   
+
+    ### { NEW PART (bug1):
+    times = list(soxai_temp_data['_time'])
+    times = pd.to_datetime(times, utc=True)
+    ### }
+
+    # i =1, .., 5
     for i in new_cycles[0:-1]:  #for every past completed cycle - exclude most recent
         Period_days = cycle_numbers.count(i)
         ind2 = cycle_numbers.index(i)
@@ -286,12 +294,29 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_
         for ii in range(cyc_l - 1): 
             Calendar_dates.append(Calendar_dates[-1] + datetime.timedelta(1))
         
-        #Two temps are generated (in case one cannot make a prediction)
-        #I think there should be a step to cut the soxai_temp_data to avoid repetition... 
-        
-        # Keep only the best predictions between max and median temps
-        Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-        
+        #-------------------------------------------------------------------
+        ### NEW PART: Divide the temp by cycle before applying wakeup_temp
+        start_date = soxai_period_data['date_of_menstruation'][ind2].tz_localize('UTC')
+        end_date = soxai_period_data['date_of_menstruation'][ind1].tz_localize('UTC') # at midnight so we can include it in the cutoff
+        start_index = bisect_left(times, start_date)  # find closest 
+        end_index = bisect_right(times, end_date)
+
+        cycle_temp = soxai_temp_data.iloc[start_index:end_index].copy()
+        cycle_temp.reset_index(drop=True, inplace=True)
+
+        try: # Izawa-san has no data for her third period, so a statistics error will be raise
+            sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp)  # Keep only the best predictions between max and median temps
+            Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+        # because of wakeup_temps defference, defferent errors can happens from Sabrina model.
+        # Exception is more stable.
+        except Exception: # no user data for the whole cycle
+            Unc_temp_seq = [np.nan] * Cycle_length
+            Temperature_obs = [np.nan] * Cycle_length
+            uncertainty = 2 # bad 
+            confident = 0 
+
+        #-------------------------------------------------------------------
+
         cal_column += Calendar_dates
         cyc_len_col += [Cycle_length] * Cycle_length
         uncertain += [uncertainty] * Cycle_length
@@ -314,7 +339,7 @@ def output_csv(cal_column,cyc_len_col,period_len_col,period_flow,cycle_num,temp_
     return df
  
     
-def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sleep_temp_median,CSV_file,Temp_Matrixr):
+def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data,CSV_file,Temp_Matrixr):
     '''Create new dataframes for partial cycles (the current cycle is not complete).
         The current cycle is incomplete cycles and predictions must be updated as new days of temperature data are added.'''
     
@@ -330,6 +355,7 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sl
     Period_length = cycle_numbers.count(i)
     ind2 = 0
 
+    # different from Sabrina code. (seems stable. modified by Yoh previously.)
     if CSV_file['calendar_dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['calendar_dates'].iloc[-1])<=soxai_period_data_copy['date_of_menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['average_cycle_length'].iloc[-1])):
         cyc_l = int(CSV_file['average_cycle_length'].iloc[-1])
     else:
@@ -343,8 +369,30 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sl
     for ii in range(cyc_l - 1): 
         Calendar_dates.append(Calendar_dates[-1]+datetime.timedelta(1))
             
-    # Keep only the best predictions between max and median temps
-    Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_median, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+    #-------------------------------------------------------------------
+    ### NEW PART: Divide the temp by cycle before applying wakeup_temp
+
+    times = list(soxai_temp_data['_time'])
+    times = pd.to_datetime(times, utc=True)
+
+    start_date = soxai_period_data_copy['date_of_menstruation'][ind2].tz_localize('UTC')
+    start_index = bisect_left(times, start_date)  # find closest 
+    end_index = len(soxai_temp_data) # go to the end since this is the current cycle
+
+    cycle_temp = soxai_temp_data.iloc[start_index:end_index].copy()
+    cycle_temp.reset_index(drop=True, inplace=True)
+
+    try: 
+        sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp)  # Keep only the best predictions between max and median temps
+        Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
+
+    except Exception: # no user data for the whole current cycle
+        Unc_temp_seq = [np.nan] * Cycle_length[0]
+        Temperature_obs = [np.nan] * Cycle_length[0]
+        uncertainty = 2 # bad 
+        confident = 0 
+
+    #-------------------------------------------------------------------
 
     confidence = [confident] * cyc_l
     uncertain = [uncertainty] * cyc_l
@@ -484,7 +532,7 @@ def parameter_reset(CSV_file, soxai_period_data):
     return new_cycles
 
 
-def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period_data,Temp_Matrixr):
+def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data,Temp_Matrixr):
     '''Daily predictions for new cycles after initial inputs from user'''
     
     new_cycles = parameter_reset(CSV_file, soxai_period_data)
@@ -501,7 +549,7 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
         soxai_period_data = soxai_period_data.drop(labels = 'index', axis = 1)
 
         #Get predictions for completed cycles
-        df,Temp_Matrixr = dataframe_complete_cycles(new_cycles,soxai_period_data,sleep_temp_max,sleep_temp_median,Temp_Matrixr)
+        df,Temp_Matrixr = dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_Matrixr)
         
         #Calculate average cycle length (useful info)
         avg_cyc = int(len(df)/df['cycle_number'].iloc[-1])
@@ -531,7 +579,7 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
         soxai_period_data_copy = soxai_period_data_copy.drop(labels='index', axis=1)
             
         #Generate new prediction
-        df2,Temp_Matrixr = dataframe_partial_cycles(new_cycles,soxai_period_data_copy,sleep_temp_max,sleep_temp_median,CSV_file,Temp_Matrixr)
+        df2,Temp_Matrixr = dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data,CSV_file,Temp_Matrixr)
         df2["average_cycle_length"] = [avg_cyc] * len(df2)
         
         #Delete past predictions if they exist for current incomplete cycle
@@ -551,8 +599,7 @@ def new_cycle_predictions(CSV_file,sleep_temp_max,sleep_temp_median,soxai_period
 
 def ovulation_process(soxai_period_data, soxai_temp_data):
     CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
-    sleep_temp_max,sleep_temp_median = wakeup_temp(soxai_temp_data)
-    CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp_max,sleep_temp_median, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
+    CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, soxai_temp_data, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
     CSV_file = CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
 
