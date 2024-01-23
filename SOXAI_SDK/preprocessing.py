@@ -111,7 +111,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         # Get the valid check tag
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
         ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
-        ahi = [ah * ppg_7 * ppg_5 for ah, ppg_7, ppg_5 in zip(ahi, ppg_config_0_7, ppg_config_0_5)]
+        ahi = [-1 if ppg_7 * ppg_5 == 0 else ah * ppg_7 * ppg_5 for ah, ppg_7, ppg_5 in zip(ahi, ppg_config_0_7, ppg_config_0_5)]
         # Define the lambda function that sets the invalid data to 0
         remove_invalid = lambda feature: [valid[i] * k for i, k in enumerate(feature)]
         hr = remove_invalid(hr)
