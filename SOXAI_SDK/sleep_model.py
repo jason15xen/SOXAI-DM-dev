@@ -291,8 +291,12 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_s = round(100 * sum(
                 [REM_time, n1_time, n2_time, n3_time]) / total_sleep_time) if total_sleep_time / 480 > 1 else round(
                 100 * sum([REM_time, n1_time, n2_time, n3_time]) / 480)
-            ahi_ratio = sum(AHI_features_output) * 10 / (total_sleep_time * 60)
-            ahi = ratio_ahi_converter(ahi_ratio)
+            if -1 in AHI_features_output:
+                # contain invalid AHI (switch off) data during sleep
+                ahi = -1
+            else:
+                ahi_ratio = sum(AHI_features_output) * 10 / (total_sleep_time * 60)
+                ahi = ratio_ahi_converter(ahi_ratio)
             self.daily_out = {
                 "start_time": start_time_trip,
                 "end_time": end_time_trip,
@@ -336,8 +340,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "ahi_max": 0,
                 "sleep_latency": 0,
             }
-        if -1 in AHI_features:
-            self.daily_out["ahi_max"] = -1
         return self
 
     def transform(self, features_input_dict, y=None):
