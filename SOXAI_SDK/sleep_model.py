@@ -2,7 +2,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 import math
 from datetime import timedelta
-from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 
 
 class SleepModel(BaseEstimator, RegressorMixin):
@@ -202,6 +202,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 latency_max_count = 2
                 try:
                     time_feature_output = time_feature[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
+                    sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HR_features_output = HR_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     HRv_features_output = HRv_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
                     AHI_features_output = AHI_features[sleep_out_trip[0] - 2:sleep_out_trip[1] + 1]
@@ -223,6 +224,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 except:
                     time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_time_features_output += sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
                     respirate_features_output += respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
@@ -286,6 +288,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "respiration": respirate_features_output,
                 "ahi": AHI_features_output,
                 "sleep": sleep_stage_features_output,
+                "sleep_time": sleep_time_features_output
             }
             print(f"sleep_time_features:len= {len(sleep_time_features)}, ")
             sleep_s = round(100 * sum(
@@ -343,6 +346,49 @@ class SleepModel(BaseEstimator, RegressorMixin):
         return self
 
     def transform(self, features_input_dict, y=None):
+        return {
+            "detail_out": self.detail_out,
+            "daily_out": self.daily_out
+        }
+
+
+class SleepTimeScaleConverter(BaseEstimator, TransformerMixin):
+    def __init__(self):
+        self.daily_out = None
+        self.detail_out = None
+
+    def fit(self, sleep_dict,  y=None):
+        sleep_detail_out, sleep_daily_out = sleep_dict["detail_out"], sleep_dict["daily_out"]
+        print(sleep_detail_out["time"])
+        if len(sleep_detail_out["time"]) == 0:
+            self.detail_out = sleep_detail_out
+            self.daily_out = sleep_daily_out
+            return self
+        sleep_new = []
+        for i in range(len(sleep_detail_out["time"])):
+            if sleep_detail_out["sleep_time"][i] == 0:
+                sleep_new.append([-1]*5)
+            elif sleep_detail_out["sleep_time"][i] == 5:
+                sleep_new.append([sleep_detail_out["sleep"][i]]*5)
+            else:
+                if i == 0:
+                    sleep_new.append([-1]*(5-sleep_detail_out["sleep_time"][i]))
+                else:
+                    # compensate by 1 before sleep stage.
+                    sleep_new.append([sleep_detail_out["sleep"][i-1]]*(5-sleep_detail_out["sleep_time"][i]))
+                sleep_new.append([sleep_detail_out["sleep"][i]]*sleep_detail_out["sleep_time"][i])
+        self.detail_out = {
+            "time": sleep_detail_out["time"],
+            "hr_mean": sleep_detail_out["hr_mean"],
+            "hrv_mean": sleep_detail_out["hrv_mean"],
+            "respiration": sleep_detail_out["respiration"],
+            "ahi": sleep_detail_out["ahi"],
+            "sleep": sleep_new
+        }
+        self.daily_out = sleep_daily_out
+        return self
+    
+    def transform(self, sleep_dict, y=None):
         return self.detail_out, self.daily_out
 
 
