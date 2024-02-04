@@ -351,15 +351,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
             "daily_out": self.daily_out
         }
 
-
-class SleepTimeScaleConverter(BaseEstimator, TransformerMixin):
+# detail_out["sleep"] time interval 5min → 1min.
+class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
     def __init__(self):
         self.daily_out = None
         self.detail_out = None
 
     def fit(self, sleep_dict,  y=None):
+        from .common import linear_score_model
         sleep_detail_out, sleep_daily_out = sleep_dict["detail_out"], sleep_dict["daily_out"]
-        print(sleep_detail_out["time"])
         if len(sleep_detail_out["time"]) == 0:
             self.detail_out = sleep_detail_out
             self.daily_out = sleep_daily_out
@@ -371,12 +371,38 @@ class SleepTimeScaleConverter(BaseEstimator, TransformerMixin):
             elif sleep_detail_out["sleep_time"][i] == 5:
                 sleep_new.append([sleep_detail_out["sleep"][i]]*5)
             else:
+                add_sleep = []
                 if i == 0:
-                    sleep_new.append([-1]*(5-sleep_detail_out["sleep_time"][i]))
+                    for j in range(5-sleep_detail_out["sleep_time"][i]):
+                        add_sleep.append(-1)
                 else:
                     # compensate by 1 before sleep stage.
-                    sleep_new.append([sleep_detail_out["sleep"][i-1]]*(5-sleep_detail_out["sleep_time"][i]))
-                sleep_new.append([sleep_detail_out["sleep"][i]]*sleep_detail_out["sleep_time"][i])
+                    for j in range(5-sleep_detail_out["sleep_time"][i]):
+                        add_sleep.append(sleep_detail_out["sleep"][i-1])
+                for j in range(sleep_detail_out["sleep_time"][i]):
+                    add_sleep.append(sleep_detail_out["sleep"][i])
+                sleep_new.append(add_sleep)
+        awake_time = 0
+        REM_time = 0
+        n1_time = 0
+        n2_time = 0
+        n3_time = 0
+        for sleep_list in sleep_new:
+            for sleep in sleep_list:
+                if sleep == -1:
+                    awake_time += 1
+                elif sleep == 0:
+                    REM_time += 1
+                elif sleep == 1:
+                    n1_time += 1
+                elif sleep == 2:
+                    n2_time += 1
+                else:
+                    n3_time += 1
+        efficiency = sum([REM_time, n1_time, n2_time, n3_time]) / sleep_daily_out["total_sleep_time"]
+        sleep_s = round(100 * sum(
+            [REM_time, n1_time, n2_time, n3_time]) / sleep_daily_out["total_sleep_time"]) if sleep_daily_out["total_sleep_time"] / 480 > 1 else round(
+            100 * sum([REM_time, n1_time, n2_time, n3_time]) / 480)
         self.detail_out = {
             "time": sleep_detail_out["time"],
             "hr_mean": sleep_detail_out["hr_mean"],
@@ -385,7 +411,13 @@ class SleepTimeScaleConverter(BaseEstimator, TransformerMixin):
             "ahi": sleep_detail_out["ahi"],
             "sleep": sleep_new
         }
+        # replace daily_info by new detail_sleep.
         self.daily_out = sleep_daily_out
+        self.daily_out["n1_time"] = n1_time
+        self.daily_out["n2_time"] = n2_time
+        self.daily_out["n3_time"] = n3_time
+        self.daily_out["efficiency"] = efficiency
+        self.daily_out["sleep_score"] = linear_score_model(sleep_s, (0, 0), (100, 100))
         return self
     
     def transform(self, sleep_dict, y=None):
