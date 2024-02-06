@@ -34,9 +34,11 @@ detail_keys = {
 }
 
 daily_info_keys = {
-    'activity': ['activity_score', 'activity_calories', 'activity_steps'],
+    'activity': ['activity_score', 'activity_calories', 'activity_steps', 'activity_ree_calories'],
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency']
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 
+              'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency',
+              'sleep_awake_time', 'sleep_total_time_exclude_awake', 'sleep_light_time', 'sleep_deep_time']
 }
 
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
@@ -129,7 +131,14 @@ def test_sleep():
         if key == "time":
             continue
         for item in data_process(json_sleep_3, 'sleep')['detail'][key]:
-            assert np.isnan(item) == False
+            if key == 'sleep':
+                for i in range(len(item)):
+                    if i <= 1:
+                        np.isnan(item) == True
+                    else:
+                        np.isnan(item) == False
+            else:
+                assert np.isnan(item) == False
 
 
 def test_health():

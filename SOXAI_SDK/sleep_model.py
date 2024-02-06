@@ -3,7 +3,8 @@ from sklearn.cluster import KMeans
 import math
 from datetime import timedelta
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
-
+import pandas as pd
+import datetime
 
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
@@ -363,6 +364,10 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         if len(sleep_detail_out["time"]) == 0:
             self.detail_out = sleep_detail_out
             self.daily_out = sleep_daily_out
+            self.daily_out["awake_time"] = 0
+            self.daily_out["sleep_total_time_exclude_awake"] = 0
+            self.daily_out["light_time"] = 0
+            self.daily_out["deep_time"] = 0
             return self
         sleep_new = []
         for i in range(len(sleep_detail_out["time"])):
@@ -382,23 +387,21 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                 for j in range(sleep_detail_out["sleep_time"][i]):
                     add_sleep.append(sleep_detail_out["sleep"][i])
                 sleep_new.append(add_sleep)
+        start_time = pd.Timestamp(sleep_daily_out['start_time'])
+        end_time = pd.Timestamp(sleep_daily_out['end_time'])
+        sleep_new  = fix_sleep_by_time_point(True, sleep_detail_out['time'][0], start_time, sleep_new)
+        sleep_new  = fix_sleep_by_time_point(False, sleep_detail_out['time'][-1] + datetime.timedelta(minutes=6), end_time, sleep_new)
         awake_time = 0
         REM_time = 0
         n1_time = 0
         n2_time = 0
         n3_time = 0
         for sleep_list in sleep_new:
-            for sleep in sleep_list:
-                if sleep == -1:
-                    awake_time += 1
-                elif sleep == 0:
-                    REM_time += 1
-                elif sleep == 1:
-                    n1_time += 1
-                elif sleep == 2:
-                    n2_time += 1
-                else:
-                    n3_time += 1
+            awake_time += sleep_list.count(-1)
+            REM_time += sleep_list.count(0)
+            n1_time += sleep_list.count(1)
+            n2_time += sleep_list.count(2)
+            n3_time += sleep_list.count(3)
         efficiency = sum([REM_time, n1_time, n2_time, n3_time]) / sleep_daily_out["total_sleep_time"]
         sleep_s = round(100 * sum(
             [REM_time, n1_time, n2_time, n3_time]) / sleep_daily_out["total_sleep_time"]) if sleep_daily_out["total_sleep_time"] / 480 > 1 else round(
@@ -413,9 +416,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         }
         # replace daily_info by new detail_sleep.
         self.daily_out = sleep_daily_out
+        self.daily_out["awake_time"] = awake_time
+        self.daily_out["sleep_total_time_exclude_awake"] = sleep_daily_out["total_sleep_time"] - awake_time
         self.daily_out["n1_time"] = n1_time
         self.daily_out["n2_time"] = n2_time
         self.daily_out["n3_time"] = n3_time
+        self.daily_out["light_time"] = n1_time + n2_time
+        self.daily_out["deep_time"] = n3_time
         self.daily_out["efficiency"] = efficiency
         self.daily_out["sleep_score"] = linear_score_model(sleep_s, (0, 0), (100, 100))
         return self
@@ -534,3 +541,34 @@ def ratio_ahi_converter(ratio):
         max_ahi = 100
     ahi = (max_ahi - min_ahi) * (ratio - min_ratio) / (max_ratio - min_ratio) + min_ahi
     return int(ahi)
+
+# modify sleep detail by start_time and end_time.
+def fix_sleep_by_time_point(is_start, detail_time_point, compared_time_point, sleep_list):
+    count = 0
+    current_time = detail_time_point
+    if is_start:
+        break_point = 1
+    else:
+        break_point = 4
+    while current_time != compared_time_point:
+        first_index = count // 5
+        second_index = count % 5
+        sleep_list[first_index][second_index] = np.nan
+        if is_start:
+            count += 1
+            current_time += datetime.timedelta(minutes=1)
+        else:
+            count -= 1
+            current_time -= datetime.timedelta(minutes=1)
+    else:
+        # replace awake to sleep.
+        while count%5 != break_point:
+            first_index = count // 5
+            second_index = count % 5
+            if is_start:
+                sleep_list[first_index][second_index] = sleep_list[first_index+1][0]
+                count += 1
+            else:
+                sleep_list[first_index][second_index] = sleep_list[first_index-1][0]
+                count -= 1
+    return sleep_list
