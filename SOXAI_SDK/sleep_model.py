@@ -378,6 +378,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             else:
                 add_sleep = []
                 if i == 0:
+                    # if index = 0, compensate by -1.
                     for j in range(5-sleep_detail_out["sleep_time"][i]):
                         add_sleep.append(-1)
                 else:
@@ -389,8 +390,8 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                 sleep_new.append(add_sleep)
         start_time = pd.Timestamp(sleep_daily_out['start_time'])
         end_time = pd.Timestamp(sleep_daily_out['end_time'])
-        sleep_new  = fix_sleep_by_time_point(True, sleep_detail_out['time'][0], start_time, sleep_new)
-        sleep_new  = fix_sleep_by_time_point(False, sleep_detail_out['time'][-1] + datetime.timedelta(minutes=6), end_time, sleep_new)
+        sleep_new  = fix_sleep_by_start_or_end_time(True, sleep_detail_out['time'][0], start_time, sleep_new)
+        sleep_new  = fix_sleep_by_start_or_end_time(False, sleep_detail_out['time'][-1]+datetime.timedelta(minutes=6), end_time, sleep_new)
         awake_time = 0
         REM_time = 0
         n1_time = 0
@@ -542,33 +543,20 @@ def ratio_ahi_converter(ratio):
     ahi = (max_ahi - min_ahi) * (ratio - min_ratio) / (max_ratio - min_ratio) + min_ahi
     return int(ahi)
 
-# modify sleep detail by start_time and end_time.
-def fix_sleep_by_time_point(is_start, detail_time_point, compared_time_point, sleep_list):
+# modify sleep_1min by start_time or end_time.
+def fix_sleep_by_start_or_end_time(is_start, detail_time_first_or_end, sleep_start_or_end_time, sleep_list):
     count = 0
-    current_time = detail_time_point
-    if is_start:
-        break_point = 1
-    else:
-        break_point = 4
-    while current_time != compared_time_point:
+    current_time = detail_time_first_or_end
+    while current_time != sleep_start_or_end_time:
         first_index = count // 5
         second_index = count % 5
-        sleep_list[first_index][second_index] = np.nan
+        # if sleep_end_time fix, first replacement is skipped because end index starts with [-1][0], not contains [0][0].
+        if is_start is True or count != 0:
+            sleep_list[first_index][second_index] = np.nan
         if is_start:
             count += 1
             current_time += datetime.timedelta(minutes=1)
         else:
             count -= 1
             current_time -= datetime.timedelta(minutes=1)
-    else:
-        # replace awake to sleep.
-        while count%5 != break_point:
-            first_index = count // 5
-            second_index = count % 5
-            if is_start:
-                sleep_list[first_index][second_index] = sleep_list[first_index+1][0]
-                count += 1
-            else:
-                sleep_list[first_index][second_index] = sleep_list[first_index-1][0]
-                count -= 1
     return sleep_list
