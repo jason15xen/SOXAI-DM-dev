@@ -47,12 +47,12 @@ def test_features_process():
 
 def test_time_filter_features():
     # sleep_filter: the day before 20:00 ~ the day 19:59 is extracted.
-    time_filter_sleep = TimeFilterFeatures(is_sleep=True)
+    time_filter_sleep = TimeFilterFeatures(filter_type='sleep')
     data_1 = time_filter_sleep.fit_transform(json_time_filter_1)    
     assert data_1 == time_filtered_feature_sleep
 
     # not_sleep_filter: the day 00:00 ~ the day 23:59 is extracted.
-    time_filter_not_sleep = TimeFilterFeatures(is_sleep=False)
+    time_filter_not_sleep = TimeFilterFeatures(filter_type='day')
     data_2 = time_filter_not_sleep.fit_transform(json_time_filter_1)
     assert data_2 == time_filtered_feature_not_sleep
 
