@@ -39,36 +39,37 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
             time_delta = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo) - pd.Timestamp(feature_starttime.date(),
                                                                                             tzinfo=tzinfo)
-            if time_delta >= pd.Timedelta('24h'):
-                if self.query_day is None:
-                    local_time = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo)
-                else:
-                    local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
-                df = pd.DataFrame(features)
+            if self.query_day is None:
+                local_time = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo)
+            else:
+                local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
+            if self.filter_type == 'custom':
+                if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
+                    raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
+                # shift -30 mins of start time to get sleep latency
+                start_time_shift = self.custom_start_time_mins - 30
+                start_time = local_time + pd.Timedelta(str(start_time_shift)+ 'min')
+                end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
+            elif time_delta >= pd.Timedelta('24h'):
                 if self.filter_type == 'sleep':
                     start_time = local_time + pd.Timedelta('-4h')
                     end_time = local_time + pd.Timedelta('20h')
                 elif self.filter_type == 'day':
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
-                elif self.filter_type == 'custom':
-                    if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
-                        raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
-                    # shift -30 mins of start time to get sleep latency
-                    start_time_shift = self.custom_start_time_mins - 30
-                    start_time = local_time + pd.Timedelta(str(start_time_shift)+ 'min')
-                    end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
                 else: 
                     # default
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
-                query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
-                # print(query_str)
-                filter_feature = df.query(query_str).copy().to_dict("list")
-                print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
-                self.features = filter_feature
             else:
                 self.features = features
+                return self
+            df = pd.DataFrame(features)
+            query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
+            # print(query_str)
+            filter_feature = df.query(query_str).copy().to_dict("list")
+            print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
+            self.features = filter_feature
             return self
         except:
             self.features = features
