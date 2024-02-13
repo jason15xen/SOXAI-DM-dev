@@ -10,7 +10,7 @@ model_kinds = ['feature', 'sleep', 'activity', 'health']
 test_num = {
     'data': 3,
     'process': 3,
-    'sleep': 3,
+    'sleep': 4,
     'activity': 1,
     'health': 0,
 }
@@ -42,6 +42,13 @@ daily_info_keys = {
 }
 
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
+
+by_1min_sleep_list = [
+    [np.nan, np.nan, np.nan, np.nan, np.nan], [np.nan, np.nan, -1, -1, -1], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2], 
+    [2, 2, 2, 3, 3], [3, 3, 3, 3, -1], [-1, -1, -1, -1, -1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], 
+    [0, 0, 0, 0, 0], [0, 0, 3, 3, 3], [2, 2, np.nan, np.nan, np.nan], [np.nan, np.nan, np.nan, np.nan, np.nan]
+]
+
 
 def test_data():
     # Normal data.
@@ -132,6 +139,7 @@ def test_sleep():
             continue
         for item in data_process(json_sleep_3, 'sleep')['detail'][key]:
             if key == 'sleep':
+                print(item)
                 for i in range(len(item)):
                     if i <= 1:
                         np.isnan(item) == True
@@ -139,7 +147,9 @@ def test_sleep():
                         np.isnan(item) == False
             else:
                 assert np.isnan(item) == False
-
+    
+    # sleep_stage 5min→1min conversion test case.
+    assert data_process(json_sleep_4, 'sleep')['detail']['sleep'] == by_1min_sleep_list
 
 def test_health():
     # All time charging.
