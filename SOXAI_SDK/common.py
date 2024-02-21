@@ -12,7 +12,7 @@ detail_keys_dict = {
                 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
-    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi', 'sleep']
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi', 'sleep', 'sleep_1min']
 }
 
 daily_keys_dict = {

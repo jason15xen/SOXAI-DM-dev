@@ -340,6 +340,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         sleep_detail_out, sleep_daily_out = sleep_dict["detail_out"], sleep_dict["daily_out"]
         if len(sleep_detail_out["time"]) == 0:
             self.detail_out = sleep_detail_out
+            self.detail_out['sleep_1min'] = []
             self.daily_out = sleep_daily_out
             self.daily_out["awake_time"] = 0
             self.daily_out["sleep_total_time_exclude_awake"] = 0
@@ -356,7 +357,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                 add_sleep = []
                 if i == 0:
                     # if index = 0, compensate by -1.
-                    for j in range(5 - sleep_detail_out["sleep_time"][i]):
+                    for j in range(sleep_detail_out["sleep_time"][i]):
                         add_sleep.append(-1)
                 else:
                     # compensate by 1 before sleep stage.
@@ -384,6 +385,10 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         # sleep_new  = fix_sleep_by_start_or_end_time(False, sleep_detail_out['time'][-1]+datetime.timedelta(minutes=6), end_time, sleep_new)
 
         detail_out_1min, daily_out_1min = get_sleep_info_from_one_min_interval_data(sleep_new,sleep_detail_out["time"])
+        sleep_new_ = []
+        for i in range(int(len(detail_out_1min["sleep"])/5)):
+            add_sleep = detail_out_1min["sleep"][5*i:5*i+5]
+            sleep_new_.append(add_sleep)
 
         self.detail_out = {
             "time": sleep_detail_out["time"],
@@ -392,7 +397,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             "respiration": sleep_detail_out["respiration"],
             "ahi": sleep_detail_out["ahi"],
             "sleep": sleep_detail_out["sleep"],
-            "sleep_1min": sleep_new,
+            "sleep_1min": sleep_new_,
         }
         # replace daily_info by new detail_sleep.
         self.daily_out = sleep_daily_out
@@ -556,14 +561,14 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
             start_index_1min = i
             break
         else:
-            sleep_1min_1d[i] = -1
+            sleep_1min_1d[i] = np.nan
     # find the end time again
     for i in range(num_data_1min):
         if sleep_1min_1d[num_data_1min-i-1] >= 0:
             end_index_1min = num_data_1min-i-1
             break
         else:
-            sleep_1min_1d[num_data_1min-i-1] = -1
+            sleep_1min_1d[num_data_1min-i-1] = np.nan
 
 
 

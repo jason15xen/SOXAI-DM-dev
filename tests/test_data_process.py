@@ -30,7 +30,7 @@ detail_keys = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
-    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi',  'sleep']
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi',  'sleep', 'sleep_1min']
 }
 
 daily_info_keys = {
@@ -44,9 +44,9 @@ daily_info_keys = {
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
 
 by_1min_sleep_list = [
-    [np.nan, np.nan, np.nan, np.nan, np.nan], [np.nan, np.nan, -1, -1, -1], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2], 
-    [2, 2, 2, 3, 3], [3, 3, 3, 3, -1], [-1, -1, -1, -1, -1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], 
-    [0, 0, 0, 0, 0], [0, 0, 3, 3, 3], [2, 2, np.nan, np.nan, np.nan], [np.nan, np.nan, np.nan, np.nan, np.nan]
+    [np.nan, np.nan, np.nan, np.nan, np.nan], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2], [2, 2, 2, 3, 3], 
+    [3, -1, -1, -1, -1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], 
+    [0, 0, 0, 0, 0], [0, 0, 3, 3, 3], [2, 2, 2, 2, 2], [2, 2, np.nan, np.nan, np.nan]
 ]
 
 
@@ -138,8 +138,7 @@ def test_sleep():
         if key == "time":
             continue
         for item in data_process(json_sleep_3, 'sleep')['detail'][key]:
-            if key == 'sleep':
-                print(item)
+            if key == 'sleep_1min':
                 for i in range(len(item)):
                     if i <= 1:
                         np.isnan(item) == True
@@ -149,7 +148,7 @@ def test_sleep():
                 assert np.isnan(item) == False
     
     # sleep_stage 5min→1min conversion test case.
-    assert data_process(json_sleep_4, 'sleep')['detail']['sleep'] == by_1min_sleep_list
+    assert data_process(json_sleep_4, 'sleep')['detail']['sleep_1min'] == by_1min_sleep_list
 
 def test_health():
     # All time charging.
