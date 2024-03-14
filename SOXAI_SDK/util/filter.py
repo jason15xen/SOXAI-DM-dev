@@ -68,6 +68,7 @@ def wakeup_temp(soxai_temp_data):
     df_med = pd.DataFrame({'time': pd.to_datetime(start_times), 'r': r_med})
     df_med = df_med.groupby('time', as_index=False)['r'].mean()
     r_max = list(df_max['r']); r_med = list(df_med['r'])
+    start_times = list(df_max['time'])
     df_max = temperature_df(r_max, start_times)
     df_med = temperature_df(r_med, start_times)
     
