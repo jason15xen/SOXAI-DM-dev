@@ -10,7 +10,7 @@ model_kinds = ['feature', 'sleep', 'activity', 'health']
 test_num = {
     'data': 3,
     'process': 3,
-    'sleep': 3,
+    'sleep': 4,
     'activity': 1,
     'health': 0,
 }
@@ -30,16 +30,25 @@ detail_keys = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
-    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi',  'sleep']
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi',  'sleep', 'sleep_1min']
 }
 
 daily_info_keys = {
-    'activity': ['activity_score', 'activity_calories', 'activity_steps'],
+    'activity': ['activity_score', 'activity_calories', 'activity_steps', 'activity_ree_calories'],
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency']
+    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 
+              'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency',
+              'sleep_awake_time', 'sleep_total_time_exclude_awake', 'sleep_light_time', 'sleep_deep_time']
 }
 
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
+
+by_1min_sleep_list = [
+    [np.nan, np.nan, np.nan, np.nan, np.nan], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [2, 2, 2, 2, 2], [2, 2, 2, 3, 3], 
+    [3, -1, -1, -1, -1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], 
+    [0, 0, 0, 0, 0], [0, 0, 3, 3, 3], [2, 2, 2, 2, 2], [2, 2, np.nan, np.nan, np.nan]
+]
+
 
 def test_data():
     # Normal data.
@@ -129,8 +138,17 @@ def test_sleep():
         if key == "time":
             continue
         for item in data_process(json_sleep_3, 'sleep')['detail'][key]:
-            assert np.isnan(item) == False
-
+            if key == 'sleep_1min':
+                for i in range(len(item)):
+                    if i <= 1:
+                        np.isnan(item) == True
+                    else:
+                        np.isnan(item) == False
+            else:
+                assert np.isnan(item) == False
+    
+    # sleep_stage 5min→1min conversion test case.
+    assert data_process(json_sleep_4, 'sleep')['detail']['sleep_1min'] == by_1min_sleep_list
 
 def test_health():
     # All time charging.

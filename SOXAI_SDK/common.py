@@ -12,7 +12,7 @@ detail_keys_dict = {
                 'actigraph', 'sleep', 'calorie', 'steps', 'T', 'wear', 'valid', 'dc', 'lf_hf', 'act_mlc'],
     'activity': ['time', 'actigraph', 'calorie', 'steps', 'act_mlc'],
     'health': ['time', 'hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T'],
-    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi', 'sleep']
+    'sleep': ['time', 'hr_mean', 'hrv_mean', 'respiration', 'ahi', 'sleep', 'sleep_1min']
 }
 
 daily_keys_dict = {
@@ -26,7 +26,8 @@ daily_keys_dict = {
     'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time',
               'sleep_n2_time',
               'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean',
-              'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency']
+              'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency', 'sleep_awake_time', 'sleep_total_time_exclude_awake', 
+              'sleep_light_time', 'sleep_deep_time']
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
@@ -79,7 +80,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         dict: include 'detail' and 'daily_info' keys, detail include extracted features include time series,
                       'daily_info' include summarized data,
     """
-    from .sleep_model import SleepModel
+    from .sleep_model import SleepModel, SleepTimeIntervalConverter
     from .activity_model import ActivityModel
     from .health_model import HealthModel
 
@@ -90,6 +91,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
+        time_inverval_converter = SleepTimeIntervalConverter()
         if user_info is not None and user_info['sleep_time_shift'] is not None:
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
@@ -97,10 +99,11 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
             time_filter_sleep = TimeFilterFeatures('custom', custom_start_time_mins=shift_start_mins, custom_end_time_mins=shift_end_mins)
         else:
             time_filter_sleep = TimeFilterFeatures('sleep')
-        sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
+        sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency"]
+                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency",
+                      "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
         daily_keys = daily_keys_dict['sleep']
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
