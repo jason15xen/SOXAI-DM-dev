@@ -43,11 +43,11 @@ def wakeup_temp(soxai_temp_data):
     # Remove data < 4 hours
     sleep_duration = wakeup_temps.groupby('group')['group'].count() * 5
     data_filtered = wakeup_temps[wakeup_temps['group'].isin(sleep_duration[sleep_duration >= 240].index)]
+    group_dates = data_filtered[['time', 'group']].copy() # keep dates before outlier removal
     
-    # Outlier will be a statistics instead of constant since raw data 
-    # and transformed data are very different
+    # Outlier will be a statistics instead of constant since raw data and transformed data are very different
     outlier = 1.8*statistics.stdev(wakeup_temps['temperature']) 
-    #outlier = 1.5
+
     # Keep only data under outlier
     mask = data_filtered.groupby('group')['temperature'].transform(lambda x: np.abs(stats.zscore(x)) <= outlier)
     data_filtered = data_filtered[mask]
@@ -55,16 +55,20 @@ def wakeup_temp(soxai_temp_data):
     r_max = data_filtered.groupby('group')['temperature'].max().tolist()
     r_med = data_filtered.groupby('group')['temperature'].median().tolist()
 
-    # Change time stamp to dates:
     # To avoid having the same date 2x, remove time and change to sleep day order
     # This is to avoid problems if someone goes to bed at 1 am and then 11 pm on the same day
-
-    start_times = data_filtered.groupby('group')['time'].first().dt.date.tolist() # Fall asleep time
-    for i in range(len(start_times)-1):
-        if start_times[i] == start_times[i+1]:
-            start_times[i] = start_times[i+1] - timedelta(days = 1)
-    
-    # Format data into dataframes for output
+    group_dates = group_dates.groupby('group')['time'].first().reset_index()
+    start_times = []
+    for bedtime in group_dates['time']: # We set the bedtime limit to 6 am
+        start_times.append((bedtime - pd.Timedelta(hours=(bedtime.hour % 6) + 6)).date() )
+    start_times = [i + timedelta(1) for i in start_times] # wakeup time = bedtime + 1 day
+    # If duplicates still occur (from strange sleeping patterns)
+    df_max = pd.DataFrame({'time': pd.to_datetime(start_times), 'r': r_max})
+    df_max = df_max.groupby('time', as_index=False)['r'].mean()
+    df_med = pd.DataFrame({'time': pd.to_datetime(start_times), 'r': r_med})
+    df_med = df_med.groupby('time', as_index=False)['r'].mean()
+    r_max = list(df_max['r']); r_med = list(df_med['r'])
+    start_times = list(df_max['time'])
     df_max = temperature_df(r_max, start_times)
     df_med = temperature_df(r_med, start_times)
     
