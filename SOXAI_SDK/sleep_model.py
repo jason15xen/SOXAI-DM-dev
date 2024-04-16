@@ -576,7 +576,7 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
 
     # find the index of starting and ending of sleep
     start_time_1min = time_1min_1d[start_index_1min]
-    end_time_1min = time_1min_1d[end_index_1min]
+    end_time_1min = time_1min_1d[end_index_1min]+ pd.Timedelta(minutes=1)
     sleep_total_1min = sleep_1min_1d[start_index_1min: end_index_1min+1]
 
     # Get summary info of the sleep
