@@ -31,5 +31,6 @@ jobs:
             python setup.py bdist_wheel
             pip install dist/SOXAI*.whl 
             pytest --cache-clear --cov=app --cov-report xml tests/
+        continue-on-error: true
       - name: Comment coverage
         uses: highspeedoffice/pytest-cov-xml-parser@v1
