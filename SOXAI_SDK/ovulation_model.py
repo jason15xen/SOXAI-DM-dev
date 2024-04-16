@@ -16,9 +16,9 @@ import pandas as pd
 from scipy import stats
 import math
 import statistics
-from util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
-from util.statictics_score import confidence_score
-from util.filter import my_data, my_find, wakeup_temp
+from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
+from .util.statictics_score import confidence_score
+from .util.filter import my_data, my_find, wakeup_temp
 from bisect import bisect_left, bisect_right
 from statistics import StatisticsError
 
