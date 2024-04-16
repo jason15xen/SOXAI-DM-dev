@@ -1,3 +1,5 @@
+import os
+
 from matplotlib import pyplot as plt
 
 import SOXAI_SDK
@@ -6,11 +8,30 @@ import pandas as pd
 import warnings
 warnings.filterwarnings("ignore")
 
-SOXAI_SDK_main.main(query_id="soxai_app_16", query_date=f"2023-12-22")
-# for day in days:
-#     try:
-#         SOXAI_SDK.main(query_id="soxai_app_16", query_date=f"2023-09-{day:02}")
-#     except:
-#         continue
 
-plt.show()
+days = range(1,25)
+for day in days:
+    try:
+        sleep_data = SOXAI_SDK_main.main(query_id="soxai_app_233", query_date=f"2024-02-{day:02}")
+        file = 'sleep_daily_info.csv'
+        if not os.path.exists(file):
+            output = {k: [sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
+            pd.DataFrame(output).to_csv(file, index=False)
+        else:
+            pd_previous_file = pd.read_csv(file)
+            output = {k: pd_previous_file[k].tolist() + [sleep_data['daily_info'][k]] for k in
+                      sleep_data['daily_info'].keys()}
+            pd.DataFrame(output).to_csv(file, index=False)
+    except:
+        continue
+
+# plt.show()
+# sleep_data = SOXAI_SDK_main.main(query_id="soxai_app_233", query_date=f"2024-02-15")
+# file = 'sleep_daily_info.csv'
+# if not os.path.exists(file):
+#     output = {k:[sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
+#     pd.DataFrame(output).to_csv(file, index=False)
+# else:
+#     pd_previous_file = pd.read_csv(file)
+#     output = {k: pd_previous_file[k].tolist()+[sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
+#     pd.DataFrame(output).to_csv(file, index=False)

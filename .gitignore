@@ -29,3 +29,6 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.idea/aws.xml
+.idea/misc.xml
+.idea/vcs.xml
