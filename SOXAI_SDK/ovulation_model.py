@@ -1,8 +1,11 @@
 #Read first
 #---------------------------------------------------------------------------
-    #Version for Soxai ring only 
-    #Generates CSV file
-    #Modify lines after 966
+    # Updates: 
+    # We now use
+        # soxai_wakeup_data (dailyprod data for wakeup and bedtimes)
+    # We can directly extract the wakeup and bedtimes (no calculations needed)
+    # soxai_wakeup_data is used in addition to soxai_period_data and soxai_temp_data 
+    # Search for 'NEW PART' to find the updated code sections below
 
 #---------------------------------------------------------------------------
 #Modules import
@@ -13,9 +16,9 @@ import pandas as pd
 from scipy import stats
 import math
 import statistics
-from .util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
-from .util.statictics_score import confidence_score
-from .util.filter import my_data, my_find, wakeup_temp
+from util.markov_class import HiddenMarkovChain_Uncover, ProbabilityVector, ProbabilityMatrix, TempValueError
+from util.statictics_score import confidence_score
+from util.filter import my_data, my_find, wakeup_temp
 from bisect import bisect_left, bisect_right
 from statistics import StatisticsError
 
@@ -49,12 +52,6 @@ menstrual_state_flg_converter = {
     }
 }
 
-#---------------------------------------------------------------------------
-#Git commands
-#---------------------------------------------------------------------------
-# !git add "Working_version_hmm.py"
-# !git commit -m "initial commit"
-# !git push
 
 #---------------------------------------------------------------------------
 #Main Functions
@@ -254,7 +251,7 @@ def temperature_observations(Calendar_dates,Temperature_seq, T_low, T_high):
     return Temperature_obs
 
 
-def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_Matrixr):
+def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai_wakeup_data,Temp_Matrixr):
     '''Create a new dataframe (matrix) for completed cycles.
         These cycles have fixed data because the cycle is completed, and no new temperature data is added.'''
     
@@ -271,12 +268,10 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_
     cal_column = [];  cyc_len_col = []; period_len_col = []; period_flow = [];
     cycle_num = []; temp_sequence = []; temp_obs = []; uncertain = []; confidence = []
 
-    ### { NEW PART (bug1):
+    
     times = list(soxai_temp_data['_time'])
     times = pd.to_datetime(times, utc=True)
-    ### }
 
-    # i =1, .., 5
     for i in new_cycles[0:-1]:  #for every past completed cycle - exclude most recent
         Period_days = cycle_numbers.count(i)
         ind2 = cycle_numbers.index(i)
@@ -294,28 +289,37 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_
         for ii in range(cyc_l - 1): 
             Calendar_dates.append(Calendar_dates[-1] + datetime.timedelta(1))
         
-        #-------------------------------------------------------------------
-        ### NEW PART: Divide the temp by cycle before applying wakeup_temp
         start_date = soxai_period_data['date_of_menstruation'][ind2].tz_localize('UTC')
         end_date = soxai_period_data['date_of_menstruation'][ind1].tz_localize('UTC') # at midnight so we can include it in the cutoff
-        start_index = bisect_left(times, start_date)  # find closest 
-        end_index = bisect_right(times, end_date)
-
+        
+        ## { NEW PART
+        from datetime import timedelta
+        # (1) Wakeup data
+        soxai_wakeup_data['_time'] = pd.to_datetime(soxai_wakeup_data['_time'])
+        start_index = bisect_left(soxai_wakeup_data['_time'], start_date)  # find closest 
+        end_index = bisect_right(soxai_wakeup_data['_time'], end_date)
+        cycle_wakeup = soxai_wakeup_data.iloc[start_index:end_index].copy()
+        cycle_wakeup.reset_index(drop=True, inplace=True)
+        
+        first_bedtime = cycle_wakeup['_time'].iloc[0] + timedelta(minutes = float(cycle_wakeup['sleep_start_time_offset_mins'].iloc[0]) )
+        last_wakeup = cycle_wakeup['_time'].iloc[-1] + timedelta(minutes = float(cycle_wakeup['sleep_end_time_offset_mins'].iloc[-1]) )
+       
+        # (2) Temperature data
+        start_index = bisect_left(times, first_bedtime)  # find closest 
+        end_index = bisect_right(times, last_wakeup)
+        
         cycle_temp = soxai_temp_data.iloc[start_index:end_index].copy()
         cycle_temp.reset_index(drop=True, inplace=True)
-
-        try: # Izawa-san has no data for her third period, so a statistics error will be raise
-            sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp)  # Keep only the best predictions between max and median temps
+        
+        try: 
+            sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp, cycle_wakeup)  # Keep only the best predictions between max and median temps
             Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-        # because of wakeup_temps defference, defferent errors can happens from Sabrina model.
-        # Exception is more stable.
+        ### }
         except Exception: # no user data for the whole cycle
             Unc_temp_seq = [np.nan] * Cycle_length
             Temperature_obs = [np.nan] * Cycle_length
             uncertainty = 2 # bad 
             confident = 0 
-
-        #-------------------------------------------------------------------
 
         cal_column += Calendar_dates
         cyc_len_col += [Cycle_length] * Cycle_length
@@ -338,8 +342,8 @@ def output_csv(cal_column,cyc_len_col,period_len_col,period_flow,cycle_num,temp_
     df = pd.DataFrame(data=d)
     return df
  
-    
-def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data,CSV_file,Temp_Matrixr):
+
+def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data, soxai_wakeup_data, CSV_file,Temp_Matrixr):
     '''Create new dataframes for partial cycles (the current cycle is not complete).
         The current cycle is incomplete cycles and predictions must be updated as new days of temperature data are added.'''
     
@@ -355,37 +359,51 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data,C
     Period_length = cycle_numbers.count(i)
     ind2 = 0
 
-    # different from Sabrina code. (seems stable. modified by Yoh previously.)
+    # bug 2: different from Sabrina code. (seems stable. modified by Yoh previously.)
     if CSV_file['calendar_dates'].iloc[-1] == 0 or pd.Timestamp(CSV_file['calendar_dates'].iloc[-1])<=soxai_period_data_copy['date_of_menstruation'].iloc[0]+datetime.timedelta(int(CSV_file['average_cycle_length'].iloc[-1])):
         cyc_l = int(CSV_file['average_cycle_length'].iloc[-1])
     else:
         cyc_l = int((CSV_file['calendar_dates'].iloc[-1]-soxai_period_data_copy['date_of_menstruation'].iloc[0]).days+1)
+    
     Period_flow = ['1NA'] * int(cyc_l)
     Period_flow[0:Period_length] = hmm_terms
     Cycle_length = [cyc_l] * cyc_l
     period_length = [Period_length] * cyc_l
     
-    Calendar_dates = [soxai_period_data_copy['date_of_menstruation'][ind2]]
+    Calendar_dates = [soxai_period_data_copy['date_of_menstruation'].iloc[ind2]]
     for ii in range(cyc_l - 1): 
         Calendar_dates.append(Calendar_dates[-1]+datetime.timedelta(1))
             
     #-------------------------------------------------------------------
-    ### NEW PART: Divide the temp by cycle before applying wakeup_temp
+    ### NEW PART {
+    from datetime import timedelta
+    start_date = soxai_period_data_copy['date_of_menstruation'].iloc[ind2].tz_localize('UTC')
+    
+    # (1) Wakeup data
+    soxai_wakeup_data['_time'] = pd.to_datetime(soxai_wakeup_data['_time'])
+    start_index = bisect_left(soxai_wakeup_data['_time'], start_date)  # find closest 
+    end_index = len(soxai_wakeup_data) # go to the end since this is the current cycle
+    
+    cycle_wakeup = soxai_wakeup_data.iloc[start_index:end_index].copy()
+    cycle_wakeup.reset_index(drop=True, inplace=True)
+    
+    first_bedtime = cycle_wakeup['_time'].iloc[0] + timedelta(minutes = float(cycle_wakeup['sleep_start_time_offset_mins'].iloc[0]) )
+    last_wakeup = cycle_wakeup['_time'].iloc[-1] + timedelta(minutes = float(cycle_wakeup['sleep_end_time_offset_mins'].iloc[-1]) )
 
-    times = list(soxai_temp_data['_time'])
-    times = pd.to_datetime(times, utc=True)
+    # (2) Temperature data
+    soxai_temp_data['_time'] = pd.to_datetime(soxai_temp_data['_time'], utc=True)
+    times = list(soxai_temp_data['_time'] - pd.to_timedelta(soxai_temp_data['utc_offset_mins'], unit='minutes'))
 
-    start_date = soxai_period_data_copy['date_of_menstruation'][ind2].tz_localize('UTC')
-    start_index = bisect_left(times, start_date)  # find closest 
-    end_index = len(soxai_temp_data) # go to the end since this is the current cycle
-
+    start_index = bisect_left(times, first_bedtime)  # find closest 
+    end_index = bisect_right(times, last_wakeup)
+    
     cycle_temp = soxai_temp_data.iloc[start_index:end_index].copy()
-    cycle_temp.reset_index(drop=True, inplace=True)
+    cycle_temp.reset_index(drop=True, inplace=True) 
 
     try: 
-        sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp)  # Keep only the best predictions between max and median temps
+        sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp, cycle_wakeup)  # Keep only the best predictions between max and median temps
         Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-
+    ### }
     except Exception: # no user data for the whole current cycle
         Unc_temp_seq = [np.nan] * Cycle_length[0]
         Temperature_obs = [np.nan] * Cycle_length[0]
@@ -532,7 +550,7 @@ def parameter_reset(CSV_file, soxai_period_data):
     return new_cycles
 
 
-def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data,Temp_Matrixr):
+def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data, soxai_wakeup_data, Temp_Matrixr): # updated
     '''Daily predictions for new cycles after initial inputs from user'''
     
     new_cycles = parameter_reset(CSV_file, soxai_period_data)
@@ -549,7 +567,7 @@ def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data,Temp_Matrix
         soxai_period_data = soxai_period_data.drop(labels = 'index', axis = 1)
 
         #Get predictions for completed cycles
-        df,Temp_Matrixr = dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,Temp_Matrixr)
+        df,Temp_Matrixr = dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai_wakeup_data,Temp_Matrixr)
         
         #Calculate average cycle length (useful info)
         avg_cyc = int(len(df)/df['cycle_number'].iloc[-1])
@@ -579,7 +597,7 @@ def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data,Temp_Matrix
         soxai_period_data_copy = soxai_period_data_copy.drop(labels='index', axis=1)
             
         #Generate new prediction
-        df2,Temp_Matrixr = dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data,CSV_file,Temp_Matrixr)
+        df2,Temp_Matrixr = dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data, soxai_wakeup_data, CSV_file,Temp_Matrixr)
         df2["average_cycle_length"] = [avg_cyc] * len(df2)
         
         #Delete past predictions if they exist for current incomplete cycle
@@ -597,77 +615,11 @@ def new_cycle_predictions(CSV_file,soxai_temp_data,soxai_period_data,Temp_Matrix
     return CSV_file,Temp_Matrixr.values
 
 
-def ovulation_process(soxai_period_data, soxai_temp_data):
+def ovulation_process(soxai_period_data, soxai_temp_data, soxai_wakeup_data):
     CSV_file,Temp_Matrixr = initialize_output(soxai_period_data)
-    CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, soxai_temp_data, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
+    CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, soxai_temp_data, soxai_period_data, soxai_wakeup_data, array_to_ProbabilityMatrix(Temp_Matrixr)) 
     CSV_file = CSV_file.replace(menstrual_state_flg_converter)
     return CSV_file, Temp_Matrixr
 
 
 #---------------------------------------------------------------------------
-#Run the bottom code:     
-#---------------------------------------------------------------------------
-    #Two CSV files are loaded
-    #(1) Regular csv file with temperatures
-    #(2) Menstruation flow csv file with dates, flow intensity, and cycle number
-
-
-#-------------------------
-#Sabrina Crepaldi data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv('demo_data/Flow_dates_SC_v3.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv('demo_data/sabrina_crepaldi_temp.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-#-------------------------
-#Kanako I. data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Kanako Izawa\Flow_dates_KI_beta_test.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Kanako Izawa\soxai_app_17-2.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-#-------------------------
-#Watanabe-san data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Watanabe\Flow_dates_watanabe.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Watanabe\_tmp_soxai_app_238_20230619151725.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-#-------------------------
-# Yuka H. Data
-#soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Yuka Hasebe\Flow_dates_YH_beta_test.csv'))
-#soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Yuka Hasebe\Yuka_data2.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-#-------------------------
-
-#-------------------------
-# #Qinru Z. data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Qinru Zheng\Flow_dates_QZ_beta_test.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Qinru Zheng\QZ-data.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-#-------------------------
-#Yang L. data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Yang Li\Flow_dates_YL_beta_test.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Yang Li\LI_YANG_Cycle1.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-#-------------------------
-#Xia Y. data
-#-------------------------
-# soxai_period_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Xia Yang\Flow_dates_XY_beta_test.csv'))
-# soxai_temp_data = pd.DataFrame(pd.read_csv(r'C:\Users\15149\Desktop\Internships\Testing data\Xia Yang\YANG_XIA_Cycle1.csv'), columns=['_time','health_T','sleep_sleep','utc_offset_mins'])
-
-
-#Due to a change in the parameter name in the temperature CSV file
-# soxai_temp_data = soxai_temp_data.rename(columns={'health_T':'temperature'})
-
-#Predictions
-# CSV_file,Temp_Matrixr = initialize_output(soxai_period_data) #will run once initially if there is no CSV file
-# CSV_file = pd.read_csv('name_predictions.csv')
-# sleep_temp = wakeup_temp(soxai_temp_data)
-# if 'CSV_file' in locals(): #runs every day
-    # CSV_file,Temp_Matrixr = new_cycle_predictions(CSV_file, sleep_temp, soxai_period_data, array_to_ProbabilityMatrix(Temp_Matrixr))
-# CSV_file,Temp_Matrixr = ovulation_process(soxai_period_data, sleep_temp)
-
-
-#Save prediction data
-# path = r'C:\Users\15149\Desktop\Internships\Testing data\name'
-# CSV_file.to_csv("name_predictions.csv")
-# print(CSV_file['Uncovered sequence'])
