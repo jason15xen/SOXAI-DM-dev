@@ -25,11 +25,14 @@ jobs:
       - name: Install dependencies
         run: |
             pip install -r requirements.txt
-            pip install flake8 pytest pytest-cov wheel
-      - name: Build PyTest coverage file
+            pip install wheel
+      - name: Run PyTest and generate test results
         run: |
             python setup.py bdist_wheel
-            pip install dist/SOXAI*.whl 
-            pytest --cache-clear --cov=app --cov-report xml tests/
-      - name: Comment coverage
-        uses: highspeedoffice/pytest-cov-xml-parser@v1
+            pip install -e .
+            pytest --junit-xml=test-results.xml
+      - name: Surface failing tests
+        if: always()
+        uses: pmeier/pytest-results-action@main
+        with:
+          path: test-results.xml
