@@ -3,6 +3,7 @@ import json
 from SOXAI_SDK import data_process
 # from DM_developing import data_process
 import numpy as np
+import pandas as pd
 import os 
 
 model_kinds = ['feature', 'sleep', 'activity', 'health']
@@ -56,7 +57,30 @@ by_1min_sleep_list = [
 ]
 
 
-def test_data():
+def test_sleep_time_consistency():
+    sleep_data = data_process(json_sleep_3, 'sleep')
+    start_time = sleep_data['daily_info']['sleep_start_time']
+    end_time = sleep_data['daily_info']['sleep_end_time']
+    total_time = sleep_data['daily_info']['sleep_total_time']
+
+    light_time = sleep_data['daily_info']['sleep_n1_time'] + sleep_data['daily_info']['sleep_n2_time']
+    deep_time = sleep_data['daily_info']['sleep_n3_time']
+    rem_time = sleep_data['daily_info']['sleep_rem_time']
+
+    # test sleep total time consistency
+    time_delta = pd.Timestamp(end_time) - pd.Timestamp(start_time)
+    time_delta_minutes = time_delta.total_seconds() / 60
+    assert time_delta_minutes == total_time
+
+    # test sleep_total_time_exclude_awake consistency
+   
+    sleep_total_time_exclude_awake = total_time - sleep_data['daily_info']['sleep_awake_time']
+    assert sleep_total_time_exclude_awake == sleep_data['daily_info']['sleep_total_time_exclude_awake']
+    sleep_total_time_exclude_awake = deep_time + light_time + rem_time
+    assert sleep_total_time_exclude_awake == sleep_data['daily_info']['sleep_total_time_exclude_awake']
+
+
+def test_daily_info_data():
     # Normal data.
     # Confirm each model outputs necessary detail keys.
     assert list(data_process(json_data_1, 'feature')['detail'].keys()) == detail_keys['feature']
