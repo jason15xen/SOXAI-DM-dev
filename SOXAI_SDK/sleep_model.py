@@ -561,16 +561,18 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
             start_index_1min = i
             break
         else:
-            sleep_1min_1d[i] = np.nan
+            sleep_1min_1d[i] = -1
     # find the end time again
     for i in range(num_data_1min):
         if sleep_1min_1d[num_data_1min-i-1] >= 0:
             end_index_1min = num_data_1min-i-1
             break
         else:
-            sleep_1min_1d[num_data_1min-i-1] = np.nan
+            sleep_1min_1d[num_data_1min-i-1] = -1
 
-
+    # Adjust the start and end index
+    start_index_1min = start_index_1min - 5 if start_index_1min >= 5 else 0
+    end_index_1min = end_index_1min + 1 if end_index_1min + 1 <= len(sleep_1min_1d)-1 else len(sleep_1min_1d) - 1
 
     # find the index of starting and ending of sleep
     start_time_1min = time_1min_1d[start_index_1min]

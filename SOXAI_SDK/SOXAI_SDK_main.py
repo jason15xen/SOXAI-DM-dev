@@ -45,3 +45,5 @@ def main(query_id, query_date):
     plot_data(sleep_data)
     daily_info.update(sleep_data['daily_info'])
     print(sleep_data['detail'])
+    print(sleep_data['daily_info'])
+    return sleep_data

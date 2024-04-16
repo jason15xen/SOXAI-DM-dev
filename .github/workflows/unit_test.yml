@@ -1,0 +1,38 @@
+name: Auto Unit Test on PR
+
+on:
+  pull_request:
+    branches:
+      - '*'
+    types:
+      - opened
+      - reopened
+      - synchronize
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+            python-version: '3.10' # 选择你想要使用的 Python 版本
+            cache: 'pip'
+      - name: Install dependencies
+        run: |
+            pip install -r requirements.txt
+            pip install wheel
+      - name: Run PyTest and generate test results
+        run: |
+            python setup.py bdist_wheel
+            pip install -e .
+            pytest --junit-xml=test-results.xml
+      - name: Surface failing tests
+        if: always()
+        uses: pmeier/pytest-results-action@main
+        with:
+          path: test-results.xml
