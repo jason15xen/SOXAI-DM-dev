@@ -25,11 +25,11 @@ jobs:
         run: |
             python -m pip install --upgrade pip
             pip install -r requirements.txt
-            pip install flake8 pytest pytest-cov
+            pip install flake8 pytest pytest-cov wheel
       - name: Build PyTest coverage file
         run: |
             python setup.py bdist_wheel
-            pip install dist/*.whl
+            pip install dist/SOXAI*.whl 
             pytest --cache-clear --cov=app --cov-report xml tests/
       - name: Comment coverage
         uses: highspeedoffice/pytest-cov-xml-parser@v1
