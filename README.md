@@ -5,6 +5,13 @@ install packages:
 pip install -r requirments.txt
 ```
 
+# How to test:
+```bash
+python setup.py bdist_wheel
+pip install -e .
+pytest --junit-xml=test-results.xml
+```
+
 open jupyter notebook
 ``` bash
 jupyter notebook
