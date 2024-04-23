@@ -1,4 +1,4 @@
-#Read first
+# New Version
 #---------------------------------------------------------------------------
     # Updates: 
     # We now use
@@ -268,7 +268,6 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
     cal_column = [];  cyc_len_col = []; period_len_col = []; period_flow = [];
     cycle_num = []; temp_sequence = []; temp_obs = []; uncertain = []; confidence = []
 
-    
     times = list(soxai_temp_data['_time'])
     times = pd.to_datetime(times, utc=True)
 
@@ -622,4 +621,4 @@ def ovulation_process(soxai_period_data, soxai_temp_data, soxai_wakeup_data):
     return CSV_file, Temp_Matrixr
 
 
-#---------------------------------------------------------------------------
+
