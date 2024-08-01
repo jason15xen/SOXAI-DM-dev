@@ -61,30 +61,24 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 duration_current_sleep = sleep_time_features[k]  # current sample, get the sleep time
                 duration_current_awake = sample_interval - sleep_time_features[k]  # current sample, get the sleep time
 
-                # Decrease the sleep_duration_count, and limit its min value to 0
-                if sleep_duration_count - duration_current_awake <= 0:
+                sleep_duration_add = duration_current_sleep - 2 * duration_current_awake
+
+                if sleep_duration_count + sleep_duration_add <= 0:
                     sleep_duration_count = 0
                     sleep_start_index_buffer = []
-                else:
-                    sleep_duration_count = sleep_duration_count - duration_current_awake * 2
-                    # sleep_duration_count = sleep_duration_count - duration_current_awake
-                # Accumulated sleep_duration_count, and limit its max value to self.sleep_latency
-                if sleep_duration_count + duration_current_sleep >= self.sleep_latency:
-                    # If the accumulated sleep time is less than latency, then put the index to the buffer.
+                elif sleep_duration_count + sleep_duration_add >= self.sleep_latency:
                     if sleep_duration_count < self.sleep_latency:
                         sleep_start_index_buffer.append(k)
                     sleep_duration_count = self.sleep_latency
                 else:
-                    sleep_duration_count = sleep_duration_count + duration_current_sleep
-                    # If there is contribution to the accumulated time, then put the index to the buffer.
-                    if duration_current_sleep > 0:
+                    if sleep_duration_add > 0:
                         sleep_start_index_buffer.append(k)
-
-
+                    sleep_duration_count = sleep_duration_count + sleep_duration_add
 
                 if sleep_duration_count == self.sleep_latency:
                     sleep_start = True
-                if sleep_duration_count <= self.sleep_latency/2 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                if sleep_duration_count < self.sleep_latency or (
+                        time_current_sample - time_last_sample).total_seconds() / 60 > 30:
                     sleep_start = False
 
                 # store the current sleep time as sleep_last, for comparing with next sample
@@ -212,13 +206,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
                             break
 
                 except:
-                    time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    sleep_time_features_output += sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    respirate_features_output += respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    AHI_features_output += AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+                    time_feature_output = time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_time_features_output = sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HR_features_output = HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HRv_features_output = HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    respirate_features_output = respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    AHI_features_output = AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_stage_features_output = sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
                     latency_count = 0
                     latency_index = sleep_out_trip[0]
                     latency = 10 - sleep_time_features[latency_index]

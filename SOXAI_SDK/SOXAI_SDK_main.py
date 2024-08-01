@@ -1,3 +1,5 @@
+import os
+
 from .common import get_influx_db_feature, data_process
 import numpy as np
 import matplotlib.pyplot as plt
@@ -42,7 +44,15 @@ def main(query_id, query_date):
     # TODO: sleep processing time range is 0-24
     plot_data(data_process(features, 'feature'))
     sleep_data = data_process(features, 'sleep')
-    plot_data(sleep_data)
+    plot_data(sleep_data, title = f'{query_id}_{query_date}')
+
+    sleep_debug_output_folder = 'sleep_debug_output'
+    debug_content = 'sleep_awake'
+    if not os.path.exists(sleep_debug_output_folder):
+        os.makedirs(sleep_debug_output_folder)
+    plt.savefig(os.path.join(sleep_debug_output_folder, f'{query_id}_{query_date}_{debug_content}.png'))
+    plt.close('all')
+
     daily_info.update(sleep_data['daily_info'])
     print(sleep_data['detail'])
     print(sleep_data['daily_info'])
