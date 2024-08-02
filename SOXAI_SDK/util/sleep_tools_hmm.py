@@ -28,7 +28,6 @@ class ProbabilityVector:
         self.states = sorted(probabilities)
         self.values = np.array(list(map(lambda x:
                                         probabilities[x], self.states))).reshape(1, -1)
-        print('wait')
 
     @classmethod
     def initialize(cls, states: list):
@@ -102,7 +101,6 @@ class ProbabilityMatrix:
         self.observables = prob_vec_dict[self.states[0]].states
         self.values = np.stack([prob_vec_dict[x].values \
                                 for x in self.states]).squeeze()
-        print('wait')
 
     @classmethod
     def initialize(cls, states: list, observables: list):
@@ -242,17 +240,18 @@ def HMM_load_model(kmeans_path='sleep_tools_hmm_kmeans_model.pkl'):
 
     # (1) Pi state
     pi = ProbabilityVector({'1NonREM': 0.392, '2NonREM': 0.314, '3NonREM': 0, '4REM': 0.294})
+    # pi = ProbabilityVector({'1NonREM': 0.45, '2NonREM': 0.45, '3NonREM': 0, '4REM': 0.1})
 
     # (2) Transmission matrix
     transmission_probabilities = {}
     transmission_probabilities["p1"] = ProbabilityVector(
-        {'1NonREM': 0.03703704, '2NonREM': 0.66666667, '3NonREM': 0.07407407, '4REM': 0.22222222})
+        {'1NonREM': 0.03448276, '2NonREM': 0.68965517, '3NonREM': 0.03448276, '4REM': 0.24137931})
     transmission_probabilities["p2"] = ProbabilityVector(
-        {'1NonREM': 0.04710145, '2NonREM': 0.77536232, '3NonREM': 0.0942029, '4REM': 0.08333333})
+        {'1NonREM': 0.05369128, '2NonREM': 0.77516779, '3NonREM': 0.09060403, '4REM': 0.0805369})
     transmission_probabilities["p3"] = ProbabilityVector(
-        {'1NonREM': 0.06741573, '2NonREM': 0.20224719, '3NonREM': 0.69662921, '4REM': 0.03370787})
+        {'1NonREM': 0.05681818, '2NonREM': 0.21590909, '3NonREM': 0.68181818, '4REM': 0.04545455})
     transmission_probabilities["p4"] = ProbabilityVector(
-        {'1NonREM': 0.03896104, '2NonREM': 0.15584416, '3NonREM': 0.0, '4REM': 0.8051948})
+        {'1NonREM': 0.03428571, '2NonREM': 0.14857143, '3NonREM': 0.0, '4REM': 0.81714286})
     trans_matrx = ProbabilityMatrix(
         {'1NonREM': transmission_probabilities["p1"], '2NonREM': transmission_probabilities["p2"],
          '3NonREM': transmission_probabilities["p3"], '4REM': transmission_probabilities["p4"]})
@@ -261,20 +260,21 @@ def HMM_load_model(kmeans_path='sleep_tools_hmm_kmeans_model.pkl'):
     # The clusters represent the observation groups
     clusters = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '9.2']
     emission_probabilities = {}
-    v1 = {'1': 0.10714285714285714, '2': 0.2857142857142857, '3': 0,
-          '4': 0.03571428571428571, '5': 0.03571428571428571, '6': 0.17857142857142858,
-          '7': 0.10714285714285714, '8': 0, '9': 0.03571428571428571, '9.2': 0.21428571428571427}
+    v1 = {'1': 0.1, '2': 0.16666666666666666, '3': 0.1,
+          '4': 0.13333333333333333, '5': 0.06666666666666667, '6': 0,
+          '7': 0, '8': 0.2, '9': 0.1, '9.2': 0.13333333333333333}
 
-    v2 = {'1': 0.18118466898954705, '2': 0.21254355400696864, '3': 0.027874564459930314,
-          '4': 0.059233449477351915, '5': 0.08013937282229965, '6': 0.11149825783972125,
-          '7': 0.04878048780487805, '8': 0.08362369337979095, '9': 0.05226480836236934, '9.2': 0.14285714285714285}
-    v3 = {'1': 0.2, '2': 0.1111111111111111, '3': 0.022222222222222223,
-          '4': 0, '5': 0.044444444444444446, '6': 0.12222222222222222,
-          '7': 0.08888888888888889, '8': 0.05555555555555555, '9': 0.35555555555555557, '9.2': 0}
+    v2 = {'1': 0.08737864077669903, '2': 0.18122977346278318, '3': 0.09385113268608414,
+          '4': 0.12297734627831715, '5': 0.11650485436893204, '6': 0.05501618122977346,
+          '7': 0.05825242718446602, '8': 0.08090614886731391, '9': 0.13592233009708737, '9.2': 0.06796116504854369}
 
-    v4 = {'1': 0.02531645569620253, '2': 0.16455696202531644, '3': 0.0759493670886076,
-          '4': 0.12025316455696203, '5': 0.10759493670886076, '6': 0.10759493670886076,
-          '7': 0.03164556962025317, '8': 0.056962025316455694, '9': 0.012658227848101266, '9.2': 0.2974683544303797}
+    v3 = {'1': 0.09090909090909091, '2': 0.125, '3': 0.06818181818181818,
+          '4': 0.07954545454545454, '5': 0.22727272727272727, '6': 0.022727272727272728,
+          '7': 0.045454545454545456, '8': 0.056818181818181816, '9': 0.25, '9.2': 0.03409090909090909}
+
+    v4 = {'1': 0.08888888888888889, '2': 0.18333333333333332, '3': 0.08333333333333333,
+          '4': 0.15, '5': 0.1111111111111111, '6': 0.044444444444444446,
+          '7': 0.044444444444444446, '8': 0.17777777777777778, '9': 0.03333333333333333, '9.2': 0.08333333333333333}
 
     emission_probabilities['v1'] = ProbabilityVector(v1)
     emission_probabilities['v2'] = ProbabilityVector(v2)
@@ -288,7 +288,7 @@ def HMM_load_model(kmeans_path='sleep_tools_hmm_kmeans_model.pkl'):
     # (4) K-Means Model
     # The clusters represent the observation groups
     # The KMeans Model matches the chosen features (so another model should be generate if we change the features used)
-    chosen_features = ['HRV_diff', 'HRV_kinnunen', 'SDNN', 'decay', 'linear']
+    chosen_features = ['HR_diff', 'HRV_diff', 'HR_kinnunen']
     directory = os.path.dirname(__file__)
     with open(os.path.join(directory, kmeans_path), 'rb') as f:
         kmeans = pickle.load(f)  # cluster_num = 10
