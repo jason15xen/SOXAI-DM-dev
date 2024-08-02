@@ -474,8 +474,14 @@ def sleep_hmm_whole_night(sleep_features, sleep_awake_label, kmeans, hmc):
         hrv_max, hrv_min = feature_hmm[feature_hmm['wake']!=-1]['hrv'].max(), feature_hmm[feature_hmm['wake']!=-1]['hrv'].min()
         hr_max, hr_min = feature_hmm[feature_hmm['wake'] != -1]['hr'].max(), feature_hmm[feature_hmm['wake'] != -1]['hr'].min()
         feature_hmm_process = feature_hmm
-        feature_hmm_process['hrv_norm'] = feature_hmm_process['hrv'].apply(lambda x: (x-hrv_min)/(hrv_max-hrv_min))
-        feature_hmm_process['hr_norm'] = feature_hmm_process['hr'].apply(lambda x: (x - hr_min) / (hr_max - hr_min))
+        if hrv_max - hrv_min > 0:
+            feature_hmm_process['hrv_norm'] = feature_hmm_process['hrv'].apply(lambda x: (x-hrv_min)/(hrv_max-hrv_min))
+        else:
+            feature_hmm_process['hrv_norm'] = feature_hmm_process['hrv'].apply(lambda x: 0)
+        if hr_max-hr_min > 0:
+            feature_hmm_process['hr_norm'] = feature_hmm_process['hr'].apply(lambda x: (x - hr_min) / (hr_max - hr_min))
+        else:
+            feature_hmm_process['hr_norm'] = feature_hmm_process['hr'].apply(lambda x: 0)
         feature_hmm_process['hrv_norm_diff'] = feature_hmm_process['hrv_norm'].diff().abs().fillna(0)
         feature_hmm_process['hr_norm_diff'] = feature_hmm_process['hr_norm'].diff().abs().fillna(0)
 
