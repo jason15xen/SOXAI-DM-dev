@@ -42,9 +42,11 @@ def main(query_id, query_date):
 
     daily_info = {}
     # TODO: sleep processing time range is 0-24
-    plot_data(data_process(features, 'feature'))
+    # plot_data(data_process(features, 'feature'))
     sleep_data = data_process(features, 'sleep')
     plot_data(sleep_data, title = f'{query_id}_{query_date}')
+    # sleep_data = data_process(features, 'feature')
+    # plot_data(sleep_data, title=f'{query_id}_{query_date}')
 
     sleep_debug_output_folder = 'sleep_debug_output'
     debug_content = 'sleep_awake'

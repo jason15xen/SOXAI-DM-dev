@@ -428,8 +428,9 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
             if i == hrv_index:
                 num_data = len(np_data[:, i])
                 for j in range(num_data):
-                    percent = j / num_data
-                    factor = (0.2 - 1) * percent + 1
+                    # percent = j / num_data
+                    # factor = (0.2 - 1) * percent + 1
+                    factor = np.abs(np.sin(j*5/90*np.pi))*0.5+1
                     np_data[j, i] = factor * np_data[j, i]
             if normalization:
                 if (max(np_data[:, i]) > 0):
@@ -447,7 +448,9 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
             hrv_mean[i] = hrv_mean[i] / hrv_mean_n[i] if hrv_mean_n[i] > 0 else 0
         label_class = sorted(enumerate(hrv_mean), key=lambda i: i[1], reverse=False)
         new_label = [k[0] for k in label_class]
-        y_out = [new_label.index(k) for k in y]
+        y_out0 = [new_label.index(k) for k in y]
+        out_relabel = {0:0, 1:1, 2:2, 3:3} # hrv from small to large
+        y_out = [out_relabel[k] for k in y_out0]
         array_sleep_stage = y_out
         return array_sleep_stage
     except:
