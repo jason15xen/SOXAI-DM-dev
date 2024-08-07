@@ -7,7 +7,60 @@ from scipy.stats import norm
 from scipy.interpolate import interp1d
 import math
 import random
+from prophet import Prophet
+import jpholiday
 
+def holidays_fun(df: pd.DataFrame): 
+    '''Holidays for the year(s) of user data. 
+        May be useful for Prophet model since behavior can be affected by holidays.
+        
+        Args:
+            df (pd.DataFrame): A dataframe of all readiness scores for the last 30-60 days.
+        Returns:
+            holidays (list: datetime): A list of holidays over the user ring use.
+        
+    '''
+    earliest_year = df['day'].iloc[0].year
+    latest_year = df['day'].iloc[-1].year
+    years = list( set([earliest_year, latest_year]))
+    holidays = []
+    for i in years:
+        x = jpholiday.year_holidays(i)
+        x = [i[0] for i in x]
+        holidays += x
+    return sorted(holidays)
+
+def predict_readiness_today(df_score: pd.DataFrame): 
+    '''Predict the readiness score for today.
+    
+        Arguments:
+            df_score (pd.DataFrame): A dataframe of all readiness scores for the last 30-60 days.
+        Returns:
+            A prediction of the "Readiness score" for today.
+            
+    '''
+
+    df_score['day'] = pd.to_datetime(df_score['day']).dt.date 
+    
+    # (1) Get holidays in that year (optional) - can be useful for modeling
+    holidays = holidays_fun(df_score)
+    japanese_holidays = pd.DataFrame({'holiday': 'japan',
+                                      'ds': pd.to_datetime(holidays),
+                                      'lower_window': 0,
+                                      'upper_window': 1,})
+    
+    # (2) Prophet
+    # Format
+    df = df_score.rename(columns={'day': 'ds', 'readiness': 'y'})
+    
+    # Model
+    m = Prophet(holidays=japanese_holidays)
+    m.fit(df)
+    future = m.make_future_dataframe(periods = 1) # 1 day ahead (today's prediction)
+    forecast = m.predict(future)
+    predicted_readiness_score = forecast['yhat'].iloc[-1]
+    
+    return predicted_readiness_score
 
 def get_score(measurement: float, avg_measurement:float, deviation:float):
     '''Get a percentage score based on the average measurement
@@ -398,5 +451,11 @@ if __name__ == "__main__":
 
         results = pd.DataFrame(results)  
         results.to_csv(os.path.join(path, folder, 'scores.csv'))
-   
-      
+        
+        # How to predict readiness for current day:
+        path = r'C:\...\prophet data'; file = 'uid.csv'
+        df_score = pd.read_csv(os.path.join(path, file))
+        df_score = df_score[['Day', 'Readiness score']]
+        df_score = df_score.rename(columns = {'Day':'day', 
+                                              'Readiness score': 'readiness'}) # to match the names used in influxdb
+        predicted_readiness_score = predict_readiness_today(df_score)
