@@ -1,5 +1,3 @@
-import os.path
-
 import numpy as np
 from sklearn.cluster import KMeans
 import math
@@ -22,10 +20,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
     def fit(self, features_input_dict, y=None):
         from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax
-        from .util.sleep_tools_hmm import HMM_load_model
-        kmeans, hmc, chosen_features, clusters = HMM_load_model()
-
-
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -67,23 +61,30 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 duration_current_sleep = sleep_time_features[k]  # current sample, get the sleep time
                 duration_current_awake = sample_interval - sleep_time_features[k]  # current sample, get the sleep time
 
-                sleep_duration_add = duration_current_sleep - 2*duration_current_awake
-
-                if sleep_duration_count + sleep_duration_add <= 0:
+                # Decrease the sleep_duration_count, and limit its min value to 0
+                if sleep_duration_count - duration_current_awake <= 0:
                     sleep_duration_count = 0
                     sleep_start_index_buffer = []
-                elif sleep_duration_count + sleep_duration_add >= self.sleep_latency:
+                else:
+                    sleep_duration_count = sleep_duration_count - duration_current_awake * 2
+                    # sleep_duration_count = sleep_duration_count - duration_current_awake
+                # Accumulated sleep_duration_count, and limit its max value to self.sleep_latency
+                if sleep_duration_count + duration_current_sleep >= self.sleep_latency:
+                    # If the accumulated sleep time is less than latency, then put the index to the buffer.
                     if sleep_duration_count < self.sleep_latency:
                         sleep_start_index_buffer.append(k)
                     sleep_duration_count = self.sleep_latency
                 else:
-                    if sleep_duration_add >0:
+                    sleep_duration_count = sleep_duration_count + duration_current_sleep
+                    # If there is contribution to the accumulated time, then put the index to the buffer.
+                    if duration_current_sleep > 0:
                         sleep_start_index_buffer.append(k)
-                    sleep_duration_count = sleep_duration_count + sleep_duration_add
+
+
 
                 if sleep_duration_count == self.sleep_latency:
                     sleep_start = True
-                if sleep_duration_count < self.sleep_latency or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
+                if sleep_duration_count <= self.sleep_latency/2 or (time_current_sample - time_last_sample).total_seconds() / 60 > 30:
                     sleep_start = False
 
                 # store the current sleep time as sleep_last, for comparing with next sample
@@ -107,10 +108,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 if (not sleep_start) and sleep_start_last:  # if it is changing from sleep to awake
                     if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                         sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
+                        stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
-                        # temporarily memo the sleep/awake label
-                        # stages_classified = sleep_KMean(sleep_features, n=self.n_class,classify_features=self.classify_features)
-                        stages_classified = [10] * len(sleep_features)
                         for n in range(len(stages_classified)):
                             # sleep_time_features[sleep_index[n]] = stages_classified[n]
                             sleep_stage_features_out[sleep_index[n]] = stages_classified[n]  # save the analysis results
@@ -124,9 +123,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         if len(sleep_index) >= 2:
             if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                 sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
+                stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
-                # stages_classified = sleep_KMean(sleep_features, n=self.n_class,classify_features=self.classify_features)
-                stages_classified = [10] * len(sleep_features)
                 for n in range(len(stages_classified)):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
 
@@ -156,10 +154,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
             # 1.  Only output the longest sleep
             sleep_out_trip = sleep_cluster_sorted[0]
-            # Todo: give the sleep stage information here
-            hmm_input_features = [[HRv_features[i], HR_features[i]] for i in range(sleep_out_trip[0], sleep_out_trip[1]+1)]
-            hmm_stages = sleep_hmm_whole_night(hmm_input_features, sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1]+1], kmeans, hmc)
-            sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1] = hmm_stages
 
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
@@ -218,13 +212,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
                             break
 
                 except:
-                    time_feature_output = time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    sleep_time_features_output = sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    HR_features_output = HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    HRv_features_output = HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    respirate_features_output = respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    AHI_features_output = AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
-                    sleep_stage_features_output = sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
+                    time_feature_output += time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_time_features_output += sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HR_features_output += HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    HRv_features_output += HRv_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    respirate_features_output += respirate_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    AHI_features_output += AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1]
+                    sleep_stage_features_output += sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]] + [-1]
                     latency_count = 0
                     latency_index = sleep_out_trip[0]
                     latency = 10 - sleep_time_features[latency_index]
@@ -421,7 +415,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         self.daily_out["efficiency"] = daily_out_1min["efficiency"]
         self.daily_out["sleep_score"] = daily_out_1min["sleep_score"]
         return self
-
+    
     def transform(self, sleep_dict, y=None):
         return self.detail_out, self.daily_out
 
@@ -465,49 +459,6 @@ def sleep_KMean(sleep_features, n, classify_features, normalization=True):
     except:
         raise Exception(f'invalid sleep_features: {sleep_features}')
 
-def sleep_hmm_whole_night(sleep_features, sleep_awake_label, kmeans, hmc):
-    from .util.sleep_tools_hmm import hmm_sleep_predict
-    try:
-        array_sleep_stage = [-1] * len(sleep_features)
-
-        feature_hmm = pd.DataFrame({'hrv':np.array(sleep_features)[:, 0], 'hr':np.array(sleep_features)[:, 1], 'wake':sleep_awake_label})
-        hrv_max, hrv_min = feature_hmm[feature_hmm['wake']!=-1]['hrv'].max(), feature_hmm[feature_hmm['wake']!=-1]['hrv'].min()
-        hr_max, hr_min = feature_hmm[feature_hmm['wake'] != -1]['hr'].max(), feature_hmm[feature_hmm['wake'] != -1]['hr'].min()
-        feature_hmm_process = feature_hmm
-        if hrv_max - hrv_min > 0:
-            feature_hmm_process['hrv_norm'] = feature_hmm_process['hrv'].apply(lambda x: (x-hrv_min)/(hrv_max-hrv_min))
-        else:
-            feature_hmm_process['hrv_norm'] = feature_hmm_process['hrv'].apply(lambda x: 0)
-        if hr_max-hr_min > 0:
-            feature_hmm_process['hr_norm'] = feature_hmm_process['hr'].apply(lambda x: (x - hr_min) / (hr_max - hr_min))
-        else:
-            feature_hmm_process['hr_norm'] = feature_hmm_process['hr'].apply(lambda x: 0)
-        feature_hmm_process['hrv_norm_diff'] = feature_hmm_process['hrv_norm'].diff().abs().fillna(0)
-        feature_hmm_process['hr_norm_diff'] = feature_hmm_process['hr_norm'].diff().abs().fillna(0)
-
-        features_to_hmm = [[feature_hmm_process['hr_norm_diff'][0], feature_hmm_process['hrv_norm_diff'][0], feature_hmm_process['hr_norm'][0]]]
-        for i in range(1, len(sleep_awake_label)):
-            if sleep_awake_label[i] == -1:
-                if sleep_awake_label[i-1] != -1:
-                    hmm_output = hmm_sleep_predict(features_to_hmm, kmeans, hmc)
-                    pop_count = 0
-                    for k in range(len(hmm_output)):
-                        array_sleep_stage[i-pop_count-1] = hmm_output[-(pop_count+1)]
-                        pop_count += 1
-                    features_to_hmm = []
-            elif i < len(sleep_awake_label) - 1:
-                features_to_hmm.append([feature_hmm_process['hr_norm_diff'][i], feature_hmm_process['hrv_norm_diff'][i], feature_hmm_process['hr_norm'][i]])
-            else:
-                features_to_hmm.append([feature_hmm_process['hr_norm_diff'][i], feature_hmm_process['hrv_norm_diff'][i],feature_hmm_process['hr_norm'][i]])
-                hmm_output = hmm_sleep_predict(features_to_hmm, kmeans, hmc)
-                pop_count = 0
-                for k in range(len(hmm_output)):
-                    array_sleep_stage[i - pop_count] = hmm_output[-(pop_count + 1)]
-                    pop_count += 1
-
-        return array_sleep_stage
-    except:
-        raise Exception(f'invalid sleep_features: {sleep_features}')
 
 def choronotype_process(sleep_info_df):
     is_valid_sleep_data, sleep_info_df = extract_valid_sleep_total_time(sleep_info_df)
