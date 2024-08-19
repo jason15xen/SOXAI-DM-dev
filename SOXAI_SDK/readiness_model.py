@@ -99,16 +99,18 @@ def sleep_score_fn(sleep_avg: float, sleep_std: float,
     
     sleep_last += nap_today
     b = avg_percent / math.sqrt(sleep_avg)
-    # Alternative: we can change this to a logistic function
+   
     return min(math.sqrt(sleep_last) * b, 100) 
 
 def sleep_balance_fn(sleep_avg_14: float, target_sleep = 8 * 60 * 60):
     '''Calculates the sleep balance score'''
+    sleep_avg_14 = sleep_avg_14* 60 # units changed to seconds
     sleep_debt = target_sleep - sleep_avg_14
     if sleep_debt <= 0 :
          return 100
-    else:
-        return (1 - abs(target_sleep - sleep_avg_14)/target_sleep) * 100
+    else: 
+        score = min(100, (1 - abs(target_sleep - sleep_avg_14)/target_sleep) * 100 )
+        return max(0, score)
     
 def regularity_fn(bedtime_avg: float, wakeup_avg: float, bedtime_last: float, 
                   wakeup_last: float, deviation = 180):
@@ -157,11 +159,11 @@ def activity_improvement_score(longterm_avg: float, recent_values: float,
         base_score = 80 # Base score for steps or calories under the goal
         if recent_values > longterm_avg : # an increase from the average, but still less than step goal
             score = min(base_score, (( (1 - (recent_values - longterm_avg)/longterm_avg)* base_score) +  100*recent_values/goal) /2 )
-            return max(score, 10) # avoid returning scores under 10
+            return max(score, 0)
         
         else: # Decrease from the average and less than step or calorie goal
             score = ( ((1 - (longterm_avg - recent_values)/longterm_avg)* base_score) +  100*recent_values/goal) /2
-            return max(score, 10) # avoid returning scores under 10
+            return max(score, 0) 
 
 def relax_score_fn(calories_burned_sequence: list) :
     '''The function to calculate the relaxation score, which is part of
@@ -246,7 +248,8 @@ def recovery_score_fn(df_last: pd.DataFrame):
     if recovery_time > needed_recovery :
         return 100
     else:
-        return (1 - abs(needed_recovery - recovery_time - stable_time) / needed_recovery)*100
+        score =  max(0, (1 - abs(needed_recovery - recovery_time - stable_time) / needed_recovery)*100)
+        return min(score, 100)
 
 
 def stabilize_time(HR_df: pd.DataFrame):
