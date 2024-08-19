@@ -186,15 +186,26 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 try:
                 # if False:
                     # if user sync the data after awaking for a while (at least 5 minutes):
-                    time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    HR_features_output = HR_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    HRv_features_output = HRv_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    AHI_features_output = AHI_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    respirate_features_output = respirate_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
-                    sleep_stage_features_output = [-1] * 1 + sleep_stage_features_out[
-                                                            sleep_out_trip[0]:sleep_out_trip[1]+1] + [
-                                                    -1]
+                    if sleep_out_trip[1] + 2 < len(time_feature):
+                        time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        HR_features_output = HR_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        HRv_features_output = HRv_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        AHI_features_output = AHI_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        respirate_features_output = respirate_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
+                        sleep_stage_features_output = [-1] * 1 + sleep_stage_features_out[
+                                                                sleep_out_trip[0]:sleep_out_trip[1]+1] + [
+                                                        -1]
+                    else:
+                        time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [pd.Timedelta(minutes=5)+time_feature[sleep_out_trip[1]]]
+                        sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [0]
+                        HR_features_output = HR_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [HR_features[sleep_out_trip[1]]]
+                        HRv_features_output = HRv_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [HRv_features[sleep_out_trip[1]]]
+                        AHI_features_output = AHI_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [AHI_features[sleep_out_trip[1]]]
+                        respirate_features_output = respirate_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 1] + [respirate_features[sleep_out_trip[1]]]
+                        sleep_stage_features_output = [-1] * 1 + sleep_stage_features_out[
+                                                                 sleep_out_trip[0]:sleep_out_trip[1] + 1] + [
+                                                          -1]
 
                     latency_count = 0
                     latency_index = sleep_out_trip[0] - 2
