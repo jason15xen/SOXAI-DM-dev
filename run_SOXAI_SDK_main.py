@@ -8,7 +8,7 @@ import pandas as pd
 import warnings
 warnings.filterwarnings("ignore")
 
-sleep_data = SOXAI_SDK_main.main(query_id="_tmp_Fho1qu3anmUncOp6H6xecMUapHh1_20240731020359", query_date=f"2024-05-23")
+sleep_data = SOXAI_SDK_main.main(query_id="B85lUnOLvER6akF642zJclA5IM72", query_date=f"2024-08-13")
 # sleep_data = SOXAI_SDK_main.main(query_id="raw_data_20240726064122", query_date=f"2024-04-01")
 
 # days = range(1,25)
