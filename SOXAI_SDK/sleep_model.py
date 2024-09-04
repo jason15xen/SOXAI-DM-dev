@@ -102,8 +102,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 if (not sleep_start) and sleep_start_last:  # if it is changing from sleep to awake
                     if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                         sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
-                        stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
+                        # temporarily memo the sleep/awake label
+                        stages_classified = [10] * len(sleep_features)
                         for n in range(len(stages_classified)):
                             # sleep_time_features[sleep_index[n]] = stages_classified[n]
                             sleep_stage_features_out[sleep_index[n]] = stages_classified[n]  # save the analysis results
@@ -117,8 +118,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
         if len(sleep_index) >= 2:
             if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                 sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
-                stages_classified = sleep_KMean(sleep_features, n=self.n_class, classify_features=self.classify_features)
 
+                # temporarily memo the sleep/awake label
+                stages_classified = [10] * len(sleep_features)
                 for n in range(len(stages_classified)):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
 
@@ -148,6 +150,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
             # 1.  Only output the longest sleep
             sleep_out_trip = sleep_cluster_sorted[0]
+
+            # Todo: give the sleep stage information here
+            stage_input_features = [[HRv_features[i], HR_features[i]] for i in range(sleep_out_trip[0], sleep_out_trip[1] + 1)]
+            whole_night_stages = sleep_stage_whole_night(stage_input_features,sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1])
+            sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1] = whole_night_stages
 
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
@@ -430,48 +437,6 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         return self.detail_out, self.daily_out
 
 
-def sleep_KMean(sleep_features, n, classify_features, normalization=True):
-    try:
-        # if data is not enough, directly return the light sleep
-        if len(sleep_features)<n:
-            return [1]*len(sleep_features)
-
-        # normalization
-        hrv_index = classify_features.index('hrv_mean')
-
-        np_data = np.array(sleep_features)
-        for i, k in enumerate(classify_features):
-            if i == hrv_index:
-                num_data = len(np_data[:, i])
-                for j in range(num_data):
-                    # percent = j / num_data
-                    # factor = (0.2 - 1) * percent + 1
-                    factor = np.abs(np.sin(j*5/90*np.pi))*0.5+1
-                    np_data[j, i] = factor * np_data[j, i]
-            if normalization:
-                if (max(np_data[:, i]) > 0):
-                    np_data[:, i] = (np_data[:, i] - min(np_data[:, i])) / max(np_data[:, i])
-
-        clustering = KMeans(n_clusters=n, random_state=100)
-        clustering.fit(np_data)
-        y = clustering.predict(np_data)
-        hrv_mean = [0] * n
-        hrv_mean_n = [0] * n
-        for k in range(len(y)):
-            hrv_mean[y[k]] += sleep_features[k][hrv_index]
-            hrv_mean_n[y[k]] += 1
-        for i in range(n):
-            hrv_mean[i] = hrv_mean[i] / hrv_mean_n[i] if hrv_mean_n[i] > 0 else 0
-        label_class = sorted(enumerate(hrv_mean), key=lambda i: i[1], reverse=False)
-        new_label = [k[0] for k in label_class]
-        y_out0 = [new_label.index(k) for k in y]
-        out_relabel = {0:0, 1:1, 2:2, 3:3} # hrv from small to large
-        y_out = [out_relabel[k] for k in y_out0]
-        array_sleep_stage = y_out
-        return array_sleep_stage
-    except:
-        raise Exception(f'invalid sleep_features: {sleep_features}')
-
 
 def choronotype_process(sleep_info_df):
     is_valid_sleep_data, sleep_info_df = extract_valid_sleep_total_time(sleep_info_df)
@@ -620,3 +585,10 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
     }
 
     return detail_out_1min, daily_out_1min
+
+def sleep_stage_whole_night(sleep_features, sleep_awake_label):
+    array_sleep_stage = [-1] * len(sleep_features)
+    for i in range(len(sleep_awake_label)):
+        if sleep_awake_label[i] >0:
+            array_sleep_stage[i] = sleep_awake_label[i]
+    return array_sleep_stage
