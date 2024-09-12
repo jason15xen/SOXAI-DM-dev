@@ -644,9 +644,9 @@ def sleep_stage_whole_night(sleep_stage_features_out,
             membership = np.vstack((np.ones((1, len(y_soxai))), np.zeros((2, len(y_soxai)))))
         
         # Case 2: 
-        # The first cycle is the only cycle in the trip and >30 but <= 45
+        # The first cycle is the only cycle in the trip and >30 but <= 70
         # For this case, we assume only light and deep stage can be achieved
-        elif 30 < len(cycle)*5 <= 45 :
+        elif 30 < len(cycle)*5 < 70 :
             y, membership = predict_y_last(cycle)
             label_light = y[0]
             label_deep =[xi for xi in list(range(2)) if xi!= label_light][0]
@@ -756,7 +756,7 @@ def next_cycle_fn(last_REM_idx, y_length, trip_length) :
     
     state = 1 # flag
     last_REM = last_REM_idx + y_length # last REM position in the trip
-    limits = [last_REM + int(60/5), last_REM + int(110/5)] # possible interval for cycle end
+    limits = [last_REM + int(70/5), last_REM + int(110/5)] # possible interval for cycle end
     
     condition1 = limits[0] >= trip_length
     condition2 = limits[1] >= trip_length
@@ -769,7 +769,7 @@ def next_cycle_fn(last_REM_idx, y_length, trip_length) :
     else:
         next_cycle = limits[1]
         
-        if 0 < trip_length - next_cycle  < 6 : 
+        if 0 < trip_length - next_cycle  < int(70/5) - 2 : 
             next_cycle = trip_length
             state = 0 # flag, end the trip
             
@@ -906,8 +906,8 @@ def find_labels(y, cycle, first_cycle):
     else:
         # Always start with REM state for following cycles (previous cycle was trimmed to ensure starting REM stage):
         label_REM = y[0] 
-        # Under Yamamoto-sensei's theory, we should use hrv to distinguish between light and deep, but hr gives much better results (>10% increase):
-        label_light = hr_mean.index(max(hr_mean[:label_REM] + hr_mean[label_REM+1:] ))
+        # Under Yamamoto-sensei's theory, we should use hrv to distinguish between light and deep
+        label_light = hrv_mean.index(max(hrv_mean[:label_REM] + hrv_mean[label_REM+1:] ))
         label_deep = [xi for xi in list(range(clusters)) if xi!= label_light and xi!= label_REM] [0]
         
     return label_REM, label_light, label_deep
