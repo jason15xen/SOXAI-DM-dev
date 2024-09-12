@@ -6,3 +6,5 @@ httpx
 numpy==1.25.1
 jpholiday==0.1.8
 prophet==1.1.5
+BaselineRemoval==0.1.6
+scikit-fuzzy==0.5.0
