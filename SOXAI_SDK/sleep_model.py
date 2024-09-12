@@ -1,10 +1,11 @@
 import numpy as np
-from sklearn.cluster import KMeans
 import math
 from datetime import timedelta
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 import pandas as pd
 import datetime
+from BaselineRemoval import BaselineRemoval
+import skfuzzy as fuzz
 
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
@@ -125,6 +126,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
 
         if len(sleep_trip_index) > 0:
+            
             sleep_cluster = []
             current_cluster = [0, 0, 0]
 
@@ -152,10 +154,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_out_trip = sleep_cluster_sorted[0]
 
             # Todo: give the sleep stage information here
-            stage_input_features = [[HRv_features[i], HR_features[i]] for i in range(sleep_out_trip[0], sleep_out_trip[1] + 1)]
-            whole_night_stages = sleep_stage_whole_night(stage_input_features,sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1])
+            whole_night_stages = sleep_stage_whole_night(sleep_stage_features_out, 
+                                                         sleep_out_trip,
+                                                         sleep_trip_index,
+                                                         HR_features,
+                                                         HRv_features)
+
             sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1] = whole_night_stages
 
+          
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
                 self.detail_out = {
@@ -586,9 +593,321 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
 
     return detail_out_1min, daily_out_1min
 
-def sleep_stage_whole_night(sleep_features, sleep_awake_label):
-    array_sleep_stage = [-1] * len(sleep_features)
-    for i in range(len(sleep_awake_label)):
-        if sleep_awake_label[i] >0:
-            array_sleep_stage[i] = sleep_awake_label[i]
-    return array_sleep_stage
+def sleep_stage_whole_night(sleep_stage_features_out, 
+                            sleep_out_trip,
+                            sleep_trip_index,
+                            HR_features,
+                            HRv_features ):
+    
+    # (1) Only evaluate trips in longest sleep cluster (sleep_out_trip)
+    sleep_trip_index_cluster = [trip for trip in sleep_trip_index if trip[0]>= sleep_out_trip[0] and trip[1] <= sleep_out_trip[1]]
+    indices = [i+1 for i in range(len(sleep_stage_features_out) - 1) if sleep_stage_features_out[i] == -1 and sleep_stage_features_out[i + 1] == 10]
+    indices.append(len(sleep_stage_features_out))
+    
+    # Initialize variables
+    labels_soxai = {'light': 1, 'REM': 0, 'deep': 3, 'wake': -1}
+    sleep_stages = [labels_soxai['wake']] * len(sleep_stage_features_out)
+    sleep_memberships = np.zeros((3, len(sleep_stage_features_out)))
+    sleep_memberships = np.vstack((sleep_memberships,np.ones((1, len(sleep_stage_features_out))) ))
+    
+    # (2) Evaluate each trip independently
+    for trip in range(len(sleep_trip_index_cluster)) :
+        
+        start_idx = sleep_trip_index_cluster[trip][0]
+        end_idx = sleep_trip_index_cluster[trip][1]
+        trip_features = pd.DataFrame({'hr_mean': HR_features[start_idx : end_idx +1],
+                                      'hrv_mean': HRv_features[start_idx : end_idx +1]})
+        trip_length = len(trip_features)
+        stages, trip_memberships = [], []
+        
+
+        # (A) Baseline removal in HR mean
+        baseObj = BaselineRemoval(list(trip_features['hr_mean']))
+        trip_features['hr_mean'] = baseObj.ZhangFit()
+        
+        # (B) Evaluate each cycle of the trip
+        # (i) First cycle (always start with light sleep)
+        first_cycle = True
+        last_REM_idx = 0
+        last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, 0, trip_length)
+        cycle = trip_features.iloc[last_REM: next_cycle, :]
+        
+        # Case 1: 
+        # The first cycle is the only cycle in the trip and <= 30 minutes
+        # For this case, we assume only light stage can be achieved.
+        if 0 <= len(cycle)*5 <= 30 :
+            label_light = labels_soxai['light']
+            y = [label_light]*len(cycle)
+            y_soxai = get_stages(label_light, 2, 3, y)
+            
+            # Maintain a consistent order in the membership matrix (light, deep, REM)
+            membership = np.vstack((np.ones((1, len(y_soxai))), np.zeros((2, len(y_soxai)))))
+        
+        # Case 2: 
+        # The first cycle is the only cycle in the trip and >30 but <= 45
+        # For this case, we assume only light and deep stage can be achieved
+        elif 30 < len(cycle)*5 <= 45 :
+            y, membership = predict_y_last(cycle)
+            label_light = y[0]
+            label_deep =[xi for xi in list(range(2)) if xi!= label_light][0]
+            y_soxai = get_stages(label_light, 2, label_deep, y)
+            
+            # Maintain a consistent order in the membership matrix (light, deep, REM)
+            membership = membership[np.array([label_light, label_deep])]
+            membership = np.vstack((membership,   np.zeros((1, len(y_soxai)))))
+            
+        # Case 3:
+        # The first cycle is followed by at least one other cycle
+        else:
+            y, membership = predict_y(cycle)
+            label_REM, label_light, label_deep = find_labels(y, cycle, first_cycle)
+            
+            # Maintain a consistent order in the membership matrix (light, deep, REM)
+            membership = membership[np.array([label_light, label_deep, label_REM])]
+
+            y, cnt = trim_fn(y, label_REM, state)
+            
+            # Ensure that the next cycle starts in a REM stage
+            if state and y[-1] == label_REM:
+                del y[-1] 
+                
+            y_soxai = get_stages(label_light, label_REM, label_deep, y)
+            
+  
+        stages.append(y_soxai)
+        trip_memberships = membership[:, :len(y_soxai)]
+        
+
+        # (ii) Following cycles (always start with REM sleep)
+        first_cycle = False
+        while state : # 'state' is a flag to know when the trip is complete
+            cnt = 1 
+            last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, len(y), trip_length)
+           
+            while cnt : # 'cnt' is a flag to know when the cycle is complete
+                cycle = trip_features.iloc[last_REM: next_cycle, :]
+                y, membership = predict_y(cycle)
+                label_REM, label_light, label_deep = find_labels(y, cycle, first_cycle)
+                
+                # Maintain a consistent order in the membership matrix (light, deep, REM)
+                membership = membership[np.array([label_light, label_deep, label_REM])]
+                
+                y, cnt = trim_fn(y, label_REM, state)
+                next_cycle += 1
+                
+                if next_cycle == trip_length :
+                    state = 0 # trip is complete
+                if 0 < trip_length - next_cycle < 6 : # if the last cycle <30 minutes, merge it with the current cycle
+                    cnt = 1; 
+                    next_cycle = trip_length
+                    state = 0
+                    
+            # Ensure that the next cycle starts in a REM stage
+            if state and y[-1] == label_REM:
+                del y[-1]
+                
+            y_soxai = get_stages(label_light, label_REM, label_deep, y)
+            last_REM_idx = last_REM
+            stages.append(y_soxai)
+            trip_memberships = np.hstack((trip_memberships, membership[:, :len(y_soxai)] ))
+        
+        trip_stages = [item for stage in stages for item in stage]
+        sleep_stages[indices[trip]: indices[trip] + len(trip_stages) ] = trip_stages
+        
+        trip_memberships = np.vstack((trip_memberships, np.zeros((1, trip_memberships.shape[1])) ))
+        sleep_memberships[:, indices[trip]: indices[trip] + len(trip_stages) ]  = trip_memberships
+    
+    # (3) Correct deep staging using sigmoid function (Jiabin's suggestion)
+    # (A) Tan function
+    max_sleep = int(8*60/5)
+    x = np.linspace(-10, 10, max_sleep)
+    y = -np.arctan(x)
+    a, b = 0, 1.2
+    y_normalize = a + (y - np.min(y)) / (np.max(y) - np.min(y)) *(b-a)
+    while len(y_normalize) < len(sleep_stages):
+        y_normalize = np.append(y_normalize, y_normalize[-1])
+    if len(sleep_stages) < len(y_normalize) :
+        y_normalize = y_normalize[:len(sleep_stages)]
+        
+    # (B) Correct the deep staging
+    for h in range(len(sleep_stages)):
+        if sleep_stages[h] == labels_soxai['deep']: # deep = 3
+            sleep_memberships[1, h] = sleep_memberships[1, h] * y_normalize[h] # Row 1 is deep
+    
+    rows_membership = {0: 'light', 1:'deep', 2:'REM' , 3: 'wake'}
+    y_corrected = list( np.argmax(sleep_memberships, axis=0))
+    sleep_stages_corrected = [labels_soxai[rows_membership[i]] for i in y_corrected]
+    
+    return sleep_stages_corrected[sleep_out_trip[0]: sleep_out_trip[1] + 1]
+    
+    
+def next_cycle_fn(last_REM_idx, y_length, trip_length) :
+    '''Find the farthest possible end index of the current cycle.
+    
+        Args:
+            last_REM_idx (int): the start index of the previous cycle relative to the entire trip.
+            y_length (int): the length (duration) of the previous cycle.
+            trip_length (int): the length (duration) of the entire trip.
+        Returns:
+            last_REM (int): the new start index of the current cycle relative to the entire trip.
+            next_cycle (int): the estimated end index of the current cycle. 
+            state (int): a flag to indicate whether the current cycle is the last in the trip.
+    '''
+    
+    state = 1 # flag
+    last_REM = last_REM_idx + y_length # last REM position in the trip
+    limits = [last_REM + int(60/5), last_REM + int(110/5)] # possible interval for cycle end
+    
+    condition1 = limits[0] >= trip_length
+    condition2 = limits[1] >= trip_length
+    
+    if condition1 or condition2 : 
+        next_cycle = trip_length 
+        state = 0 # flag, end the trip
+        return last_REM, next_cycle, state
+
+    else:
+        next_cycle = limits[1]
+        
+        if 0 < trip_length - next_cycle  < 6 : 
+            next_cycle = trip_length
+            state = 0 # flag, end the trip
+            
+        return last_REM, next_cycle, state
+   
+def get_stages(label_light, label_REM, label_deep, y):
+    '''Get the sequence of stages according to SOXAI labeling.
+    
+        Args:
+            label_light(int): the label for light stage from fuzzy c-means clustering.
+            label_REM(int): the label for REM stage from fuzzy c-means clustering.
+            label_deep(int): the label for deep stage from fuzzy c-means clustering.
+            y (list): the list of stages in terms of fuzzy c-means clustering labelling.
+        Returns:
+            y_soxai(list): the list of stages in terms of our conventional SOXAI labelling.
+    '''
+    
+    labels_KMEANS = {label_light: 'light', label_REM: 'REM', label_deep: 'deep', 4: 'wake'}
+    labels_soxai = {'light': 1, 'REM': 0, 'deep': 3, 'wake': -1}
+    y_stages = [labels_KMEANS[yi] for yi in y]
+    y_soxai = [labels_soxai[yi] for yi in y_stages]
+    return y_soxai
+
+
+def trim_fn(y, label_REM, state):
+    '''Trim the sequence of stages to the farthest REM state,
+        while maintaining an acceptable cycle length.
+        
+        Args:
+            y(list): the list of stages in terms of fuzzy c-means clustering labelling.
+            label_REM (int): the label for REM stage from fuzzy c-means clustering.
+            state (int):  a flag to indicate whether the current cycle is the last in the trip.
+        Returns:
+            y (list): the trimmed list of stages, ensuring the last stage is REM.
+            cnt (int): a flag to indicate whether the cycle length is acceptable (between 70 and 110 minutes).
+        
+    '''
+    
+    if not state : # Flag raised in last cycle (no need to trim)
+        return y, 0
+    
+    y_test = y.copy()
+    while label_REM != y_test[-1]:
+        del y_test[-1] # Ensure that the cycle ends in a REM stage
+        
+    if len(y_test)* 5  >= 70: # New trimmed cycle is still >= 70 minutes (minimum required cycle length)
+        cnt = 0
+        return y_test, cnt
+
+    else: 
+        cnt = 1 # Flag raised to expand cycle length beyond 110 minutes 
+        return y, cnt      
+
+def predict_y(cycle): 
+    '''Predict the sleep stage sequence using fuzz c-means clustering.
+        In this case, 3 clusters are used, for REM, light, deep.
+        
+        Args:
+            cycle (pd.DataFrame): the current cycle's data, which includes HR information.
+        Returns:
+            y (list): the list of stages in terms of fuzzy c-means clustering labelling.
+            u (np.array): a 3xn array denoting the membership probability for each stage in each window.
+    '''
+        
+    np_data = np.array(cycle[['hr_mean']])
+    clusters = 3
+    cntr, u, _, _, _, _, _ = fuzz.cluster.cmeans(np_data.T, clusters,
+                                                 2, error=0.005, 
+                                                 maxiter=1000, init=None)
+    y = np.argmax(u, axis=0)
+    return list(y), u
+
+
+def predict_y_last(last_cycle):
+    '''Predict the sleep stage sequence using fuzz c-means clustering.
+        In this case, 2 clusters are used when the sleep trip <= 45 minutes,
+        for light and deep only.
+        
+        Args:
+            last_cycle (pd.DataFrame): the current cycle's data, which includes HR information.
+        Returns:
+            y (list): the list of stages in terms of fuzzy c-means clustering labelling.
+            u (np.array): a 3xn array denoting the membership probability for each stage in each window.
+    '''
+        
+    np_data = np.array(last_cycle[['hr_mean']])
+    clusters = 2
+    cntr, u, _, _, _, _, _ = fuzz.cluster.cmeans(np_data.T, clusters, 
+                                                 2, error=0.005, 
+                                                 maxiter=1000, init=None)
+    y = np.argmax(u, axis=0)
+    return list(y), u
+
+
+def find_labels(y, cycle, first_cycle):
+    '''Using Yamamoto-sensei's theory, we label the clusters.
+        
+        Args:
+            y (list): the list of stages in terms of fuzzy c-means clustering labelling.
+            cycle (pd.DataFrame): the current cycle's data, which includes HR and HRV information.
+            first_cycle (int): A flag to indicate whether we are dealing with the first cycle in a trip, or subsequent cycles.
+        Returns:
+            label_light(int): the label for light stage from fuzzy c-means clustering.
+            label_REM(int): the label for REM stage from fuzzy c-means clustering.
+            label_deep(int): the label for deep stage from fuzzy c-means clustering.
+    '''
+    
+    hr_data = list(cycle['hr_mean'])
+    hrv_data = list(cycle['hrv_mean'])
+    
+    clusters = 3
+    hr_mean = [0] * clusters
+    hr_mean_n = [0] * clusters
+    hrv_mean = [0] * clusters
+    hrv_mean_n = [0] * clusters
+    
+    for k in range(len(y)):
+        hr_mean[y[k]] += hr_data[k]
+        hr_mean_n[y[k]] += 1
+        hrv_mean[y[k]] += hrv_data[k]
+        hrv_mean_n[y[k]] += 1
+    for j in range(clusters):
+        hr_mean[j] = hr_mean[j] / hr_mean_n[j] if hr_mean_n[j] > 0 else 0
+        hrv_mean[j] = hrv_mean[j] / hrv_mean_n[j] if hrv_mean_n[j] > 0 else 0
+    
+
+    if first_cycle:
+        # Always start with light state for first cycle (99.4% chance​):
+        label_light = y[0]
+        # Under Yamamoto-sensei's theory, we should use hr to distinguish between REM and deep
+        label_REM = hr_mean.index(max(hr_mean[:label_light] + hr_mean[label_light+1:] ))
+        label_deep = [xi for xi in list(range(clusters)) if xi!= label_light and xi!= label_REM] [0]
+        
+    else:
+        # Always start with REM state for following cycles (previous cycle was trimmed to ensure starting REM stage):
+        label_REM = y[0] 
+        # Under Yamamoto-sensei's theory, we should use hrv to distinguish between light and deep, but hr gives much better results (>10% increase):
+        label_light = hr_mean.index(max(hr_mean[:label_REM] + hr_mean[label_REM+1:] ))
+        label_deep = [xi for xi in list(range(clusters)) if xi!= label_light and xi!= label_REM] [0]
+        
+    return label_REM, label_light, label_deep
