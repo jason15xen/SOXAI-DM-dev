@@ -5,6 +5,11 @@ install packages:
 pip install -r requirments.txt
 ```
 
+# Only test the data process
+```bash
+python -m pytest -s tests/test_data_process.py
+```
+
 # How to test:
 ```bash
 python setup.py bdist_wheel
