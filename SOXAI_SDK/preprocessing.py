@@ -233,7 +233,7 @@ def get_valid(time, wear, chg, dc, valid_latency):
     if len(wear) > 1:
         for i in range(0, len(wear)):
             time_current = time[i]
-            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
+            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000 and dc[i]>0
             if valid_current:
                 if valid_last:
                     valid_count += (time_current - time_last).total_seconds() / 60
