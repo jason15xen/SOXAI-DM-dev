@@ -10,7 +10,7 @@ model_kinds = ['feature', 'sleep', 'activity', 'health']
 
 test_num = {
     'data': 3,
-    'process': 3,
+    'process': 4,
     'sleep': 4,
     'activity': 1,
     'health': 0,
@@ -203,3 +203,5 @@ def test_health():
             assert np.isnan(item) == True
         for item in data_process(json_process_3, 'health', user_info)['detail'][key][3:]:
             assert np.isnan(item) == False
+        for item in data_process(json_process_4, 'health', user_info)['detail'][key][:]:
+            assert np.isnan(item) == True
