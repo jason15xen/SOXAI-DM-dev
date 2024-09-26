@@ -195,7 +195,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 try:
                 # if False:
                     # if user sync the data after awaking for a while (at least 5 minutes):
-                    if sleep_out_trip[1] + 2 < len(time_feature):
+                    if sleep_out_trip[1] + 2 < len(time_feature) and (pd.Timestamp(time_feature[sleep_out_trip[1] + 1]) - pd.Timestamp(time_feature[sleep_out_trip[1] ])).total_seconds()<=300:
                         time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
                         sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
                         HR_features_output = HR_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
