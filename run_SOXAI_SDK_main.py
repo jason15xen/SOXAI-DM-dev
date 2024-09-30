@@ -9,7 +9,9 @@ import warnings
 warnings.filterwarnings("ignore")
 
 # sleep_data = SOXAI_SDK_main.main(query_id="B85lUnOLvER6akF642zJclA5IM72", query_date=f"2024-08-13")
-sleep_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-09-25")
+sleep_data = SOXAI_SDK_main.main(query_id="gmTVQTWrlddTV4af0GqOvhealzq2", query_date=f"2024-09-21")
+sleep_data = SOXAI_SDK_main.main(query_id="gmTVQTWrlddTV4af0GqOvhealzq2", query_date=f"2024-09-22")
+sleep_data = SOXAI_SDK_main.main(query_id="gmTVQTWrlddTV4af0GqOvhealzq2", query_date=f"2024-09-23")
 
 # days = range(1,25)
 # for day in days:
