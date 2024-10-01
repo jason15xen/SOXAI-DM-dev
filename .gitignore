@@ -32,3 +32,5 @@ MANIFEST
 .idea/aws.xml
 .idea/misc.xml
 .idea/vcs.xml
+
+debug_output/

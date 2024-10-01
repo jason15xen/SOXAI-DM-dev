@@ -8,8 +8,16 @@ import pandas as pd
 import warnings
 warnings.filterwarnings("ignore")
 
-# sleep_data = SOXAI_SDK_main.main(query_id="B85lUnOLvER6akF642zJclA5IM72", query_date=f"2024-08-13")
-sleep_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-09-25")
+# # 1-min interval data
+# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_1min", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='1min')
+# # 5-min interval data
+# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='5min')
+# mixing of 5-min 1-min interval data
+# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='mix')
+
+sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2025-09-18", models=['sleep', 'health', 'activity'], info='mix')
+
+# plt.show()
 
 # days = range(1,25)
 # for day in days:

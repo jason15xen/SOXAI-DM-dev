@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-
+from .util.preprocess_to_5min import process_time_to_5min
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -77,13 +77,13 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
+    def __init__(self, smooth_window=10, valid_latency=30):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
-        self.HR_calibration = HR_calibration
         self.features_processed_dict = None
 
-    def fit(self, features_ring_dict):
+    def fit(self, features_ring_dict0):
+        features_ring_dict = process_time_to_5min(features_ring_dict0.copy())
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
@@ -91,7 +91,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         else:
             time = time0
 
-        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
+        hr = features_ring_dict['hr']
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
         dc = features_ring_dict['dc']
@@ -204,7 +204,7 @@ def smooth(time, data, window_time=10):
             window_end_time = time[j]
             j += 1
         if len(window_data) > 0:
-            data_mean.append(sum(window_data) / len(window_data))
+            data_mean.append(window_data[0])
             data_min.append(min(window_data))
             data_max.append(max(window_data))
         else:
@@ -233,7 +233,7 @@ def get_valid(time, wear, chg, dc, valid_latency):
     if len(wear) > 1:
         for i in range(0, len(wear)):
             time_current = time[i]
-            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000 and dc[i]>0
+            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
             if valid_current:
                 if valid_last:
                     valid_count += (time_current - time_last).total_seconds() / 60
