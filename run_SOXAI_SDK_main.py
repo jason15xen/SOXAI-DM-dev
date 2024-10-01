@@ -15,7 +15,7 @@ warnings.filterwarnings("ignore")
 # mixing of 5-min 1-min interval data
 # sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='mix')
 
-sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2025-09-18", models=['sleep', 'health', 'activity'], info='mix')
+sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='mix')
 
 # plt.show()
 

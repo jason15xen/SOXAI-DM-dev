@@ -2,6 +2,10 @@ import numpy as np
 import pandas as pd
 
 def process_time_to_5min(dict_features:dict):
+    len_list = len(dict_features['time'])
+    for k in dict_features.keys():
+        if len(dict_features[k])<len_list:
+            dict_features[k] = dict_features[k] + [dict_features[k][-1]] * (len_list-len(dict_features[k]))
     if len(dict_features['time'])==0:
         return dict_features
     df = pd.DataFrame(dict_features)

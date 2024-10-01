@@ -83,7 +83,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         self.features_processed_dict = None
 
     def fit(self, features_ring_dict0):
-        features_ring_dict = process_time_to_5min(features_ring_dict0.copy())
+        features_ring_dict = process_time_to_5min(features_ring_dict0)
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
