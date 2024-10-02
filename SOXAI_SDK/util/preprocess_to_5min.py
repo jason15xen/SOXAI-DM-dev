@@ -23,6 +23,8 @@ def process_time_to_5min(dict_features:dict):
 def avarage_of_valid_value(values):
     if len(values) == 0:
         return int(0)
+    if np.all(values==0):
+        return int(0)
     return np.mean(values[values != 0])
 
 def first_value(values):

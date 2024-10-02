@@ -77,9 +77,10 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
+        self.HR_calibration = HR_calibration
         self.features_processed_dict = None
 
     def fit(self, features_ring_dict0):
@@ -91,7 +92,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         else:
             time = time0
 
-        hr = features_ring_dict['hr']
+        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
         dc = features_ring_dict['dc']
