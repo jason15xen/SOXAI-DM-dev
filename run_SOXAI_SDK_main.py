@@ -17,7 +17,7 @@ sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_w
 # G0 data
 sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-10-02", models=['sleep', 'health', 'activity'], info='1min')
 
-plt.show()
+# plt.show()
 
 
 # days = range(1,25)
