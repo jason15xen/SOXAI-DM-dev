@@ -14,6 +14,8 @@ sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_w
 sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='5min')
 # mixing of 5-min 1-min interval data
 sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="soxai_app_16_with_mix", query_date=f"2024-09-18", models=['sleep', 'health', 'activity'], info='mix')
+# G0 data
+sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-10-02", models=['sleep', 'health', 'activity'], info='1min')
 
 # plt.show()
 

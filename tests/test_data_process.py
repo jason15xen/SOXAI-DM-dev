@@ -203,5 +203,5 @@ def test_health():
             assert np.isnan(item) == True
         for item in data_process(json_process_3, 'health', user_info)['detail'][key][3:]:
             assert np.isnan(item) == False
-        # for item in data_process(json_process_4, 'health', user_info)['detail'][key][:]:
-        #     assert np.isnan(item) == True
+        for item in data_process(json_process_4, 'health', user_info)['detail'][key][:]:
+            assert np.isnan(item) == False
