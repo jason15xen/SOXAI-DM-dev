@@ -195,7 +195,7 @@ class sleep_stage_whole_night:
         HRs = [data[1] for data in self.sleep_features]
 
         # Initialize variables
-        labels_soxai = {'light': 1, 'REM': 0, 'deep': 3, 'wake': -1}
+        labels_soxai = {'light': 2, 'REM': 0, 'deep': 3, 'wake': -1}
         sleep_stages = [labels_soxai['wake']] * len(self.sleep_features)
         sleep_memberships = []
 
