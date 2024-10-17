@@ -55,7 +55,7 @@ def get_stages(label_light, label_REM, label_deep, y):
     '''
 
     labels_KMEANS = {label_light: 'light', label_REM: 'REM', label_deep: 'deep', 4: 'wake'}
-    labels_soxai = {'light': 1, 'REM': 0, 'deep': 3, 'wake': -1}
+    labels_soxai = {'light': 2, 'REM': 0, 'deep': 3, 'wake': -1}
     y_stages = [labels_KMEANS[yi] for yi in y]
     y_soxai = [labels_soxai[yi] for yi in y_stages]
     return y_soxai
