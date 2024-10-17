@@ -30,7 +30,7 @@ def update_version_in_setup():
         # 提交更改并创建 Git 标签
         subprocess.run(['git', 'add', 'setup.py'])
         subprocess.run(['git', 'commit', '-m', f"Update version to {new_version}"])
-        subprocess.run(['git', 'tag', f"v{new_version} "])
+        subprocess.run(['git', 'tag', f"v{new_version}"])
         subprocess.run(['git', 'push', '--tags'])
         print(f"Version {new_version} committed and tagged.")
     else:
