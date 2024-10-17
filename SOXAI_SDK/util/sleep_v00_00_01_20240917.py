@@ -55,7 +55,7 @@ def get_stages(label_light, label_REM, label_deep, y):
     '''
 
     labels_KMEANS = {label_light: 'light', label_REM: 'REM', label_deep: 'deep', 4: 'wake'}
-    labels_soxai = {'light': 1, 'REM': 0, 'deep': 3, 'wake': -1}
+    labels_soxai = {'light': 2, 'REM': 0, 'deep': 3, 'wake': -1}
     y_stages = [labels_KMEANS[yi] for yi in y]
     y_soxai = [labels_soxai[yi] for yi in y_stages]
     return y_soxai
@@ -178,6 +178,17 @@ def find_labels(y, cycle, first_cycle):
         label_deep = [xi for xi in list(range(clusters)) if xi != label_light and xi != label_REM][0]
 
     return label_REM, label_light, label_deep
+
+def assign_n1(stages):
+    '''Assign n1 values to each stage in the sleep cycle.
+    '''
+    stage_array = np.array(stages)
+    condition = ((stage_array[:-1]==-1)&(stage_array[1:]==2))|((stage_array[:-1]==0)&(stage_array[1:]==2))
+    n1_index = np.where(condition)[0]+1
+    stage_array[n1_index] = 1
+    stage_array[0] = 1
+    return stage_array.tolist()
+
 
 class sleep_stage_whole_night:
     def __init__(self, sleep_features, sleep_awake_label):
@@ -349,7 +360,7 @@ class sleep_stage_whole_night:
         rows_membership = {0: 'light', 1: 'deep', 2: 'REM', 3: 'wake'}
         y_corrected = list(np.argmax(sleep_memberships, axis=0))
         sleep_stages_corrected = [labels_soxai[rows_membership[i]] for i in y_corrected]
-
+        sleep_stages_corrected = assign_n1(sleep_stages_corrected)
         return sleep_stages_corrected
 
 
