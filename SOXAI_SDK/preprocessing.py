@@ -61,9 +61,7 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                     # default
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
-            # else:
-            #     self.features = features
-            #     return self
+
             df = pd.DataFrame(features)
             query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
 
