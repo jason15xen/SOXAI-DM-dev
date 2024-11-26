@@ -50,7 +50,7 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 start_time_shift = self.custom_start_time_mins - 30
                 start_time = local_time + pd.Timedelta(str(start_time_shift)+ 'min')
                 end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
-            elif time_delta >= pd.Timedelta('24h'):
+            else:
                 if self.filter_type == 'sleep':
                     start_time = local_time + pd.Timedelta('-4h')
                     end_time = local_time + pd.Timedelta('20h')
@@ -61,18 +61,24 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                     # default
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
-            else:
-                self.features = features
-                return self
+            # else:
+            #     self.features = features
+            #     return self
             df = pd.DataFrame(features)
             query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
-            # print(query_str)
+
             filter_feature = df.query(query_str).copy().to_dict("list")
-            print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
+            if not filter_feature['time']:
+                print(f"No data found for the time range: {start_time} to {end_time}")
+                self.features = None 
+                return self
+
             self.features = filter_feature
             return self
-        except:
-            self.features = features
+
+        except Exception as e:
+            print(f"Error during filtering: {e}")
+            self.features = None  # Indicate empty result in case of failure
             return self
 
 

@@ -101,6 +101,13 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
             time_filter_sleep = TimeFilterFeatures('sleep')
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
         features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
+
+        if not features or time_filter_sleep.features is None:
+            return {
+                'detail': {key: [] for key in detail_keys},
+                'daily_info': {key: 0 if key != 'sleep_start_time' and key != 'sleep_end_time' else None for key in daily_keys}
+            }
+
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
                       "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency",
                       "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
