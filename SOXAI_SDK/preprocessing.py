@@ -13,10 +13,10 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
         self.features = None
         self.custom_start_time_mins = custom_start_time_mins
         self.custom_end_time_mins = custom_end_time_mins
-        
+
     def transform(self, features):
         return self.features
-        
+
     def fit(self, features):
         # local_time =  pd.Timestamp(features['time'][ -10 ]).date()
         # tzinfo = features['time'][0].tz
@@ -76,7 +76,7 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
         except Exception as e:
             print(f"Error during filtering: {e}")
-            self.features = None  # Indicate empty result in case of failure
+            self.features = None
             return self
 
 
