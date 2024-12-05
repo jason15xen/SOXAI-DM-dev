@@ -11,7 +11,7 @@ model_kinds = ['feature', 'sleep', 'activity', 'health']
 test_num = {
     'data': 3,
     'process': 4,
-    'sleep': 4,
+    'sleep': 6,
     'activity': 1,
     'health': 0,
 }
@@ -166,9 +166,24 @@ def test_sleep():
                         np.isnan(item) == False
             else:
                 assert np.isnan(item) == False
-    
+
     # sleep_stage 5min→1min conversion test case.
     # assert data_process(json_sleep_4, 'sleep')['detail']['sleep_1min'] == by_1min_sleep_list
+
+    result_5 = data_process(json_sleep_5, "sleep")
+    assert result_5["detail"] == {key: [] for key in detail_keys["sleep"]}
+    assert result_5["daily_info"] == {
+        key: 0 if key != "sleep_start_time" and key != "sleep_end_time" else None
+        for key in daily_info_keys["sleep"]
+    }
+
+    # Test for data_6.json (expecting the structure with empty lists and zeros/None in daily_info)
+    result_6 = data_process(json_sleep_6, "sleep")
+    assert result_6["detail"] == {key: [] for key in detail_keys["sleep"]}
+    assert result_6["daily_info"] == {
+        key: 0 if key != "sleep_start_time" and key != "sleep_end_time" else None
+        for key in daily_info_keys["sleep"]
+    }
 
 def test_health():
     # All time charging.
