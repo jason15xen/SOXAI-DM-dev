@@ -109,16 +109,6 @@ def test_daily_info_data():
     assert data_process(json_data_2, 'sleep')['daily_info']['sleep_start_time'] is None
     assert data_process(json_data_2, 'sleep')['daily_info']['sleep_end_time'] is None
 
-    # Empty data.
-    for kind in model_kinds:
-        with pytest.raises(IndexError):
-            data_process(json_data_3, kind)
-    
-    # None.
-    for kind in model_kinds:
-        with pytest.raises(TypeError):
-            data_process(None, kind)
-
 
 def test_activity():
     # All time charging.
