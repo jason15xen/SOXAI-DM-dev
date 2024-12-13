@@ -37,12 +37,12 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 feature_starttime = pd.Timestamp(features['time'][0], tzinfo=tzinfo)
                 feature_endtime = pd.Timestamp(features['time'][-1], tzinfo=tzinfo)
 
-            time_delta = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo) - pd.Timestamp(feature_starttime.date(),
-                                                                                            tzinfo=tzinfo)
             if self.query_day is None:
                 local_time = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo)
             else:
                 local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
+
+            print("local_time--->", self.query_day, local_time)
             if self.filter_type == 'custom':
                 if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
                     raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
