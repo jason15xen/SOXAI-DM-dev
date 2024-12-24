@@ -69,7 +69,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     return {key: input_dict[key] for key in output_keys}
 
 
-def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False):
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None):
     """interface for processing the ring raw data,
 
     Args:
@@ -96,9 +96,17 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
             print('obtained user input sleep_time_shift', user_info['sleep_time_shift'])
-            time_filter_sleep = TimeFilterFeatures('custom', custom_start_time_mins=shift_start_mins, custom_end_time_mins=shift_end_mins)
+            time_filter_sleep = TimeFilterFeatures(
+                "custom",
+                query_day=query_day,
+                custom_start_time_mins=shift_start_mins,
+                custom_end_time_mins=shift_end_mins,
+            )
         else:
-            time_filter_sleep = TimeFilterFeatures('sleep')
+            time_filter_sleep = TimeFilterFeatures(
+                "sleep",
+                query_day=query_day,
+            )
 
         sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
         try:
@@ -111,7 +119,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
                 'detail': {key: [] for key in detail_keys},
                 'daily_info': {key: 0 if key != 'sleep_start_time' and key != 'sleep_end_time' else None for key in daily_keys}
             }
-        
+
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
                       "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency",
                       "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
