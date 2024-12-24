@@ -34,3 +34,5 @@ MANIFEST
 .idea/vcs.xml
 
 debug_output/
+
+.venv/*
