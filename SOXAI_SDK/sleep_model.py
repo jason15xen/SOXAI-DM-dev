@@ -157,6 +157,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
             whole_night_stages = sleep_stage_whole_night(stage_input_features, sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1]).fit()
             sleep_stage_features_out[sleep_out_trip[0]: sleep_out_trip[1] + 1] = whole_night_stages
 
+            # Set the awake according to the sleep time in each 5 minutes, set it as awake if awake is larger than 1 minute
+            for i in range(sleep_out_trip[0], sleep_out_trip[1] + 1):
+                if sleep_time_features[i] <5:
+                    sleep_stage_features_out[i] = -1  # awake
+
           
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
