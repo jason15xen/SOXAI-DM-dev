@@ -1,0 +1,39 @@
+{
+    "description": "Test case for Sleep Score Calculation",
+    "input": {
+        "age": 30,
+        "location": "Tokyo"
+    },
+    "expected_results": [
+        {
+            "sleep_duration": 90.8478753185046,
+            "sleep_efficiency": 99.28229665071771,
+            "sleep_latency": 60.23777325248943,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 0.0,
+            "sleep_breathing": 1,
+            "nwaso": 1,
+            "sleep_score": 42.22799087028529
+        },
+        {
+            "sleep_duration": 75.95630004571035,
+            "sleep_efficiency": 93.48370927318295,
+            "sleep_latency": 100.0,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 1.0,
+            "sleep_breathing": 1,
+            "nwaso": 1,
+            "sleep_score": 39.062858474127616
+        },
+        {
+            "sleep_duration": 77.64030253728652,
+            "sleep_efficiency": 99.47229551451187,
+            "sleep_latency": 100.0,
+            "sleep_timing": 63.36976076245103,
+            "sleep_alertness": 1.0,
+            "sleep_breathing": 1,
+            "nwaso": 1,
+            "sleep_score": 49.06890840203563
+        }
+    ]
+}
