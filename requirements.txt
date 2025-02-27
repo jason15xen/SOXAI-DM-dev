@@ -9,3 +9,4 @@ prophet>=1.1.0,<1.2.0
 BaselineRemoval>=0.1.0,<0.2.0
 scikit-fuzzy>=0.5.0,<0.6.0
 astral>=1.10.0,<1.11
+pytest-mock>=3.10.0,<4.0.0
