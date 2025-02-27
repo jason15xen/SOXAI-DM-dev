@@ -1,0 +1,62 @@
+{
+    "2025-02-01": {
+        "daily_info": {
+            "sleep_n1_time": {
+                "0": 120
+            },
+            "sleep_n2_time": {
+                "0": 130
+            },
+            "sleep_n3_time": {
+                "0": 100
+            },
+            "sleep_nap_time": {
+                "0": 0
+            },
+            "sleep_rem_time": {
+                "0": 60
+            },
+            "sleep_total_time": 510
+        }
+    },
+    "2025-02-02": {
+        "daily_info": {
+            "sleep_n1_time": {
+                "0": 110
+            },
+            "sleep_n2_time": {
+                "0": 120
+            },
+            "sleep_n3_time": {
+                "0": 90
+            },
+            "sleep_nap_time": {
+                "0": 0
+            },
+            "sleep_rem_time": {
+                "0": 55
+            },
+            "sleep_total_time": 475
+        }
+    },
+    "2025-02-03": {
+        "daily_info": {
+            "sleep_n1_time": {
+                "0": 100
+            },
+            "sleep_n2_time": {
+                "0": 140
+            },
+            "sleep_n3_time": {
+                "0": 110
+            },
+            "sleep_nap_time": {
+                "0": 0
+            },
+            "sleep_rem_time": {
+                "0": 65
+            },
+            "sleep_total_time": 515
+        }
+    }
+}
