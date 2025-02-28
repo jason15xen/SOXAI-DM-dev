@@ -121,6 +121,7 @@ def sleep_duration_score(df: pd.DataFrame, age: int = 40):
         print(f"Error in sleep_duration_score: {e}")
         return []
 
+
 def sleep_duration_recommendation(age: int = 40):
     """The recommended sleep duration based on age.
 
@@ -297,40 +298,37 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, df: pd.DataFrame):
     Returns:
         alertness (list): the alertness contributors for recent days.
     """
+
     alertness_contributor = [np.nan]
-    try:
-        for day in range(1, len(df)):
-            today = df["_time"].iloc[day]
-            yesterday = today - timedelta(days=1)
+    for day in range(1, len(df)):
+        today = df["_time"].iloc[day]
+        yesterday = today - timedelta(days=1)
 
-            if yesterday == df["_time"].iloc[day - 1]:
-                wakeup = yesterday + timedelta(
-                    minutes=int(df["sleep_end_time_offset_mins"].iloc[day - 1])
-                )
-            else:
-                wakeup = yesterday
-
-            bedtime = today + timedelta(
-                minutes=int(df["sleep_start_time_offset_mins"].iloc[day])
+        if yesterday == df["_time"].iloc[day - 1]:
+            wakeup = yesterday + timedelta(
+                minutes=int(df["sleep_end_time_offset_mins"].iloc[day - 1])
             )
+        else:
+            wakeup = yesterday
 
-            # Valid measurements
-            valid_dd = df_dd[df_dd["_time"] >= wakeup]
-            valid_dd = valid_dd[valid_dd["_time"] <= bedtime]
+        bedtime = today + timedelta(
+            minutes=int(df["sleep_start_time_offset_mins"].iloc[day])
+        )
 
-            # Sleep_f measurements
-            sub_df = df_raw[df_raw["_time"] >= wakeup]
-            sub_df = sub_df[sub_df["_time"] <= bedtime]
-            sub_df = sub_df[sub_df["_time"].isin(valid_dd["_time"])]
+        # Valid measurements
+        valid_dd = df_dd[df_dd["_time"] >= wakeup]
+        valid_dd = valid_dd[valid_dd["_time"] <= bedtime]
 
-            alertness = max(0, (4 - np.nanmean(sub_df["sleep_f"])) / 4 * 100)
-            alertness = min(100, alertness)
-            alertness_contributor.append(alertness)
+        # Sleep_f measurements
+        sub_df = df_raw[df_raw["_time"] >= wakeup]
+        sub_df = sub_df[sub_df["_time"] <= bedtime]
+        sub_df = sub_df[sub_df["_time"].isin(valid_dd["_time"])]
 
-        return alertness_contributor
-    except Exception as e:
-        print(f"Error in alert_score: {e}")
-        return alertness_contributor
+        alertness = max(0, (4 - np.nanmean(sub_df["sleep_f"])) / 4 * 100)
+        alertness = min(100, alertness)
+        alertness_contributor.append(alertness)
+
+    return alertness_contributor
 
 
 def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame):
@@ -343,44 +341,40 @@ def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame):
         NWASO (list): a list of the NWASO scores for recent days.
     """
     NWASO = []
-    try:
-        for day in range(0, len(df)):
-            today = df["_time"].iloc[day]
-            wakeup = today + timedelta(
-                minutes=int(df["sleep_end_time_offset_mins"].iloc[day])
-            )
-            bedtime = today + timedelta(
-                minutes=int(df["sleep_start_time_offset_mins"].iloc[day])
-            )
+    for day in range(0, len(df)):
+        today = df["_time"].iloc[day]
+        wakeup = today + timedelta(
+            minutes=int(df["sleep_end_time_offset_mins"].iloc[day])
+        )
+        bedtime = today + timedelta(
+            minutes=int(df["sleep_start_time_offset_mins"].iloc[day])
+        )
 
-            sleep_df = df_raw[df_raw["_time"] > bedtime]
-            sleep_df = sleep_df[sleep_df["_time"] < wakeup].reset_index(drop=True)
+        sleep_df = df_raw[df_raw["_time"] > bedtime]
+        sleep_df = sleep_df[sleep_df["_time"] < wakeup].reset_index(drop=True)
 
-            # Wakeups
-            NWASO_idx = sleep_df.loc[sleep_df["sleep_f"] != 5].index.to_numpy()
-            split_points = np.where(np.diff(NWASO_idx) != 1)[0] + 1
-            wakeup_groups = np.split(NWASO_idx, split_points)
-            wakeup_groups = [
-                g for g in wakeup_groups if 0 not in g and len(sleep_df) - 1 not in g
-            ]
+        # Wakeups
+        NWASO_idx = sleep_df.loc[sleep_df["sleep_f"] != 5].index.to_numpy()
+        split_points = np.where(np.diff(NWASO_idx) != 1)[0] + 1
+        wakeup_groups = np.split(NWASO_idx, split_points)
+        wakeup_groups = [
+            g for g in wakeup_groups if 0 not in g and len(sleep_df) - 1 not in g
+        ]
 
-            len_wakeups = [len(g) * 5 for g in wakeup_groups]  # minutes
-            num_wakeups = max(0, len(wakeup_groups))
+        len_wakeups = [len(g) * 5 for g in wakeup_groups]  # minutes
+        num_wakeups = max(0, len(wakeup_groups))
 
-            # Component 1: Number of wakeups
-            lim = 7  # for Otsuka-san
-            comp1 = get_score(num_wakeups, 0, lim)
+        # Component 1: Number of wakeups
+        lim = 7  # for Otsuka-san
+        comp1 = get_score(num_wakeups, 0, lim)
 
-            # Component 2: Length of wakeups
-            comp2 = get_score(sum(len_wakeups), 0, lim * 5)
-            nwaso = (comp1 + comp2) / 2
-            # nwaso = safe_float_to_int(nwaso)
-            NWASO.append(nwaso)
+        # Component 2: Length of wakeups
+        comp2 = get_score(sum(len_wakeups), 0, lim * 5)
+        nwaso = (comp1 + comp2) / 2
+        # nwaso = safe_float_to_int(nwaso)
+        NWASO.append(nwaso)
 
-        return NWASO
-    except Exception as e:
-        print(f"Error in nwaso_fn: {e}")
-        return NWASO
+    return NWASO
 
 
 def breathing_score(df: pd.DataFrame):
@@ -389,18 +383,30 @@ def breathing_score(df: pd.DataFrame):
         df (pd.DataFrame): the daily prod dataframe of the user for recent days.
 
     Returns:
-        ahi (float): the AHI score for recent days.
+        ahi_scores (list): a list of AHI scores for recent days.
     """
-    ahi_contributor = []
     try:
-        for day in range(0, len(df)):
-            ahi_score = max(0, min(df["breathing"].iloc[day], 30))
-            ahi_contributor.append(ahi_score)
+        ahi = df["sleep_ahi_max"]
+        sleep_time = df["sleep_total_time_true"]
+        sleep_time = sleep_time.fillna(0)
 
-        return ahi_contributor
+        ahi_scores = []
+        ahi_limit = 20  # everything over will be 0
+        for i in range(len(ahi)):
+            value = ahi[i]
+            if value == -1 or sleep_time[i] == 0:
+                score = np.nan
+            elif value == 0:
+                score = 100
+            else:
+                score = max((ahi_limit - value) / ahi_limit * 100, 0)
+            ahi_scores.append(score)
+
+        return ahi_scores
     except Exception as e:
         print(f"Error in breathing_score: {e}")
-        return ahi_contributor
+        return []
+
 
 def sleep_score_fn(
     df: pd.DataFrame,

@@ -96,6 +96,7 @@ def test_sleep_score(test_case_file):
     df_dd["_time"] = pd.to_datetime(df_dd["_time"])
 
     df_raw = pd.read_csv(raw_csv_path)
+    df_raw["_time"] = pd.to_datetime(df_raw["_time"])
 
     # Extract parameters from JSON
     age = input_data["age"]
