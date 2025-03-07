@@ -51,7 +51,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         if num_one_feature > 1:
             for k in range(1, num_one_feature):
                 # if current sample is not wearing or in charging
-                if not valid[k]: # or temperature_features[k] < 28:
+                # if not valid[k]: # or temperature_features[k] < 28:
+                if (not valid[k]) or (temperature_features[k] < 27):
                     # set the sleep time of this sample to be 0
                     sleep_time_features[k] = 0
                     # set the value for output to be -1, means awake, so it will not be counted as sleep
