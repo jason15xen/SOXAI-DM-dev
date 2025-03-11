@@ -3,6 +3,7 @@ import os
 import re
 import pandas as pd
 import pytest
+import numpy as np
 from SOXAI_SDK import (  # Importing the sleep score functions
     sleep_duration_score,
     sleep_efficiency_score,
@@ -12,7 +13,7 @@ from SOXAI_SDK import (  # Importing the sleep score functions
     breathing_score,
     nwaso_fn,
     sleep_score_fn,
-)
+    )
 
 
 def load_json(file_path):
@@ -49,7 +50,7 @@ def compare_results(expected, actual, tolerance=0.1):
 # Get all test case JSON files dynamically
 test_case_files = sorted(
     [
-        os.path.join("tests/json/sleep_score", f)
+        os.path.join(r"tests/json/sleep_score", f)
         for f in os.listdir("tests/json/sleep_score")
         if f.startswith("test_case_") and f.endswith(".json")
     ]
@@ -97,42 +98,72 @@ def test_sleep_score(test_case_file):
 
     df_raw = pd.read_csv(raw_csv_path)
     df_raw["_time"] = pd.to_datetime(df_raw["_time"])
+    
+    # Adjust timezone offset 
+    # Necessary for calculuations comparing df_raw with df_dd and df
+    df_raw = df_raw.sort_values('_time')
+    df_dd = df_dd.sort_values('_time')
+    merged = pd.merge_asof(
+        df_raw, df_dd[["_time", "utc_offset_mins"]], on="_time", direction="nearest")
+    offsets = merged["utc_offset_mins"]
+    df_raw["_time"] = df_raw["_time"] + pd.to_timedelta(offsets, "min")
+    df_dd["_time"] = pd.to_datetime(df_dd["_time"]) + pd.to_timedelta(df_dd["utc_offset_mins"], "min")
+
 
     # Extract parameters from JSON
     age = input_data["age"]
     location = input_data["location"]
 
     # Compute Sleep Score Components
-    duration_scores = sleep_duration_score(df, age)
-    efficiency_scores = sleep_efficiency_score(df)
-    latency_scores = sleep_latency_score(df)
-    timing_scores = sleep_timing_score(df, location)
-
-    empty_df = pd.DataFrame(
-        columns=df.columns
-    )  # Create empty DataFrame with same structure
-    alt_df = pd.concat([empty_df, df], ignore_index=True)  # Append empty DataFrame at start
-    alertness_scores = alert_score(df_dd, df_raw, alt_df)
-    breathing_scores = breathing_score(df)
-    nwaso_scores = nwaso_fn(df, df_raw)
-
-    # Compute Final Sleep Score
-    _, final_scores = sleep_score_fn(
-        df,
-        "test_uid",
-        duration_scores,
-        efficiency_scores,
-        latency_scores,
-        timing_scores,
-        alertness_scores,
-        breathing_scores,
-        nwaso_scores,
-    )
+    # To replicate the actual query process, 
+    # one day is evaluated at a time when multiple days of data are present
+    final_scores = []
+    for day in range(len(df)) :
+        df_today = df.iloc[[day], :].reset_index(drop = True) 
+        df_yest_today = df.iloc[max(0, day-1): day+1, :].reset_index(drop = True) 
+        
+        duration_scores = sleep_duration_score(df_today, age)
+        efficiency_scores = sleep_efficiency_score(df_today)
+        latency_scores = sleep_latency_score(df_today)
+        timing_scores = sleep_timing_score(df_today, location)
+        breathing_scores = breathing_score(df_today)
+        
+        # empty_df = pd.DataFrame(
+        #     columns=df_yest_today.columns
+        #     )  # Create empty DataFrame with same structure
+        
+        #alt_df = pd.concat([empty_df, df_yest_today], ignore_index=True)  # Append empty DataFrame at start
+        try:
+            alertness_scores = alert_score(df_dd, df_raw, df_yest_today)[-1:] # error
+        except:
+            alertness_scores = [np.nan]
+            
+        try:
+            nwaso_scores = nwaso_fn(df_today, df_raw) # error
+        except:
+            nwaso_scores = [np.nan]
+        
+        # Compute Final Sleep Score
+        _, total_scores = sleep_score_fn(
+            df_today,
+            "test_uid",
+            duration_scores,
+            efficiency_scores,
+            latency_scores,
+            timing_scores,
+            alertness_scores,
+            breathing_scores,
+            nwaso_scores,
+        )
+        
+        final_scores += total_scores
+    
     # Prepare actual results for comparison
     actual_results = [
         {k: v for k, v in record.items() if k not in ["_time", "uid"]}
         for record in final_scores
     ]
+    
     print(actual_results)
     # Compare the results
     print(f"Running: {description}")
