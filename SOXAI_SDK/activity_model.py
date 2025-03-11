@@ -20,19 +20,28 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         age = 30
         gender = 0.5 # 1 for male, 0 for female
 
+
+        def get_user_info(key, convert_func, default_value):
+            try:
+                return convert_func(self.user_info[key])
+            except:
+                return default_value
+           
+
         if self.user_info is not None:
-            if 'step_goal' in self.user_info.keys() and self.user_info['step_goal'] is not None:
-                target_step = int(self.user_info['step_goal'])
-            if 'weight' in self.user_info.keys() and self.user_info['weight'] is not None:
-                user_weight = float(self.user_info['weight'])
-            if 'height' in self.user_info.keys() and self.user_info['height'] is not None:
-                user_height = float(self.user_info['height'])
-            if 'gender' in self.user_info.keys() and self.user_info['gender'] is not None:
-                gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
-                gender = gender_converter(self.user_info['gender'])
-            if 'date_of_birth' in self.user_info.keys() and self.user_info['date_of_birth'] is not None:
-                age = datetime.datetime.now().year - int(self.user_info['date_of_birth'].split('-')[0])
-                age = 30 if age < 0 or age > 120 else age
+            target_step = get_user_info('step_goal', int, target_step)
+            user_weight = get_user_info('weight', float, user_weight)
+            user_height = get_user_info('height', float, user_height)
+
+            # Get gender
+            gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
+            gender = get_user_info('gender', gender_converter, gender)
+
+            # Filter age
+            birth_year = get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
+            age = datetime.datetime.now().year - birth_year
+            age = 30 if age < 0 or age > 120 else age
+           
             
         target_step = 10000  # fix target step doesn't change with user's setting
 
