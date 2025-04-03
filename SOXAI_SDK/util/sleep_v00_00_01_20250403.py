@@ -175,7 +175,9 @@ def find_labels(y, cycle, first_cycle):
         # Always start with REM state for following cycles (previous cycle was trimmed to ensure starting REM stage):
         label_REM = y[0]
         # Under Yamamoto-sensei's theory, we should use hrv to distinguish between light and deep
-        possible_light = [i for i, value in enumerate(hrv_mean) if value == max(hrv_mean[:label_REM] + hrv_mean[label_REM + 1:])]        
+        possible_light = [i for i, value in enumerate(hrv_mean) if value == max(hrv_mean[:label_REM] + hrv_mean[label_REM + 1:])]
+        if not possible_light:
+            raise ValueError("No valid light stage found. The possible_light list is empty.")
         label_light = [i for i in possible_light if i != label_REM][0]
         label_deep = [xi for xi in list(range(clusters)) if xi != label_light and xi != label_REM][0]
 
