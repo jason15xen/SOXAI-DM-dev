@@ -16,18 +16,53 @@ detail_keys_dict = {
 }
 
 daily_keys_dict = {
-    'feature': [],
-    'activity': ['activity_score', 'activity_calories', 'activity_steps', 'activity_ree_calories'],
-    'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min",
-               "health_hrv_max",
-               "health_stress", "health_stress_min", "health_stress_max", "health_spo2", "health_spo2_min",
-               "health_spo2_max",
-               "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time',
-              'sleep_n2_time',
-              'sleep_n3_time', 'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean',
-              'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency', 'sleep_awake_time', 'sleep_total_time_exclude_awake', 
-              'sleep_light_time', 'sleep_deep_time']
+    "feature": [],
+    "activity": [
+        "activity_score",
+        "activity_calories",
+        "activity_steps",
+        "activity_ree_calories",
+    ],
+    "health": [
+        "health_score",
+        "health_hr",
+        "health_hr_min",
+        "health_hr_max",
+        "health_hrv",
+        "health_hrv_min",
+        "health_hrv_max",
+        "health_stress",
+        "health_stress_min",
+        "health_stress_max",
+        "health_spo2",
+        "health_spo2_min",
+        "health_spo2_max",
+        "health_temperature",
+        "health_temperature_min",
+        "health_temperature_max",
+        "health_blood_pressure",
+    ],
+    "sleep": [
+        "sleep_start_time",
+        "sleep_end_time",
+        "sleep_total_time",
+        "sleep_rem_time",
+        "sleep_n1_time",
+        "sleep_n2_time",
+        "sleep_n3_time",
+        "sleep_score",
+        "sleep_nap_time",
+        "sleep_hr_mean",
+        "sleep_hr_min",
+        "sleep_hrv_mean",
+        "sleep_respiration_rate",
+        "sleep_ahi_max",
+        "sleep_latency",
+        "sleep_awake_time",
+        "sleep_total_time_exclude_awake",
+        "sleep_light_time",
+        "sleep_deep_time",
+    ],
 }
 
 apply_func_on = lambda func, x: list(map(func, np.array(x)))
@@ -121,9 +156,9 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
             }
 
         model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                      "sleep_score", "nap_time", "hr_mean", "hrv_mean", "respiration_rate", "ahi_max", "sleep_latency",
-                      "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
-        daily_keys = daily_keys_dict['sleep']
+                     "sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", "respiration_rate", "ahi_max", 
+                     "sleep_latency", "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
+        daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
         daily_info = {}
