@@ -197,7 +197,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
             else:
 
                 latency_zc_th = 400
-                latency_max_count = 2
+                latency_max_count = 12
                 try:
                 # if False:
                     # if user sync the data after awaking for a while (at least 5 minutes):
@@ -223,16 +223,17 @@ class SleepModel(BaseEstimator, RegressorMixin):
                                                           -1]
 
                     latency_count = 0
-                    latency_index = sleep_out_trip[0] - 2
-                    latency = 10 - sleep_time_features[latency_index]
-                    latency_index -= 1
-                    while latency_count < latency_max_count and latency_index > 0:
-                        if ZC_features[latency_index] < latency_zc_th:
+                    latency_index = sleep_out_trip[0] - 1
+                    latency = 5 - sleep_time_features[latency_index]
+                    while latency_count < latency_max_count and latency_index > 0 and latency_index-1 > 0:
+                        if ((ZC_features[latency_index] < latency_zc_th or ZC_features[latency_index - 1] < latency_zc_th)
+                                and ((valid[latency_index] > 0) and (temperature_features[latency_index] >= 27))):
                             latency += 5
                             latency_count += 1
                             latency_index -= 1
                         else:
                             break
+
 
                 except:
                 # else:
@@ -245,11 +246,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     AHI_features_output = AHI_features[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [AHI_features[sleep_out_trip[1]]]
                     sleep_stage_features_output = sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]+1] + [-1]
                     latency_count = 0
-                    latency_index = sleep_out_trip[0]
-                    latency = 10 - sleep_time_features[latency_index]
-                    latency_index -= 1
-                    while latency_count < latency_max_count and latency_index > 0:
-                        if ZC_features[latency_index] < latency_zc_th:
+                    latency_index = sleep_out_trip[0] - 1
+                    latency = 5 - sleep_time_features[latency_index]
+                    while latency_count < latency_max_count and latency_index > 0 and latency_index - 1 > 0:
+                        if ((ZC_features[latency_index] < latency_zc_th or ZC_features[latency_index - 1] < latency_zc_th)
+                                and ((valid[latency_index] > 0) and (temperature_features[latency_index] >= 27))):
                             latency += 5
                             latency_count += 1
                             latency_index -= 1
