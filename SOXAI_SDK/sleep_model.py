@@ -19,7 +19,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.daily_out = None
         self.detail_out = None
     def fit(self, features_input_dict, y=None):
-        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax
+        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax, take_nonzero_min
         # features is a 2D array, get each features according to the key index, using dictionary should be better
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
@@ -115,7 +115,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 sleep_start_last = sleep_start
 
-
         if len(sleep_index) >= 2:
             if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                 sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
@@ -126,7 +125,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
 
         if len(sleep_trip_index) > 0:
-            
+
             sleep_cluster = []
             current_cluster = [0, 0, 0]
 
@@ -163,7 +162,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 if sleep_time_features[i] <5:
                     sleep_stage_features_out[i] = -1  # awake
 
-          
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
                 self.detail_out = {
@@ -184,8 +182,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "n3_time": 0,
                     "sleep_score": 0,
                     "efficiency": 0,
-                    "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
+                    "nap_time": sum(
+                        [sleep_time_features[kk] for kk in sleep_out_trip[2]]
+                    ),
                     "hr_mean": 0,
+                    "hr_min": 0,
                     "hrv_mean": 0,
                     "respiration_rate": 0,
                     "ahi_max": 0,
@@ -199,7 +200,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 latency_zc_th = 400
                 latency_max_count = 12
                 try:
-                # if False:
+                    # if False:
                     # if user sync the data after awaking for a while (at least 5 minutes):
                     if sleep_out_trip[1] + 2 < len(time_feature) and (pd.Timestamp(time_feature[sleep_out_trip[1] + 1]) - pd.Timestamp(time_feature[sleep_out_trip[1] ])).total_seconds()<=300:
                         time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
@@ -236,7 +237,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
 
                 except:
-                # else:
+                    # else:
                     # if user sync data immediately after awaking (The least sleep_f is 5):
                     time_feature_output = time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [pd.Timedelta(minutes=5)+time_feature[sleep_out_trip[1]]]
                     sleep_time_features_output = sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [0]
@@ -316,6 +317,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "sleep_score": 0,
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
+                "hr_min": take_nonzero_min(HR_features_output),
                 "hrv_mean": take_nonzero_mean(HRv_features_output),
                 "respiration_rate": take_nonzero_nanmean_float(respirate_features_output),
                 "ahi_max": ahi,
@@ -342,6 +344,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "efficiency": 0,
                 "nap_time": 0,
                 "hr_mean": 0,
+                "hr_min": 0,
                 "hrv_mean": 0,
                 "respiration_rate": 0,
                 "ahi_max": 0,
@@ -444,7 +447,6 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
     
     def transform(self, sleep_dict, y=None):
         return self.detail_out, self.daily_out
-
 
 
 def choronotype_process(sleep_info_df):
@@ -594,5 +596,3 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_inte
     }
 
     return detail_out_1min, daily_out_1min
-
-    
