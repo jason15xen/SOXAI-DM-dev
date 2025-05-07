@@ -23,22 +23,25 @@ sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="raw_data_20250
 
 # plt.show()
 
-
-# days = range(1,25)
-# for day in days:
-#     try:
-#         sleep_data = SOXAI_SDK_main.main(query_id="soxai_app_233", query_date=f"2024-02-{day:02}")
-#         file = 'sleep_daily_info_20240917_sleep_model.csv'
-#         if not os.path.exists(file):
-#             output = {k: [sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
-#             pd.DataFrame(output).to_csv(file, index=False)
-#         else:
-#             pd_previous_file = pd.read_csv(file)
-#             output = {k: pd_previous_file[k].tolist() + [sleep_data['daily_info'][k]] for k in
-#                       sleep_data['daily_info'].keys()}
-#             pd.DataFrame(output).to_csv(file, index=False)
-#     except:
-#         continue
+ids = ["JqVQUlKBlMTPnPi0yFKJKjAr3W82", "JeHidkPhbpSIHQV8QGAcO0f4lPE2"]
+flag = "new"
+days = range(1,25)
+for id in ids:
+    for day in days:
+        try:
+            sleep_data, health_data, act_data  = SOXAI_SDK_main.main(query_id=id, query_date=f"2025-04-{day:02}", models=['sleep', 'health', 'activity'], info='latency')
+            file = f'{id}_sleep_daily_info_20250424_{flag}.csv'
+            if not os.path.exists(file):
+                output = {k: [sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
+                pd.DataFrame(output).to_csv(file, index=False)
+            else:
+                pd_previous_file = pd.read_csv(file)
+                output = {k: pd_previous_file[k].tolist() + [sleep_data['daily_info'][k]] for k in
+                          sleep_data['daily_info'].keys()}
+                pd.DataFrame(output).to_csv(file, index=False)
+        except:
+            print("Error happens")
+            continue
 
 # plt.show()
 # sleep_data = SOXAI_SDK_main.main(query_id="soxai_app_233", query_date=f"2024-02-15")
