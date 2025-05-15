@@ -21,6 +21,8 @@ def main(query_id, query_date, models, info='default'):
     features = feature_list[query_date]
     daily_info = {}
 
+    sleep_data, health_data, act_data = {}, {}, {}
+
     debug_output_folder = 'debug_output'
     if not os.path.exists(debug_output_folder):
         os.makedirs(debug_output_folder)
