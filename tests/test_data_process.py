@@ -166,13 +166,13 @@ def test_sleep():
     # Test 2024-11-18T21:15:00+09:00 - 2024-11-18T23:55:00+09:00
     result_1 = data_process(json_sleep_1, "sleep", query_day="2024-11-19")
     assert result_1["detail"]["time"][0] == pd.Timestamp(
-        "2024-11-18 22:00:00+0900", tz="UTC+09:00"
+        "2024-11-18 21:45:00+0900", tz="UTC+09:00"
     )  # First time
     assert result_1["detail"]["time"][-1] == pd.Timestamp(
         "2024-11-19 00:00:00+0900", tz="UTC+09:00"
     )  # Last time
     assert result_1["daily_info"]["sleep_start_time"] == pd.Timestamp(
-        "2024-11-18 22:01:00+0900", tz="UTC+09:00"
+        "2024-11-18 21:44:00+0900", tz="UTC+09:00"
     )
     assert result_1["daily_info"]["sleep_end_time"] == pd.Timestamp(
         "2024-11-18 23:56:00+0900", tz="UTC+09:00"
@@ -195,24 +195,24 @@ def test_sleep():
         "2024-11-19 14:45:00+0900", tz="Asia/Tokyo"
     )  # Last time
     assert result_3["daily_info"]["sleep_start_time"] == pd.Timestamp(
-        "2024-11-19 13:26:00+0900", tz="Asia/Tokyo"
+        "2024-11-19 13:21:00+0900", tz="Asia/Tokyo"
     )
     assert result_3["daily_info"]["sleep_end_time"] == pd.Timestamp(
         "2024-11-19 14:41:00+0900", tz="Asia/Tokyo"
     )
-    assert result_3["daily_info"]["sleep_total_time"] == 75
+    assert result_3["daily_info"]["sleep_total_time"] == 80
     assert result_3["daily_info"]["sleep_score"] == 16
 
     # Test 2024-11-18T20:00:00+09:00 - 2024-11-19T23:55:00+09:00
     result_4 = data_process(json_sleep_4, "sleep", query_day="2024-11-19")
     assert result_4["detail"]["time"][0] == pd.Timestamp(
-        "2024-11-19 03:30:00+0900", tz="UTC+09:00"
+        "2024-11-19 03:25:00+0900", tz="UTC+09:00"
     )  # First time
     assert result_4["detail"]["time"][-1] == pd.Timestamp(
         "2024-11-19 09:30:00+0900", tz="UTC+09:00"
     )  # Last time
     assert result_4["daily_info"]["sleep_start_time"] == pd.Timestamp(
-        "2024-11-19 03:31:00+0900", tz="UTC+09:00"
+        "2024-11-19 03:21:00+0900", tz="UTC+09:00"
     )
     assert result_4["daily_info"]["sleep_end_time"] == pd.Timestamp(
         "2024-11-19 09:29:00+0900", tz="UTC+09:00"
