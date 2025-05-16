@@ -18,7 +18,7 @@ warnings.filterwarnings("ignore")
 # sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-10-02", models=['sleep', 'health', 'activity'], info='1min')
 
 # raw_data_20250403031528
-# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2025-04-02", models=['sleep'], info='StartEndTime')
+# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2025-04-05", models=['sleep'], info='StartEndTime')
 
 
 # plt.show()
