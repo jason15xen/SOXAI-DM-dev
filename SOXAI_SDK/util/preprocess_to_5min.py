@@ -16,7 +16,7 @@ def process_time_to_5min(dict_features:dict):
     # make the data into 5-min window
     df_5min = df.resample('5min', origin='epoch').apply(process_each_feature)
     df_5min = df_5min.reset_index()
-    df_5min = df_5min.drop(df_5min[df_5min['exists']==0].index).reset_index()
+    # df_5min = df_5min.drop(df_5min[df_5min['exists']==0].index).reset_index()
     dict_features_out = df_5min.to_dict(orient='list')
     return dict_features_out
 
