@@ -18,19 +18,19 @@ warnings.filterwarnings("ignore")
 # sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-10-02", models=['sleep', 'health', 'activity'], info='1min')
 
 # raw_data_20250403031528
-sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="raw_data_20250403031528", query_date=f"2025-04-02", models=['sleep', 'health', 'activity'], info='1min')
+# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2025-04-05", models=['sleep'], info='StartEndTime')
 
 
 # plt.show()
 
 ids = ["JqVQUlKBlMTPnPi0yFKJKjAr3W82", "JeHidkPhbpSIHQV8QGAcO0f4lPE2"]
-flag = "new"
+flag = "latencyStartTime"
 days = range(1,25)
 for id in ids:
     for day in days:
         try:
-            sleep_data, health_data, act_data  = SOXAI_SDK_main.main(query_id=id, query_date=f"2025-04-{day:02}", models=['sleep', 'health', 'activity'], info='latency')
-            file = f'{id}_sleep_daily_info_20250424_{flag}.csv'
+            sleep_data, health_data, act_data  = SOXAI_SDK_main.main(query_id=id, query_date=f"2025-04-{day:02}", models=['sleep'], info=flag)
+            file = f'{id}_sleep_daily_info_20250515_{flag}.csv'
             if not os.path.exists(file):
                 output = {k: [sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
                 pd.DataFrame(output).to_csv(file, index=False)
