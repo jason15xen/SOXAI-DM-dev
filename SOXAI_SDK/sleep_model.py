@@ -25,7 +25,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         # features is a 2D array, get each features according to the key index, using dictionary should be better
 
         ## processing the data, interpolate the missing data
-        # features_input_dict = process_time_to_5min_interpolate(features_input_dict)
+        features_input_dict = process_time_to_5min_interpolate(features_input_dict)
 
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
