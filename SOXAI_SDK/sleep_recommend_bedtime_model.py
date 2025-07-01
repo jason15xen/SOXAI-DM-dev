@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # Author: Sabrina C. Crepaldi
-# Date: May 2025 (last update)
+# Date: June 2025 (last update)
 # Description: Functions for bedtime and wakeup time recommendation implementation
 # License: MIT License
 # Copyright (c) 2025 Sabrina C. Crepaldi
@@ -224,10 +224,16 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
             'recommended_wakeup_late' (pd.Timestamp): The wakeup time based on the recommended sleep duration and sleep efficiency.
     '''
     
+    city = 'Tokyo'
+    
+    if len(df_dp) == 0 : # No data
+        return None
+    
     # (1) Format
     df_dp['_time'] = pd.to_datetime(df_dp['_time']).dt.date
     today = pd.to_datetime(df_dp['_time'].iloc[-1]) + pd.to_timedelta(24, 'h')
     age_range = sleep_duration_recommendation(age)
+    utc_min = df_dp['utc_offset_mins'].iloc[-1]
     
     # (2) Get holidays based on user location
     holidays_location = holidays_func_by_location(df_dp, location)
@@ -241,7 +247,7 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
         df_bedtime = pd.DataFrame({'ds': df_dp['_time'], 'y': df_dp['sleep_start_time_offset_mins']})
         predicted_bedtime = Prophet_Prediction(df_bedtime, country_holidays)
     except:
-        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, 'Tokyo')
+        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, city)
         flag = False
         
     try: 
@@ -255,7 +261,7 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
     # (4) Find the best sleep habits
     df_best = filter_sleep_habits(df_dp, age_range)
     if len(df_best) == 0 :
-        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, 'Tokyo')
+        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, city)
         flag = False
 
     if flag : 
@@ -278,12 +284,20 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
     # (6) Plots
     # plot_timeline(final_bedtime, final_wakeup_early, final_wakeup_late, uid)
     
-    result_uid = pd.DataFrame({'recommended_bedtime': [final_bedtime], 
-               'recommended_sleeptime': [best_sleep_duration], 
-               'recommended_wakeup_early': [final_wakeup_early], 
-               'recommended_wakeup_late' : [final_wakeup_late]})
+    def convert_iso_format(time, utc_min = 540):
+        from datetime import timedelta, timezone
+        tz = timezone(timedelta(minutes=int(utc_min)))
+        dt = pd.to_datetime(time.strftime('%Y-%m-%dT%H:%M'))
+        dt = dt.replace(tzinfo=tz)
+   
+        return dt.isoformat()
+
+    data_dicts = {'recommended_bedtime': convert_iso_format(final_bedtime, utc_min), 
+               'recommended_sleeptime': int(best_sleep_duration), 
+               'recommended_wakeup_early': convert_iso_format(final_wakeup_early, utc_min), 
+               'recommended_wakeup_late' : convert_iso_format(final_wakeup_late, utc_min)}
     
-    return result_uid
+    return data_dicts
 
 
 if __name__ == "__main__":
@@ -306,5 +320,8 @@ if __name__ == "__main__":
         age = df_age['age'].iloc[0]
         
         result_uid = get_recommended_sleep(df_dp, age, location)
-        result_uid['uid'] = uid
-        results_df = pd.concat([results_df, result_uid], axis = 0).reset_index(drop = True)
+        for key in result_uid.keys():
+            result_uid[key] = [result_uid[key]]
+        result_df = pd.DataFrame(result_uid)
+        result_df['uid'] = uid
+        results_df = pd.concat([results_df, result_df], axis = 0).reset_index(drop = True)
