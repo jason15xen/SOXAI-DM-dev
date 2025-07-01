@@ -331,50 +331,86 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, df: pd.DataFrame):
     return alertness_contributor
 
 
-def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame):
-    """Calculates the number of separate wakeups in the night and gives a score.
+def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame) -> list:
+    '''
+    Calculates the number of separate wakeups in the night and gives a score.
+    
     Arguments:
-        df (pd.DataFrame): the daily prod dataframe of the user for recent days.
-        df_raw (pd.DataFrame): the raw data dataframe of the user for recent days.
+        df (pd.DataFrame): the daily prod dataframe of the user for the current day.
+        df_raw (pd.DataFrame): the raw data dataframe of the user for the current day.
 
     Returns:
-        NWASO (list): a list of the NWASO scores for recent days.
-    """
-    NWASO = []
-    for day in range(0, len(df)):
-        today = df["_time"].iloc[day]
-        wakeup = today + timedelta(
-            minutes=int(df["sleep_end_time_offset_mins"].iloc[day])
-        )
-        bedtime = today + timedelta(
-            minutes=int(df["sleep_start_time_offset_mins"].iloc[day])
-        )
-
-        sleep_df = df_raw[df_raw["_time"] > bedtime]
-        sleep_df = sleep_df[sleep_df["_time"] < wakeup].reset_index(drop=True)
-
-        # Wakeups
-        NWASO_idx = sleep_df.loc[sleep_df["sleep_f"] != 5].index.to_numpy()
-        split_points = np.where(np.diff(NWASO_idx) != 1)[0] + 1
-        wakeup_groups = np.split(NWASO_idx, split_points)
-        wakeup_groups = [
+        NWASO (list): a list of a single NWASO score for the current day.
+    '''
+    
+    today = df["_time"].iloc[0]
+    wakeup = today + timedelta(
+            minutes=int(df["sleep_end_time_offset_mins"].iloc[0]))
+    bedtime = today + timedelta(
+            minutes=int(df["sleep_start_time_offset_mins"].iloc[0]))
+    
+    if bedtime == wakeup :
+        return [None]
+    
+    # We must ensure that the data is sampled at 5 minutes since the value of sleep_f is compared to 5 for sleep (5 minute data)
+    df_raw_5min = df_raw_processed_5_min(df_raw)
+    
+    sleep_df = df_raw_5min[df_raw_5min["_time"] > bedtime]
+    sleep_df = sleep_df[sleep_df["_time"] < wakeup].reset_index(drop=True)
+    
+    if len(sleep_df[sleep_df['sleep_f'] == 5]) == 0 : # No sleep
+        return [None]
+    
+    # Wakeups
+    NWASO_idx = sleep_df.loc[sleep_df["sleep_f"] != 5].index.to_numpy()
+    split_points = np.where(np.diff(NWASO_idx) != 1)[0] + 1
+    wakeup_groups = np.split(NWASO_idx, split_points)
+    wakeup_groups = [
             g for g in wakeup_groups if 0 not in g and len(sleep_df) - 1 not in g
-        ]
+            ]
 
-        len_wakeups = [len(g) * 5 for g in wakeup_groups]  # minutes
-        num_wakeups = max(0, len(wakeup_groups))
+    len_wakeups = [len(g) * 5 for g in wakeup_groups]  # minutes
+    num_wakeups = max(0, len(wakeup_groups))
 
-        # Component 1: Number of wakeups
-        lim = 7  # for Otsuka-san
-        comp1 = get_score(num_wakeups, 0, lim)
+    # Component 1: Number of wakeups
+    lim = 7  # for Otsuka-san
+    comp1 = get_score(num_wakeups, 0, lim)
 
-        # Component 2: Length of wakeups
-        comp2 = get_score(sum(len_wakeups), 0, lim * 5)
-        nwaso = (comp1 + comp2) / 2
-        # nwaso = safe_float_to_int(nwaso)
-        NWASO.append(nwaso)
+    # Component 2: Length of wakeups
+    comp2 = get_score(sum(len_wakeups), 0, lim * 5)
+    NWASO = (comp1 + comp2) / 2
 
-    return NWASO
+    return [NWASO]
+
+def df_raw_processed_5_min(df_raw: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Resampled the df_raw to 5 minutes (if necessary).
+    In some cases, the df_raw has a mix of data sampled for 1 and 5 minutes, which is inconsistent.
+    
+    Arguments:
+        df_raw (pd.DataFrame): the raw data dataframe of the user.
+        
+    Returns:
+        df_resampled (pd.DataFrame): the raw data resampled to 5 min
+    '''
+    
+    # From preprocess_to_5min.py
+    def sum_of_all_value(values): 
+        return np.sum(values) if len(values) > 0 else 0
+
+    def first_value(values):  # From preprocess_to_5min.py
+        return values.iloc[0] if len(values) > 0 else 0
+    
+    df_raw_needed = df_raw[['_time', 'sleep_f']] # we only need the data in these two columns
+    df_raw_needed['_5min_group'] = df_raw_needed['_time'].dt.floor('5T')
+    df_resampled = df_raw_needed.groupby('_5min_group').agg({
+            'sleep_f': sum_of_all_value, 
+            '_time': first_value  
+            }).reset_index(drop=False)
+    df_resampled = df_resampled[['_time', 'sleep_f']]
+    
+    return df_resampled
+
 
 
 def breathing_score(df: pd.DataFrame):
