@@ -1,0 +1,19 @@
+# Enable automatic normalization of line endings
+* text=auto
+
+# Use LF for Python-related and configuration files
+*.py     text eol=lf
+*.ipynb  text eol=lf
+*.sh     text eol=lf
+*.md     text eol=lf
+*.txt    text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.json   text eol=lf
+*.toml   text eol=lf
+*.cfg    text eol=lf
+*.ini    text eol=lf
+*.env    text eol=lf
+
+# Use CRLF for Windows batch scripts if needed
+*.bat    text eol=crlf

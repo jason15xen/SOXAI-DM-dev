@@ -20,7 +20,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.minimum_sleep_time = minimum_sleep_time
         self.daily_out = None
         self.detail_out = None
-    def fit(self, features_input_dict, y=None):
+    def fit(self, features_input_dict,s y=None):
         from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax, take_nonzero_min
         # features is a 2D array, get each features according to the key index, using dictionary should be better
 
