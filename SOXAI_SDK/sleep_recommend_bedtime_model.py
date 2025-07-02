@@ -14,7 +14,7 @@ from prophet import Prophet
 from datetime import timedelta
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
-from location_functions import get_location_from_coordinates, get_sun_patterns
+from .util.location_functions import get_location_from_coordinates, get_sun_patterns
 
 
 def holidays_func_by_location(df_dp: pd.DataFrame, country: str = 'JP', province: str = None) -> list:
@@ -224,7 +224,7 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, north_latitude: float =
             'recommended_wakeup_early' (pd.Timestamp): The wakeup time based on the recommended sleep duration.
             'recommended_wakeup_late' (pd.Timestamp): The wakeup time based on the recommended sleep duration and sleep efficiency.
     '''
-    from location_functions import coordinate_map
+    from .util.location_functions import coordinate_map
    
     if len(df_dp) == 0 :  # No data
         return None
