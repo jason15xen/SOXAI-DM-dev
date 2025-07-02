@@ -10,14 +10,14 @@ import os
 import holidays
 import numpy as np
 import pandas as pd
-from astral import Astral
 from prophet import Prophet
 from datetime import timedelta
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
+from location_functions import get_location_from_coordinates, get_sun_patterns
 
 
-def holidays_func_by_location(df_dp: pd.DataFrame, country: str = 'JP', province: str =None) -> list:
+def holidays_func_by_location(df_dp: pd.DataFrame, country: str = 'JP', province: str = None) -> list:
     '''
     Generates a list of holiday data for the year(s) of user data based on location which may affect user habits.
     
@@ -29,16 +29,16 @@ def holidays_func_by_location(df_dp: pd.DataFrame, country: str = 'JP', province
     Returns:
         holiday_dates(list): A list of the holidays spanning the dates of the collected user data.
     '''
-    
-    earliest_year = df_dp['_time'].iloc[0].year
-    latest_year = df_dp['_time'].iloc[-1].year
-    years = list(set([earliest_year, latest_year]))
-
-    holiday_dates = []
-    for year in years:
-        region_holidays = holidays.country_holidays(country, subdiv=province, years=year)
-        holiday_dates += list(region_holidays.keys())
-    
+    try:
+        earliest_year = df_dp['_time'].iloc[0].year
+        latest_year = df_dp['_time'].iloc[-1].year
+        years = list(set([earliest_year, latest_year]))
+        holiday_dates = []
+        for year in years:
+            region_holidays = holidays.country_holidays(country, subdiv=province, years=year)
+            holiday_dates += list(region_holidays.keys())
+    except:
+        return [] # Error prevention 
     return holiday_dates
 
 
@@ -123,33 +123,33 @@ def filter_sleep_habits(df_dp: pd.DataFrame, age_range: tuple) -> pd.DataFrame:
     return df_best
 
 
-def sleep_timing_mid(today: pd.Timestamp, age_range: tuple, location = False) -> tuple[pd.Timestamp, int]:
+def sleep_timing_mid(today: pd.Timestamp, age_range: tuple = (7, 9), north_latitude: float = 35.68, east_longitude: float = 139.76, tz: str = 'Asia/Tokyo') -> tuple[pd.Timestamp, int]:
     '''
     Finds the best sleep timing based on the night's midpoint when user data is unavailable.
     
     Args:
         today (pd.Timestamp)
         age_range (tuple[int, int]: The range of recommended sleep duration in hours based on the user's age.
-        location (str): The city location of the user.
-        
+        north_latitude (float): The latitude (North is positive, South is negative)
+        east_longitude (float): The longitude (East is positive, West is negative)
+        tz (str): The timezone.
     Returns:
         final_bedtime (pd.Timestamp): The bedtime calculated from the midpoint of the night.
         best_sleep_duration (int): The average sleep duration in minutes recommended for the user based on age.
     '''
-    
     best_sleep_duration = np.mean(age_range) * 60
     
-    if location:
-        a = Astral()
-        a.solar_depression = 'civil'
-        city = a[location]
-        
+    if north_latitude:
         try:
-            yesterday = (today - timedelta(days = 1)).replace(tzinfo=None)
-            sunrise = city.sun(date=today, local=True)['sunrise'] .replace(tzinfo=None)
-            sunset = city.sun(date=yesterday, local=True)['sunset'] .replace(tzinfo=None)
+            sunset, _ = get_sun_patterns(today - pd.to_timedelta(24, 'h'), north_latitude, east_longitude, tz)
+            _, sunrise = get_sun_patterns(today, north_latitude, east_longitude, tz)
+            
+            
+            
+            
+            
             midpoint_start = sunset + timedelta(seconds = (sunrise - sunset).total_seconds()/2)
-        except: # In rare cases where the sunset patterns are unusual (Arctic, Antartica)
+        except: # In rare cases where the sunset patterns are unusual (Arctic, Antartica): # ValueError: Sun never reaches 6 degrees below the horizon, at this location.
             midpoint_start = today.replace(hour=0, minute=0)
 
     else: 
@@ -207,15 +207,16 @@ def plot_timeline(final_bedtime: pd.Timestamp, final_wakeup_early: pd.Timestamp,
     plt.show()
     
 
-def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tuple[pd.Timestamp, pd.Timestamp, pd.Timestamp]:
+def get_recommended_sleep(df_dp: pd.DataFrame, age: int, north_latitude: float = 35.68, east_longitude: float = 139.76) -> tuple[pd.Timestamp, pd.Timestamp, pd.Timestamp]:
     '''
     Calculates the recommended bedtime, wakeup time, and predicted efficiency for tonight.
     
     Args:
         df_dp (pd.DataFrame): The dataframe containing the user's daily prod data.
         age (int): The user's age.
-        location (str): The country location of the user.
-         
+        north_latitude (float): The latitude (North is positive, South is negative)
+        east_longitude (float): The longitude (East is positive, West is negative)
+
     Returns: 
         A dataframe containing the following
             'recommended_bedtime' (pd.Timestamp): The bedtime corresponding to the best user habits.
@@ -223,10 +224,9 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
             'recommended_wakeup_early' (pd.Timestamp): The wakeup time based on the recommended sleep duration.
             'recommended_wakeup_late' (pd.Timestamp): The wakeup time based on the recommended sleep duration and sleep efficiency.
     '''
-    
-    city = 'Tokyo'
-    
-    if len(df_dp) == 0 : # No data
+    from location_functions import coordinate_map
+   
+    if len(df_dp) == 0 :  # No data
         return None
     
     # (1) Format
@@ -234,10 +234,10 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
     today = pd.to_datetime(df_dp['_time'].iloc[-1]) + pd.to_timedelta(24, 'h')
     age_range = sleep_duration_recommendation(age)
     utc_min = df_dp['utc_offset_mins'].iloc[-1]
-    
+    country, province, tz = get_location_from_coordinates(coordinate_map, north_latitude, east_longitude)
     # (2) Get holidays based on user location
-    holidays_location = holidays_func_by_location(df_dp, location)
-    country_holidays = pd.DataFrame({'holiday': location,'ds': pd.to_datetime(holidays_location), 'lower_window': 0,'upper_window': 1,})        
+    holidays_location = holidays_func_by_location(df_dp, country, province)
+    country_holidays = pd.DataFrame({'holiday': country,'ds': pd.to_datetime(holidays_location), 'lower_window': 0,'upper_window': 1,})        
     
     # (3) Run Prophet for predictions
     # Model 1: Predicted bedtime for tonight
@@ -247,7 +247,7 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
         df_bedtime = pd.DataFrame({'ds': df_dp['_time'], 'y': df_dp['sleep_start_time_offset_mins']})
         predicted_bedtime = Prophet_Prediction(df_bedtime, country_holidays)
     except:
-        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, city)
+        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, north_latitude, east_longitude, tz)
         flag = False
         
     try: 
@@ -261,7 +261,7 @@ def get_recommended_sleep(df_dp: pd.DataFrame, age: int, location: False) -> tup
     # (4) Find the best sleep habits
     df_best = filter_sleep_habits(df_dp, age_range)
     if len(df_best) == 0 :
-        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, city)
+        final_bedtime, best_sleep_duration = sleep_timing_mid(today, age_range, north_latitude, east_longitude, tz)
         flag = False
 
     if flag : 
@@ -304,7 +304,19 @@ if __name__ == "__main__":
     
     path_data = r'Bedtime and Sleep Time Recommendation\Implementation\User data'
     uids = os.listdir(path_data)
-    location = 'JP'
+    
+    # North, East
+    location_coordinates = {'Tokyo': (35.68, 139.76),
+                            'Montreal': (45.5019, -73.5674),
+                            'Sydney': (-33.8688, 151.2093),
+                            'London': (51.5072, 0.1276),
+                            'Paris': (48.8575, 2.3514), 
+                            'New York': (40.7128, -74.0060),
+                            'Vancouver': (49.2827, -123.1207), 
+                            'Johannesburg': (-26.2056, 28.0337)
+                            }
+    
+    north_latitude, east_longitude = location_coordinates['Tokyo']
     
     results_df = pd.DataFrame()
     for k in range(0, len(uids)):
@@ -319,7 +331,9 @@ if __name__ == "__main__":
         df_age = pd.read_csv(path_age)
         age = df_age['age'].iloc[0]
         
-        result_uid = get_recommended_sleep(df_dp, age, location)
+        result_uid = get_recommended_sleep(df_dp, age, 
+                                           north_latitude, 
+                                           east_longitude)
         for key in result_uid.keys():
             result_uid[key] = [result_uid[key]]
         result_df = pd.DataFrame(result_uid)
