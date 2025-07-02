@@ -101,9 +101,9 @@ def test_recommended_bedtime_score(test_case_file):
     # Extract parameters from JSON
     age = input_data["age"]
     location = input_data["location"]
-
+    north_latitude, east_longitude = location
     # Compute Recommended Bedtime, Sleep Time, and wakeup times
-    actual_results = get_recommended_sleep(df, age, location)
+    actual_results = get_recommended_sleep(df, age, north_latitude, east_longitude)
     actual_results = [actual_results]
     
     print(actual_results)

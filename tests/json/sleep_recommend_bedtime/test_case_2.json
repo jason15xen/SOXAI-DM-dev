@@ -2,7 +2,10 @@
     "description": "Test case for Bedtime Recommendation Calculation",
     "input": {
         "age": 47,
-        "location": "JP"
+        "location": [
+            35.68,
+            139.76
+        ]
     },
     "expected_results": [
         {
