@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import numpy as np
 from datetime import timedelta
-from SOXAI_SDK import (  # Importing the readiness score functions
+from SOXAI_SDK.readiness_model import (  # Importing the readiness score functions
     RHR_score_fn, 
     get_score, 
     recovery_score_fn, 
