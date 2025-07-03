@@ -64,7 +64,7 @@ test_case_files = sorted(
 
 @pytest.mark.parametrize("test_case_file", test_case_files)
 def test_recommended_bedtime_score(test_case_file):
-    """Run tests for all JSON test cases inside tests/json/sleep_score/"""
+    """Run tests for all JSON test cases inside tests/json/sleep_recommend_bedtime/"""
 
     # Extract test case number from JSON filename (e.g., test_case_1.json → 1)
     match = re.search(r"test_case_(\d+)\.json", test_case_file)
