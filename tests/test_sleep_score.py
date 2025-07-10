@@ -70,7 +70,7 @@ def test_sleep_score(test_case_file):
     print('case_num:;', case_num)
     # Define CSV folder dynamically based on the extracted case number
     current_dir = os.path.dirname(__file__)
-
+    
     csv_folder = f"{current_dir}/csv/sleep_score/test_case_{case_num}/"
 
     # Construct CSV file paths
@@ -112,7 +112,7 @@ def test_sleep_score(test_case_file):
 
     # Extract parameters from JSON
     age = input_data["age"]
-    location = input_data["location"]
+    north_latitude, east_longitude = input_data["location"]
 
     # Compute Sleep Score Components
     # To replicate the actual query process, 
@@ -125,7 +125,7 @@ def test_sleep_score(test_case_file):
         duration_scores = sleep_duration_score(df_today, age)
         efficiency_scores = sleep_efficiency_score(df_today)
         latency_scores = sleep_latency_score(df_today)
-        timing_scores = sleep_timing_score(df_today, location)
+        timing_scores = sleep_timing_score(df_today, north_latitude, east_longitude)
         breathing_scores = breathing_score(df_today)
         
         # empty_df = pd.DataFrame(
@@ -173,3 +173,5 @@ def test_sleep_score(test_case_file):
 
 if __name__ == "__main__":
     pytest.main()
+    # for test_case_file in test_case_files:
+    #     test_sleep_score(test_case_file)

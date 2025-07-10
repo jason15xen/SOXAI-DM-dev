@@ -1,0 +1,18 @@
+{
+    "description": "Test case for Bedtime Recommendation Calculation",
+    "input": {
+        "age": 52,
+        "location": [
+            null,
+            null
+        ]
+    },
+    "expected_results": [
+        {
+            "recommended_bedtime": "2025-04-04T00:05:00+09:00",
+            "recommended_sleeptime": 466,
+            "recommended_wakeup_early": "2025-04-04T07:51:00+09:00",
+            "recommended_wakeup_late": "2025-04-04T07:51:00+09:00"
+        }
+    ]
+}

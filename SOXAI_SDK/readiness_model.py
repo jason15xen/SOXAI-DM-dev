@@ -1,6 +1,6 @@
 
 # Code
-
+from .util.location_functions import get_location_from_coordinates
 import pandas as pd
 import numpy as np
 from scipy.stats import norm
@@ -8,43 +8,43 @@ from scipy.interpolate import interp1d
 import math
 import random
 from prophet import Prophet
-import jpholiday
+import holidays
 
-def holidays_fun(df: pd.DataFrame): 
-    '''Holidays for the year(s) of user data. 
-        May be useful for Prophet model since behavior can be affected by holidays.
-        
-        Args:
-            df (pd.DataFrame): A dataframe of all readiness scores for the last 30-60 days.
-        Returns:
-            holidays (list: datetime): A list of holidays over the user ring use.
-        
+def holidays_func_by_location(df: pd.DataFrame, country: str = 'JP', province: str = None) -> list:
+    '''Generates a list of holiday data for the year(s) of user data based on location which may affect user habits.
+    Args:
+        df_dp (pd.DataFrame): The dataframe containing the user's daily prod data.
+        country (str): The country location of the user.
+        province (str): The location of the user inside their country.
+    Returns:
+        holiday_dates(list): A list of the holidays spanning the dates of the collected user data.
     '''
-    earliest_year = df['day'].iloc[0].year
-    latest_year = df['day'].iloc[-1].year
-    years = list( set([earliest_year, latest_year]))
-    holidays = []
-    for i in years:
-        x = jpholiday.year_holidays(i)
-        x = [i[0] for i in x]
-        holidays += x
-    return sorted(holidays)
-
-def predict_readiness_today(df_score: pd.DataFrame): 
+    try:
+        earliest_year = df['day'].iloc[0].year
+        latest_year = df['day'].iloc[-1].year
+        years = list( set([earliest_year, latest_year]))
+        holiday_dates = []
+        for year in years:
+            region_holidays = holidays.country_holidays(country, subdiv=province, years=year)
+            holiday_dates += list(region_holidays.keys())
+    except:
+        return [] # Error prevention 
+    return holiday_dates
+def predict_readiness_today(df_score: pd.DataFrame, north_latitude: float = 35.68, east_longitude: float = 139.76): 
     '''Predict the readiness score for today.
-    
         Arguments:
             df_score (pd.DataFrame): A dataframe of all readiness scores for the last 30-60 days.
+            north_latitude (float): The latitude (North is positive, South is negative)
+            east_longitude (float): The longitude (East is positive, West is negative)
         Returns:
             A prediction of the "Readiness score" for today.
-            
     '''
-
+    from .util.location_functions import coordinate_map
     df_score['day'] = pd.to_datetime(df_score['day']).dt.date 
-    
+    country, province, _ = get_location_from_coordinates(coordinate_map, north_latitude, east_longitude)
     # (1) Get holidays in that year (optional) - can be useful for modeling
-    holidays = holidays_fun(df_score)
-    japanese_holidays = pd.DataFrame({'holiday': 'japan',
+    holidays = holidays_func_by_location(df_score, country, province)
+    japanese_holidays = pd.DataFrame({'holiday': country,
                                       'ds': pd.to_datetime(holidays),
                                       'lower_window': 0,
                                       'upper_window': 1,})
@@ -342,7 +342,7 @@ if __name__ == "__main__":
     
     path = r'C:\..\userdata'
     for folder in os.listdir(path):
-        
+        break
         # To save results for analysis
         results = {'day': [],
                    'rhr':[],
@@ -405,7 +405,7 @@ if __name__ == "__main__":
             
             # (6) Sleep Balance Contributor
             sleep_avg = daily_df_14days['weighed_sleep_total_time_true'].iloc[row]
-            target_sleep = 8 * 60 * 60
+            target_sleep = 8*60*60
             sleep_balance_score = sleep_balance_fn(sleep_avg, target_sleep = 8 * 60 * 60)
             
             # (7) Sleep Regularity Score
@@ -461,4 +461,16 @@ if __name__ == "__main__":
         df_score = df_score[['Day', 'Readiness score']]
         df_score = df_score.rename(columns = {'Day':'day', 
                                               'Readiness score': 'readiness'}) # to match the names used in influxdb
-        predicted_readiness_score = predict_readiness_today(df_score)
+        
+        # North, East
+        location_coordinates = {'Tokyo': (35.68, 139.76),
+                                'Montreal': (45.5019, -73.5674),
+                                'Sydney': (-33.8688, 151.2093),
+                                'London': (51.5072, 0.1276),
+                                'Paris': (48.8575, 2.3514), 
+                                'New York': (40.7128, -74.0060),
+                                'Vancouver': (49.2827, -123.1207), 
+                                'Johannesburg': (-26.2056, 28.0337)
+                                }
+        north_latitude, east_longitude = location_coordinates['Tokyo']
+        predicted_readiness_score = predict_readiness_today(df_score, north_latitude, east_longitude)
