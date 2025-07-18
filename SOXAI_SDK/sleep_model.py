@@ -4,9 +4,7 @@ from datetime import timedelta
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 import pandas as pd
 import datetime
-
-from .util.preprocess_to_5min import process_each_feature, process_time_to_5min_interpolate
-from .util.sleep_v00_00_01_20250403 import sleep_stage_whole_night
+from .util.sleep_v00_00_01_20240917 import sleep_stage_whole_night
 
 
 class SleepModel(BaseEstimator, RegressorMixin):
@@ -21,12 +19,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         self.daily_out = None
         self.detail_out = None
     def fit(self, features_input_dict, y=None):
-        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax, take_nonzero_min
+        from .common import linear_score_model, inplace_dict_keys, take_nonzero_mean, take_nonzero_nanmean_float, take_nanmax
         # features is a 2D array, get each features according to the key index, using dictionary should be better
-
-        ## processing the data, interpolate the missing data
-        features_input_dict = process_time_to_5min_interpolate(features_input_dict)
-
         time_feature = features_input_dict['time']
         sleep_time_features = features_input_dict['sleep']  # storing how much time user in stable state in each 5 minutes
         sleep_stage_features_out = [-1] * len(time_feature)  # for output the sleep prediction
@@ -37,8 +31,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
         temperature_features = features_input_dict['T']
         valid = features_input_dict['valid']
         ZC_features = features_input_dict['actigraph']
-
-
 
         sample_interval = 5
 
@@ -123,6 +115,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 sleep_start_last = sleep_start
 
+
         if len(sleep_index) >= 2:
             if (time_feature[sleep_index[-1]] - time_feature[sleep_index[0]]).total_seconds() / 60 >= self.minimum_sleep_time:
                 sleep_trip_index.append([sleep_index[0], sleep_index[-1], sleep_index, sleep_features])
@@ -133,7 +126,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     sleep_stage_features_out[sleep_index[n]] = stages_classified[n]
 
         if len(sleep_trip_index) > 0:
-
+            
             sleep_cluster = []
             current_cluster = [0, 0, 0]
 
@@ -170,6 +163,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 if sleep_time_features[i] <5:
                     sleep_stage_features_out[i] = -1  # awake
 
+          
             # if the longest sleep time is less than 6*5=30min minutes, then it is classified as nap, only output the nap time, not output sleep
             if len(sleep_out_trip[2]) <= 6:
                 self.detail_out = {
@@ -190,11 +184,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "n3_time": 0,
                     "sleep_score": 0,
                     "efficiency": 0,
-                    "nap_time": sum(
-                        [sleep_time_features[kk] for kk in sleep_out_trip[2]]
-                    ),
+                    "nap_time": sum([sleep_time_features[kk] for kk in sleep_out_trip[2]]),
                     "hr_mean": 0,
-                    "hr_min": 0,
                     "hrv_mean": 0,
                     "respiration_rate": 0,
                     "ahi_max": 0,
@@ -206,11 +197,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
             else:
 
                 latency_zc_th = 400
-                latency_max_count = 12
+                latency_max_count = 2
                 try:
-                    # if False:
+                # if False:
                     # if user sync the data after awaking for a while (at least 5 minutes):
-                    first_index = sleep_out_trip[0]-1
                     if sleep_out_trip[1] + 2 < len(time_feature) and (pd.Timestamp(time_feature[sleep_out_trip[1] + 1]) - pd.Timestamp(time_feature[sleep_out_trip[1] ])).total_seconds()<=300:
                         time_feature_output = time_feature[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
                         sleep_time_features_output = sleep_time_features[sleep_out_trip[0] - 1:sleep_out_trip[1] + 2]
@@ -233,11 +223,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
                                                           -1]
 
                     latency_count = 0
-                    latency_index = sleep_out_trip[0] - 1
-                    latency = 5 - sleep_time_features[latency_index]
-                    while latency_count < latency_max_count and latency_index > 0 and latency_index-1 > 0:
-                        if ((ZC_features[latency_index] < latency_zc_th or ZC_features[latency_index - 1] < latency_zc_th)
-                                and ((valid[latency_index] > 0) and (temperature_features[latency_index] >= 27))):
+                    latency_index = sleep_out_trip[0] - 2
+                    latency = 10 - sleep_time_features[latency_index]
+                    latency_index -= 1
+                    while latency_count < latency_max_count and latency_index > 0:
+                        if ZC_features[latency_index] < latency_zc_th:
                             latency += 5
                             latency_count += 1
                             latency_index -= 1
@@ -245,9 +235,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                             break
 
                 except:
-                    # else:
+                # else:
                     # if user sync data immediately after awaking (The least sleep_f is 5):
-                    first_index = sleep_out_trip[0]
                     time_feature_output = time_feature[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [pd.Timedelta(minutes=5)+time_feature[sleep_out_trip[1]]]
                     sleep_time_features_output = sleep_time_features[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [0]
                     HR_features_output = HR_features[sleep_out_trip[0]:sleep_out_trip[1] + 1] + [HR_features[sleep_out_trip[1]]]
@@ -257,23 +246,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     sleep_stage_features_output = sleep_stage_features_out[sleep_out_trip[0]:sleep_out_trip[1]+1] + [-1]
                     latency_count = 0
                     latency_index = sleep_out_trip[0]
-                    latency = 5 - sleep_time_features[latency_index]
-                    while latency_count < latency_max_count and latency_index > 0 and latency_index - 1 > 0:
-                        if ((ZC_features[latency_index] < latency_zc_th or ZC_features[latency_index - 1] < latency_zc_th)
-                                and ((valid[latency_index] > 0) and (temperature_features[latency_index] >= 27))):
+                    latency = 10 - sleep_time_features[latency_index]
+                    latency_index -= 1
+                    while latency_count < latency_max_count and latency_index > 0:
+                        if ZC_features[latency_index] < latency_zc_th:
                             latency += 5
                             latency_count += 1
                             latency_index -= 1
                         else:
                             break
-
-                time_feature_output = time_feature[latency_index: first_index] + time_feature_output
-                sleep_time_features_output = sleep_time_features[latency_index: first_index] + sleep_time_features_output
-                HR_features_output = HR_features[latency_index: first_index] + HR_features_output
-                HRv_features_output = HRv_features[latency_index: first_index] + HRv_features_output
-                respirate_features_output = respirate_features[latency_index: first_index] + respirate_features_output
-                AHI_features_output = AHI_features[latency_index: first_index] + AHI_features_output
-                sleep_stage_features_output = sleep_stage_features_out[latency_index: first_index] + sleep_stage_features_output
 
                 try:
                     start_time_trip = time_feature[sleep_out_trip[0]] - timedelta(minutes=sleep_time_features[sleep_out_trip[0] - 2])
@@ -285,7 +266,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 except:
                     end_time_trip = time_feature[sleep_out_trip[1]]
 
-
+                total_sleep_time = round((end_time_trip - start_time_trip).total_seconds() / 60)
 
                 # 2.  Get the nap information if there is nap
                 nap_total_time = 0
@@ -312,12 +293,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "sleep_time": sleep_time_features_output
             }
             print(f"sleep_time_features:len= {len(sleep_time_features)}, ")
-
+            # sleep_s = round(100 * sum(
+            #     [REM_time, n1_time, n2_time, n3_time]) / total_sleep_time) if total_sleep_time / 480 > 1 else round(
+            #     100 * sum([REM_time, n1_time, n2_time, n3_time]) / 480)
             if -1 in AHI_features_output:
                 # contain invalid AHI (switch off) data during sleep
                 ahi = -1
             else:
-                total_sleep_time = round((end_time_trip - start_time_trip).total_seconds() / 60)
                 ahi_ratio = sum(AHI_features_output) * 10 / (total_sleep_time * 60)
                 ahi = ratio_ahi_converter(ahi_ratio)
             self.daily_out = {
@@ -333,7 +315,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "sleep_score": 0,
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
-                "hr_min": take_nonzero_min(HR_features_output),
                 "hrv_mean": take_nonzero_mean(HRv_features_output),
                 "respiration_rate": take_nonzero_nanmean_float(respirate_features_output),
                 "ahi_max": ahi,
@@ -360,7 +341,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "efficiency": 0,
                 "nap_time": 0,
                 "hr_mean": 0,
-                "hr_min": 0,
                 "hrv_mean": 0,
                 "respiration_rate": 0,
                 "ahi_max": 0,
@@ -429,7 +409,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         # sleep_new  = fix_sleep_by_start_or_end_time(True, sleep_detail_out['time'][0], start_time, sleep_new)
         # sleep_new  = fix_sleep_by_start_or_end_time(False, sleep_detail_out['time'][-1]+datetime.timedelta(minutes=6), end_time, sleep_new)
 
-        detail_out_1min, daily_out_1min = get_sleep_info_from_one_min_interval_data(sleep_new, sleep_detail_out["time"], sleep_daily_out['sleep_latency'])
+        detail_out_1min, daily_out_1min = get_sleep_info_from_one_min_interval_data(sleep_new,sleep_detail_out["time"])
         sleep_new_ = []
         for i in range(int(len(detail_out_1min["sleep"])/5)):
             add_sleep = detail_out_1min["sleep"][5*i:5*i+5]
@@ -463,6 +443,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
     
     def transform(self, sleep_dict, y=None):
         return self.detail_out, self.daily_out
+
 
 
 def choronotype_process(sleep_info_df):
@@ -554,7 +535,7 @@ def fix_sleep_by_start_or_end_time(is_start, detail_time_first_or_end, sleep_sta
             current_time -= datetime.timedelta(minutes=1)
     return sleep_list
 
-def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, latency, sample_interval=5):
+def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, sample_interval=5):
     from .common import linear_score_model
     sleep_1min_1d = [k for sub in sleep_1min for k in sub]
     time_1min_1d = [pd.Timestamp(sub) + pd.Timedelta(minutes=-(4-k)) for sub in time_5min for k in range(sample_interval)]
@@ -576,10 +557,9 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, latency, sa
             sleep_1min_1d[num_data_1min-i-1] = -1
 
     # find the index of starting and ending of sleep
-    start_index_1min_with_latency = start_index_1min - latency if start_index_1min - latency >= 0 else 0
-    start_time_1min = time_1min_1d[start_index_1min_with_latency]
+    start_time_1min = time_1min_1d[start_index_1min]
     end_time_1min = time_1min_1d[end_index_1min] + pd.Timedelta(minutes=1)
-    sleep_total_1min = sleep_1min_1d[start_index_1min_with_latency: end_index_1min+1]
+    sleep_total_1min = sleep_1min_1d[start_index_1min: end_index_1min+1]
 
     # Get summary info of the sleep
     total_time_1min = len(sleep_total_1min)
@@ -613,3 +593,5 @@ def get_sleep_info_from_one_min_interval_data(sleep_1min, time_5min, latency, sa
     }
 
     return detail_out_1min, daily_out_1min
+
+    
