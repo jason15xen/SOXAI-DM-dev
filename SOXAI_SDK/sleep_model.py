@@ -8,22 +8,6 @@ import datetime
 from .util.preprocess_to_5min import process_each_feature, process_time_to_5min_interpolate
 from .util.sleep_v00_00_01_20250403 import sleep_stage_whole_night
 
-def get_invalid_threshold_by_dc(dc, sleep_f, effort):
-    if sum(dc) == 0:
-        return 0
-    data_array = np.array(dc)
-    # 去除为0的值，仅使用非零数据做计算
-    non_zero_data = data_array[data_array != 0]
-    # 计算平均值和标准差
-    mean = np.mean(non_zero_data)
-    std = np.std(non_zero_data)
-    std_rev = max(std, 10000)
-    # 计算异常值的范围
-    upper_bound = mean + effort * std_rev
-
-    print("upper_bound: ", upper_bound, "mean: ", mean, "std: ", std)
-
-    return upper_bound
 
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
@@ -53,10 +37,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         temperature_features = features_input_dict['T']
         valid = features_input_dict['valid']
         ZC_features = features_input_dict['actigraph']
-        dc = features_input_dict['dc']
 
-        # get the invalid threshold
-        invalid_threshold = get_invalid_threshold_by_dc(dc, sleep_time_features, 1)
+
 
         sample_interval = 5
 
@@ -78,7 +60,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
             for k in range(1, num_one_feature):
                 # if current sample is not wearing or in charging
                 # if not valid[k]: # or temperature_features[k] < 28:
-                if (not valid[k]) or (temperature_features[k] < 27) or (dc[k] > invalid_threshold):
+                if (not valid[k]) or (temperature_features[k] < 27):
                     # set the sleep time of this sample to be 0
                     sleep_time_features[k] = 0
                     # set the value for output to be -1, means awake, so it will not be counted as sleep

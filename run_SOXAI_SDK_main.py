@@ -18,7 +18,7 @@ warnings.filterwarnings("ignore")
 # sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2024-10-02", models=['sleep', 'health', 'activity'], info='1min')
 
 # raw_data_20250403031528
-# sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2025-04-05", models=['sleep'], info='StartEndTime')
+sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id="JqVQUlKBlMTPnPi0yFKJKjAr3W82", query_date=f"2025-04-05", models=['sleep'], info='StartEndTime')
 
 # plt.show()
 
@@ -52,61 +52,3 @@ warnings.filterwarnings("ignore")
 #     pd_previous_file = pd.read_csv(file)
 #     output = {k: pd_previous_file[k].tolist()+[sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
 #     pd.DataFrame(output).to_csv(file, index=False)
-
-
-def run_model(ids, months, days, flag):
-    for id in ids:
-        file = f'debug_output/{id}_{flag}.csv'
-        if os.path.exists(file):
-            os.remove(file)
-        for month in months:
-            for day in days:
-                try:
-                    sleep_data, health_data, act_data = SOXAI_SDK_main.main(query_id=id,
-                                                                            query_date=f"2025-{month:02}-{day:02}",
-                                                                            models=['sleep'], info=flag)
-                    if not os.path.exists(file):
-                        output = {k: [sleep_data['daily_info'][k]] for k in sleep_data['daily_info'].keys()}
-                        pd.DataFrame(output).to_csv(file, index=False)
-                    else:
-                        pd_previous_file = pd.read_csv(file)
-                        output = {k: pd_previous_file[k].tolist() + [sleep_data['daily_info'][k]] for k in
-                                  sleep_data['daily_info'].keys()}
-                        pd.DataFrame(output).to_csv(file, index=False)
-                except Exception as e:
-                    print("Error happens:", e)
-                    continue
-
-flag = "new"
-
-ids = ["JqVQUlKBlMTPnPi0yFKJKjAr3W82"]
-months = range(4,5)
-days = range(1,20)
-run_model(ids, months, days, flag)
-
-# ids = ["Lxpz3zuV6ggP2pF646suVfJ7qf83_20250716_040913"]
-# months = range(7,8)
-# days = range(5,10)
-# run_model(ids, months, days, flag)
-#
-# ids = ["0GtGDfDHJqdy2f9YKhAwQ71Tw6a2-ymd"]
-# months = range(7,8)
-# days = range(14,16)
-# run_model(ids, months, days, flag)
-#
-# ids = ["bX87Ul9dq8Vl522KP8zLl7hLLe83"]
-# months = range(6,7)
-# days = range(16,30)
-# run_model(ids, months, days, flag)
-#
-# ids = ["VTYRhRFIpFNR3Pa1YrtoUgko2HN2"]
-# months = range(7,8)
-# days = range(3,4)
-# run_model(ids, months, days, flag)
-#
-# ids = ["P0XabgsFNzfzkYXnQyYiLgG7T5k1"]
-# months = range(6,7)
-# days = range(16,23)
-# run_model(ids, months, days, flag)
-
-
