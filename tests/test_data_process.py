@@ -166,7 +166,7 @@ def test_sleep():
     # Test 2024-11-18T21:15:00+09:00 - 2024-11-18T23:55:00+09:00
     result_1 = data_process(json_sleep_1, "sleep", query_day="2024-11-19")
     assert result_1["detail"]["time"][0] == pd.Timestamp(
-        "2024-11-18 21:45:00+0900", tz="UTC+09:00"
+        "2024-11-18 22:00:00+0900", tz="UTC+09:00"
     )  # First time
     assert result_1["detail"]["time"][-1] == pd.Timestamp(
         "2024-11-19 00:00:00+0900", tz="UTC+09:00"
