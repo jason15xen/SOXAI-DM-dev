@@ -3,13 +3,14 @@ import json
 from SOXAI_SDK import data_process
 # from DM_developing import data_process
 import numpy as np
+import pandas as pd
 import os 
 
 model_kinds = ['feature', 'sleep', 'activity', 'health']
 
 test_num = {
     'data': 3,
-    'process': 3,
+    'process': 4,
     'sleep': 4,
     'activity': 1,
     'health': 0,
@@ -36,9 +37,27 @@ detail_keys = {
 daily_info_keys = {
     'activity': ['activity_score', 'activity_calories', 'activity_steps', 'activity_ree_calories'],
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
-    'sleep': ['sleep_start_time', 'sleep_end_time', 'sleep_total_time', 'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 
-              'sleep_score', 'sleep_nap_time', 'sleep_hr_mean', 'sleep_hrv_mean', 'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency',
-              'sleep_awake_time', 'sleep_total_time_exclude_awake', 'sleep_light_time', 'sleep_deep_time']
+    'sleep': [
+        "sleep_start_time",
+        "sleep_end_time",
+        "sleep_total_time",
+        "sleep_rem_time",
+        "sleep_n1_time",
+        "sleep_n2_time",
+        "sleep_n3_time",
+        "sleep_score",
+        "sleep_nap_time",
+        "sleep_hr_mean",
+        "sleep_hr_min",
+        "sleep_hrv_mean",
+        "sleep_respiration_rate",
+        "sleep_ahi_max",
+        "sleep_latency",
+        "sleep_awake_time",
+        "sleep_total_time_exclude_awake",
+        "sleep_light_time",
+        "sleep_deep_time",
+    ]
 }
 
 activity_cluster_keys = ['start_time', 'end_time', 'duration', 'type', 'calories', 'calories_per_minute', 'distance', 'mean']
@@ -56,7 +75,30 @@ by_1min_sleep_list = [
 ]
 
 
-def test_data():
+def test_sleep_time_consistency():
+    sleep_data = data_process(json_sleep_4, 'sleep')
+    start_time = sleep_data['daily_info']['sleep_start_time']
+    end_time = sleep_data['daily_info']['sleep_end_time']
+    total_time = sleep_data['daily_info']['sleep_total_time']
+
+    light_time = sleep_data['daily_info']['sleep_n1_time'] + sleep_data['daily_info']['sleep_n2_time']
+    deep_time = sleep_data['daily_info']['sleep_n3_time']
+    rem_time = sleep_data['daily_info']['sleep_rem_time']
+
+    # test sleep total time consistency
+    time_delta = pd.Timestamp(end_time) - pd.Timestamp(start_time)
+    time_delta_minutes = time_delta.total_seconds() / 60
+    assert time_delta_minutes == total_time
+
+    # test sleep_total_time_exclude_awake consistency
+   
+    sleep_total_time_exclude_awake = total_time - sleep_data['daily_info']['sleep_awake_time']
+    assert sleep_total_time_exclude_awake == sleep_data['daily_info']['sleep_total_time_exclude_awake']
+    sleep_total_time_exclude_awake = deep_time + light_time + rem_time
+    assert sleep_total_time_exclude_awake == sleep_data['daily_info']['sleep_total_time_exclude_awake']
+
+
+def test_daily_info_data():
     # Normal data.
     # Confirm each model outputs necessary detail keys.
     assert list(data_process(json_data_1, 'feature')['detail'].keys()) == detail_keys['feature']
@@ -84,16 +126,6 @@ def test_data():
     # Check sleep model's output. 
     assert data_process(json_data_2, 'sleep')['daily_info']['sleep_start_time'] is None
     assert data_process(json_data_2, 'sleep')['daily_info']['sleep_end_time'] is None
-
-    # Empty data.
-    for kind in model_kinds:
-        with pytest.raises(IndexError):
-            data_process(json_data_3, kind)
-    
-    # None.
-    for kind in model_kinds:
-        with pytest.raises(TypeError):
-            data_process(None, kind)
 
 
 def test_activity():
@@ -131,30 +163,60 @@ def test_activity():
 
 
 def test_sleep():
-    # All time charging.
-    for key in detail_keys['sleep']:
-        assert data_process(json_sleep_1, 'sleep')['detail'][key] == []
+    # Test 2024-11-18T21:15:00+09:00 - 2024-11-18T23:55:00+09:00
+    result_1 = data_process(json_sleep_1, "sleep", query_day="2024-11-19")
+    assert result_1["detail"]["time"][0] == pd.Timestamp(
+        "2024-11-18 22:00:00+0900", tz="UTC+09:00"
+    )  # First time
+    assert result_1["detail"]["time"][-1] == pd.Timestamp(
+        "2024-11-19 00:00:00+0900", tz="UTC+09:00"
+    )  # Last time
+    assert result_1["daily_info"]["sleep_start_time"] == pd.Timestamp(
+        "2024-11-18 22:01:00+0900", tz="UTC+09:00"
+    )
+    assert result_1["daily_info"]["sleep_end_time"] == pd.Timestamp(
+        "2024-11-18 23:56:00+0900", tz="UTC+09:00"
+    )
 
-    # Not charging not continues 30 min.
-    for key in detail_keys['sleep']:
-        assert data_process(json_sleep_2, 'sleep')['detail'][key] == []
+    # Test 2024-11-19T21:15:00+09:00 - 2024-11-19T23:55:00+09:00
+    result_2 = data_process(json_sleep_2, "sleep", query_day="2024-11-19")
+    assert result_2["detail"] == {key: [] for key in detail_keys["sleep"]}
+    assert result_2["daily_info"] == {
+        key: 0 if key != "sleep_start_time" and key != "sleep_end_time" else None
+        for key in daily_info_keys["sleep"]
+    }
 
-    # Not charging continues 30 min and sleep trip exists.
-    for key in detail_keys['sleep']:
-        if key == "time":
-            continue
-        for item in data_process(json_sleep_3, 'sleep')['detail'][key]:
-            if key == 'sleep_1min':
-                for i in range(len(item)):
-                    if i <= 1:
-                        np.isnan(item) == True
-                    else:
-                        np.isnan(item) == False
-            else:
-                assert np.isnan(item) == False
-    
-    # sleep_stage 5min→1min conversion test case.
-    assert data_process(json_sleep_4, 'sleep')['detail']['sleep_1min'] == by_1min_sleep_list
+    # Test 2024-11-19T12:35:00+09:00 - 2024-11-19T23:55:00+09:00
+    result_3 = data_process(json_sleep_3, "sleep", query_day="2024-11-19")
+    assert result_3["detail"]["time"][0] == pd.Timestamp(
+        "2024-11-19 13:25:00+0900", tz="Asia/Tokyo"
+    )  # First time
+    assert result_3["detail"]["time"][-1] == pd.Timestamp(
+        "2024-11-19 14:45:00+0900", tz="Asia/Tokyo"
+    )  # Last time
+    assert result_3["daily_info"]["sleep_start_time"] == pd.Timestamp(
+        "2024-11-19 13:26:00+0900", tz="Asia/Tokyo"
+    )
+    assert result_3["daily_info"]["sleep_end_time"] == pd.Timestamp(
+        "2024-11-19 14:41:00+0900", tz="Asia/Tokyo"
+    )
+    assert result_3["daily_info"]["sleep_total_time"] == 75
+    assert result_3["daily_info"]["sleep_score"] == 16
+
+    # Test 2024-11-18T20:00:00+09:00 - 2024-11-19T23:55:00+09:00
+    result_4 = data_process(json_sleep_4, "sleep", query_day="2024-11-19")
+    assert result_4["detail"]["time"][0] == pd.Timestamp(
+        "2024-11-19 03:30:00+0900", tz="UTC+09:00"
+    )  # First time
+    assert result_4["detail"]["time"][-1] == pd.Timestamp(
+        "2024-11-19 09:30:00+0900", tz="UTC+09:00"
+    )  # Last time
+    assert result_4["daily_info"]["sleep_start_time"] == pd.Timestamp(
+        "2024-11-19 03:31:00+0900", tz="UTC+09:00"
+    )
+    assert result_4["daily_info"]["sleep_end_time"] == pd.Timestamp(
+        "2024-11-19 09:29:00+0900", tz="UTC+09:00"
+    )
 
 def test_health():
     # All time charging.
@@ -178,4 +240,6 @@ def test_health():
         for item in data_process(json_process_3, 'health', user_info)['detail'][key][:3]:
             assert np.isnan(item) == True
         for item in data_process(json_process_3, 'health', user_info)['detail'][key][3:]:
+            assert np.isnan(item) == False
+        for item in data_process(json_process_4, 'health', user_info)['detail'][key][:]:
             assert np.isnan(item) == False

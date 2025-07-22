@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-
+from .util.preprocess_to_5min import process_time_to_5min
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -13,10 +13,10 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
         self.features = None
         self.custom_start_time_mins = custom_start_time_mins
         self.custom_end_time_mins = custom_end_time_mins
-        
+
     def transform(self, features):
         return self.features
-        
+
     def fit(self, features):
         # local_time =  pd.Timestamp(features['time'][ -10 ]).date()
         # tzinfo = features['time'][0].tz
@@ -37,12 +37,12 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 feature_starttime = pd.Timestamp(features['time'][0], tzinfo=tzinfo)
                 feature_endtime = pd.Timestamp(features['time'][-1], tzinfo=tzinfo)
 
-            time_delta = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo) - pd.Timestamp(feature_starttime.date(),
-                                                                                            tzinfo=tzinfo)
             if self.query_day is None:
                 local_time = pd.Timestamp(feature_endtime.date(), tzinfo=tzinfo)
             else:
                 local_time = pd.Timestamp(self.query_day, tzinfo=tzinfo)
+
+            print("local_time--->", self.query_day, local_time)
             if self.filter_type == 'custom':
                 if self.custom_start_time_mins is None or self.custom_end_time_mins is None:
                     raise Exception('custom_start_time_mins and custom_end_time_mins must be set')
@@ -50,7 +50,7 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                 start_time_shift = self.custom_start_time_mins - 30
                 start_time = local_time + pd.Timedelta(str(start_time_shift)+ 'min')
                 end_time = local_time + pd.Timedelta(str(self.custom_end_time_mins) + 'min')
-            elif time_delta >= pd.Timedelta('24h'):
+            else:
                 if self.filter_type == 'sleep':
                     start_time = local_time + pd.Timedelta('-4h')
                     end_time = local_time + pd.Timedelta('20h')
@@ -61,18 +61,22 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
                     # default
                     start_time = local_time + pd.Timedelta('0h')
                     end_time = local_time + pd.Timedelta('23h59min')
-            else:
-                self.features = features
-                return self
+
             df = pd.DataFrame(features)
             query_str = "time >= \'" + start_time.isoformat() + "\' & time <= \'" + end_time.isoformat() + " \' "
-            # print(query_str)
+
             filter_feature = df.query(query_str).copy().to_dict("list")
-            print('model input start_time:', filter_feature['time'][0], 'data end_time:', filter_feature['time'][-1])
+            if not filter_feature['time']:
+                print(f"No data found for the time range: {start_time} to {end_time}")
+                self.features = None 
+                return self
+
             self.features = filter_feature
             return self
-        except:
-            self.features = features
+
+        except Exception as e:
+            print(f"Error during filtering: {e}")
+            self.features = None
             return self
 
 
@@ -83,7 +87,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         self.HR_calibration = HR_calibration
         self.features_processed_dict = None
 
-    def fit(self, features_ring_dict):
+    def fit(self, features_ring_dict0):
+        features_ring_dict = process_time_to_5min(features_ring_dict0)
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
@@ -129,7 +134,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
             
-        temp_filter = lambda x: x if 30 < x < 50 else 0
+        temp_filter = lambda x: x if 20 < x < 50 else 0
         hr_filter = lambda x: x if 40 < x < 150 else 0
         hr = [hr_filter(k) for k in hr]
         temperature = [temp_filter(k) for k in temperature]
@@ -204,7 +209,7 @@ def smooth(time, data, window_time=10):
             window_end_time = time[j]
             j += 1
         if len(window_data) > 0:
-            data_mean.append(sum(window_data) / len(window_data))
+            data_mean.append(window_data[0])
             data_min.append(min(window_data))
             data_max.append(max(window_data))
         else:

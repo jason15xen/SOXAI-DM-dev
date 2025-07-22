@@ -1,3 +1,5 @@
+import os
+
 from .common import get_influx_db_feature, data_process
 import numpy as np
 import matplotlib.pyplot as plt
@@ -13,37 +15,36 @@ from sklearn.pipeline import Pipeline, FeatureUnion
 from .qol_score_model import QolScoreModel
 
 
-def main(query_id, query_date):
-    # db_raw_data = pd.read_csv("demo_data/include_invalid.csv")
-    # # db_raw_data = db_raw_data.query('time>=\'2022-10-27 11:00:00+0000\' and time<\'2022-10-28 14:00:00+0000\'')
-    # db_raw_data = db_raw_data.query('time>=\'2022-11-17 11:00:00+0000\' and time<\'2022-11-18 14:59:00+0000\'')
-    # db_raw_data = change_to_local_time(db_raw_data)
-    # # db_raw_data['wearing'] = 1
-    # # db_raw_data['sleep_f'] = 1
-    # features = convert_to_ML_feature(db_raw_data)
-
-    # New influx db data preprocessing
-    # time_zone_mins = 540
-    # db_raw_data = pd.read_csv("demo_data/soxai_app_233.csv")
-    # df = pd.DataFrame(convert_to_ML_feature(db_raw_data, influx_db=True))
-    # df = change_to_local_time(df, time_zone_mins)
-    # df_list = spilt_df_with_day_list(df, ['2023-01-31', '2023-02-01'], time_zone_mins)
-    # print(df_list['2023-01-31'].head())
-    # features = df_list['2023-01-31'].to_dict('list')
-
-    # New influx db data preprocessing with one function, please download the csv file from influx db first
-    # query_id = '_tmp_soxai_app_233_20230726135051'
-    # query_date = '2023-07-26'
+def main(query_id, query_date, models, info='default'):
     query_last_date = (pd.to_datetime(query_date) - pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     feature_list = get_influx_db_feature(f"demo_data/{query_id}.csv", [query_last_date, query_date], 540)
     features = feature_list[query_date]
-
     daily_info = {}
-    # TODO: sleep processing time range is 0-24
-    plot_data(data_process(features, 'feature'))
-    sleep_data = data_process(features, 'sleep')
-    plot_data(sleep_data)
-    daily_info.update(sleep_data['daily_info'])
-    print(sleep_data['detail'])
-    print(sleep_data['daily_info'])
-    return sleep_data
+
+    sleep_data, health_data, act_data = {}, {}, {}
+
+    debug_output_folder = 'debug_output'
+    if not os.path.exists(debug_output_folder):
+        os.makedirs(debug_output_folder)
+
+    if 'sleep' in models:
+        sleep_data = data_process(features, 'sleep')
+        plot_data(sleep_data, title = f'{info}_sleep {query_id}_{query_date}')
+        daily_info.update(sleep_data['daily_info'])
+        plt.savefig(os.path.join(debug_output_folder, f'{info}_{query_id}_{query_date}_sleep.png'))
+    if 'health' in models:
+        health_data = data_process(features, 'health')
+        plot_data(health_data, title = f'{info}_health {query_id}_{query_date}')
+        daily_info.update(health_data['daily_info'])
+        plt.savefig(os.path.join(debug_output_folder, f'{info}_{query_id}_{query_date}_health.png'))
+    if 'activity' in models:
+        act_data = data_process(features, 'activity', user_info=None, is_activity_category=True)
+        plot_data(act_data, title = f'{info}_activity {query_id}_{query_date}')
+        daily_info.update(act_data['daily_info'])
+        plt.savefig(os.path.join(debug_output_folder, f'{info}_{query_id}_{query_date}_activity.png'))
+
+
+    # plt.savefig(os.path.join(sleep_debug_output_folder, f'{query_id}_{query_date}_{debug_content}.png'))
+    # plt.close('all')
+
+    return sleep_data, health_data, act_data
