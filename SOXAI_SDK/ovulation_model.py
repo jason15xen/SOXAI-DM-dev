@@ -278,7 +278,7 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
         ind1 = cycle_numbers.index(i + 1)
         cyc_l = (soxai_period_data['date_of_menstruation'][ind1]-soxai_period_data['date_of_menstruation'][ind2]).days
         # In case of menstrual_period_overlap
-        cyc_l = max(cyc_l, Period_days)
+        if cyc_l < Period_days: raise ValueError
         Period_flow = ['1NA'] * int(cyc_l)
         Period_flow[0:Period_days] = hmm_terms[ind2:ind1]
         Period_flow[-1] = '6end'
