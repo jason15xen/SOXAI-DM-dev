@@ -277,6 +277,8 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
         ind2 = cycle_numbers.index(i)
         ind1 = cycle_numbers.index(i + 1)
         cyc_l = (soxai_period_data['date_of_menstruation'][ind1]-soxai_period_data['date_of_menstruation'][ind2]).days
+        # In case of menstrual_period_overlap
+        cyc_l = max(cyc_l, Period_days)
         Period_flow = ['1NA'] * int(cyc_l)
         Period_flow[0:Period_days] = hmm_terms[ind2:ind1]
         Period_flow[-1] = '6end'
@@ -294,7 +296,6 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
         end_index = bisect_right(soxai_wakeup_data['_time'], end_date)
         cycle_wakeup = soxai_wakeup_data.iloc[start_index:end_index].copy()
         cycle_wakeup.reset_index(drop=True, inplace=True)
-        
         # Ensure data exists for the given cycle
         if len(cycle_wakeup) != 0:
             first_bedtime = cycle_wakeup['_time'].iloc[0] + timedelta(minutes = float(cycle_wakeup['sleep_start_time_offset_mins'].iloc[0]) )
@@ -307,7 +308,6 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
             try: 
                 sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp, cycle_wakeup)  # Keep only the best predictions between max and median temps
                 Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
-            ### }
             except Exception: # no user data for the whole cycle
                 Unc_temp_seq = [np.nan] * Cycle_length
                 Temperature_obs = [np.nan] * Cycle_length
