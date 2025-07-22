@@ -674,7 +674,7 @@ def result_checker(CSV_file, Temp_Matrixr):
         
 
 def get_ovulation_from_firebase(uid: str, 
-                                sync_date: datetime.date,
+                                sync_date: str,
                                 input_cycle: int,
                                 input_period: int,
                                 period_dates: list,
@@ -685,7 +685,7 @@ def get_ovulation_from_firebase(uid: str,
     
     Args:
         uid (str): The user uid.
-        sync_date (datetime.date): The date the user is syncing (for instance, today).
+        sync_date (str): The date the user is syncing (for instance, today).
         input_cycle (int): The cycle length on the firebase.
         input_period (int): The input lenght on the firebase.
         period_dates (list[list[str]]): List of period str dates. The individual periods do not need to be ordered.
@@ -699,6 +699,7 @@ def get_ovulation_from_firebase(uid: str,
     
     # Get firebase data
     average_cycle = input_cycle
+    sync_date = datetime.datetime.strptime(sync_date, "%Y-%m-%d").date()
     
     # Set default values
     normal_cycle_range = (21, 40)
@@ -749,7 +750,7 @@ def get_ovulation_from_firebase(uid: str,
             flow = [1] * cycle_L
             flow[0:N] = [4] * N
             
-            SX_Menstrual = {'_time': [current_period_dates[0] + i * datetime.timedelta(1) for i in range(cycle_L)],
+            SX_Menstrual = {'_time': [str(current_period_dates[0] + i * datetime.timedelta(1)) for i in range(cycle_L)],
                           'average_cycle_length': [average_cycle] * cycle_L,
                           'confidence': [0] * cycle_L,
                           'cycle_length': [cycle_L] * cycle_L,
@@ -760,6 +761,7 @@ def get_ovulation_from_firebase(uid: str,
                           'uncertainty': [2] * cycle_L,
                           'uncovered_sequence':[1] * cycle_L
                             }
+            SX_Menstrual['_time'] = list(pd.to_datetime(SX_Menstrual['_time']).astype(str))
         
         else: # Valid
             L = len(current_period_dates)
@@ -774,9 +776,9 @@ def get_ovulation_from_firebase(uid: str,
                                  })
             
             CSV_file, _ = ovulation_process(soxai_period_data, soxai_temp_data, soxai_wakeup_data)
-            CSV_file['calendar_dates'] = CSV_file['calendar_dates'].dt.date
             SX_Menstrual = CSV_file.to_dict(orient='list')
             SX_Menstrual['_time'] = SX_Menstrual.pop('calendar_dates')
+            SX_Menstrual['_time'] = list(pd.to_datetime(SX_Menstrual['_time']).astype(str))
 
         results_indexed.append({
                     'original_index': original_order_indices[i],

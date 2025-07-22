@@ -24,7 +24,7 @@ def test_menstrual_period_overlap():
 import re
 import os
 import json
-import datetime
+
 
 def load_json(file_path):
     """Load an individual test case from a JSON file."""
@@ -142,7 +142,7 @@ def test_ovulation_pred(test_case_file):
     # Define CSV folder dynamically based on the extracted case number
     current_dir = os.path.dirname(__file__) # current_dir = os.getcwd() 
     csv_folder = f"{current_dir}/csv/ovulation_model/test_case_{case_num}/"
-
+    
     # Construct CSV file paths
     df_csv_path = [os.path.join(csv_folder, file) for file in os.listdir(csv_folder)]
 
@@ -154,7 +154,7 @@ def test_ovulation_pred(test_case_file):
     test_case = load_json(test_case_file)
     expected_results = test_case['results']
     uid = test_case["uid"]
-    sync_date = datetime.datetime.strptime(test_case["sync_date"], "%Y-%m-%d").date()
+    sync_date = test_case["sync_date"]
     input_cycle = test_case["cycle"]
     input_period = test_case["period"]
     period_dates = test_case["period_dates"]
