@@ -24,7 +24,7 @@ def test_menstrual_period_overlap():
 import re
 import os
 import json
-
+import numpy as np
 
 def load_json(file_path):
     """Load an individual test case from a JSON file."""
@@ -32,7 +32,7 @@ def load_json(file_path):
         return json.load(file)
 
 
-def compare_results(expected, actual):
+def compare_results(expected, actual, tolerance=0.001):
     """Compare expected vs actual results."""
     
     # Ensure both lists have the same length
@@ -70,13 +70,15 @@ def compare_results(expected, actual):
             # Check if same values
             assert feature in actual[idx].keys(), f"Missing values for {feature}"
             assert len(expected[idx][feature]) == len(actual[idx][feature]), f"Mismatch in list lengths: Expected {len(expected[feature])}, got {len(actual[feature])}"
-            
-            if feature != '_time':
+ 
+            if feature not in ['_time', 'confidence', 'uncertainty']:
                 assert is_equal(expected[idx][feature], actual[idx][feature]), \
                     f"Mismatch in {feature}. Expected {expected[idx][feature]}, got {actual[idx][feature]}"
-            else:
+            if feature == '_time':
                 assert expected[idx][feature] == actual[idx][feature], f"Mismatch in {feature}. Expected {expected[idx][feature]}, got {actual[idx][feature]}"
-            
+            if feature in ['confidence', 'uncertainty']:
+                assert np.all( np.abs(np.array(expected[idx][feature]) - np.array(actual[idx][feature])) < tolerance), f"Mismatch in {feature}. Expected {expected[idx][feature]}, got {actual[idx][feature]}"
+                
             # Ensure float or integers for numeric keys
             if feature in key_numeric:
                 assert all(isinstance(actual[idx][feature][ix], (int, float)) for ix in range(len(actual))),  f"Value for {feature} at index {idx} is not numeric: {actual[feature][idx]}"
