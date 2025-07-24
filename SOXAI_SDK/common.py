@@ -47,7 +47,7 @@ daily_keys_dict = {
         "sleep_start_time_include_latency",
         "sleep_end_time",
         "sleep_total_time",
-        "sleep_total_time_include_latency"
+        "sleep_total_time_include_latency",
         "sleep_rem_time",
         "sleep_n1_time",
         "sleep_n2_time",
@@ -156,7 +156,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         if not features or not daily_info:
             return {
                 'detail': {key: [] for key in detail_keys},
-                'daily_info': {key: 0 if key != 'sleep_start_time' and key != 'sleep_end_time' else None for key in daily_keys}
+                'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
             }
 
         model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_sleep_time_include_latency", "REM_time", "n1_time", "n2_time", "n3_time",

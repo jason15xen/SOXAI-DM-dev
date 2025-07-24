@@ -39,8 +39,10 @@ daily_info_keys = {
     'health': ["health_score", "health_hr", "health_hr_min", "health_hr_max", "health_hrv", "health_hrv_min", "health_hrv_max", "health_stress", "health_stress_min","health_stress_max", "health_spo2", "health_spo2_min", "health_spo2_max", "health_temperature", "health_temperature_min", "health_temperature_max", "health_blood_pressure"],
     'sleep': [
         "sleep_start_time",
+        "sleep_start_time_include_latency",
         "sleep_end_time",
         "sleep_total_time",
+        "sleep_total_time_include_latency",
         "sleep_rem_time",
         "sleep_n1_time",
         "sleep_n2_time",
@@ -54,6 +56,7 @@ daily_info_keys = {
         "sleep_ahi_max",
         "sleep_latency",
         "sleep_awake_time",
+        "sleep_awake_time_include_latency",
         "sleep_total_time_exclude_awake",
         "sleep_light_time",
         "sleep_deep_time",
@@ -182,7 +185,7 @@ def test_sleep():
     result_2 = data_process(json_sleep_2, "sleep", query_day="2024-11-19")
     assert result_2["detail"] == {key: [] for key in detail_keys["sleep"]}
     assert result_2["daily_info"] == {
-        key: 0 if key != "sleep_start_time" and key != "sleep_end_time" else None
+        key: 0 if key not in ["sleep_start_time", "sleep_end_time","sleep_start_time_include_latency"] else None
         for key in daily_info_keys["sleep"]
     }
 
