@@ -44,8 +44,10 @@ daily_keys_dict = {
     ],
     "sleep": [
         "sleep_start_time",
+        "sleep_start_time_include_latency",
         "sleep_end_time",
         "sleep_total_time",
+        "sleep_total_time_include_latency"
         "sleep_rem_time",
         "sleep_n1_time",
         "sleep_n2_time",
@@ -59,6 +61,7 @@ daily_keys_dict = {
         "sleep_ahi_max",
         "sleep_latency",
         "sleep_awake_time",
+        "sleep_awake_time_include_latency",
         "sleep_total_time_exclude_awake",
         "sleep_light_time",
         "sleep_deep_time",
@@ -156,9 +159,9 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
                 'daily_info': {key: 0 if key != 'sleep_start_time' and key != 'sleep_end_time' else None for key in daily_keys}
             }
 
-        model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
+        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_sleep_time_include_latency", "REM_time", "n1_time", "n2_time", "n3_time",
                      "sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", "respiration_rate", "ahi_max", 
-                     "sleep_latency", "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
+                     "sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", "light_time", "deep_time"]
         daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':

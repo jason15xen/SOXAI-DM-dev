@@ -174,8 +174,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 }
                 self.daily_out = {
                     "start_time": None,
+                    "start_time_include_latency": None,
                     "end_time": None,
                     "total_sleep_time": 0,
+                    "total_sleep_time_include_latency": 0,
                     "REM_time": 0,
                     "n1_time": 0,
                     "n2_time": 0,
@@ -431,10 +433,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         # replace daily_info by new detail_sleep.
         self.daily_out = sleep_daily_out
         self.daily_out["start_time"] = daily_out_1min["start_time"]
+        self.daily_out["start_time_include_latency"] = daily_out_1min["start_time"]-pd.Timedelta(minutes=sleep_daily_out["sleep_latency"])
         self.daily_out["end_time"] = daily_out_1min["end_time"]
         self.daily_out["total_sleep_time"] = daily_out_1min["total_sleep_time"]
+        self.daily_out["total_sleep_time_include_latency"] = daily_out_1min["total_sleep_time"] + pd.Timedelta(minutes=sleep_daily_out["sleep_latency"])
         self.daily_out["sleep_total_time_exclude_awake"] = daily_out_1min["total_sleep_time"] - daily_out_1min["awake_time"]
         self.daily_out["awake_time"] = daily_out_1min["awake_time"]
+        self.daily_out["awake_time_include_latency"] = daily_out_1min["awake_time"] + pd.Timedelta(minutes=sleep_daily_out["sleep_latency"])
         self.daily_out["REM_time"] = daily_out_1min["REM_time"]
         self.daily_out["n1_time"] = daily_out_1min["n1_time"]
         self.daily_out["n2_time"] = daily_out_1min["n2_time"]
