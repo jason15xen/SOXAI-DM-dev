@@ -339,9 +339,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "respiration_rate": take_nonzero_nanmean_float(respirate_features_output),
                 "ahi_max": ahi,
                 "sleep_latency": latency,
-                "spo2_mean": take_nonzero_mean(SPO2_features_output),
-                "spo2_min": take_nonzero_float_min(SPO2_features_output),
-                "spo2_max": take_nonzero_float_max(SPO2_features_output),
+                "spo2_mean": int(take_nonzero_mean(SPO2_features_output)),
+                "spo2_min": int(take_nonzero_float_min(SPO2_features_output)),
+                "spo2_max": int(take_nonzero_float_max(SPO2_features_output)),
             }
         else:
             self.detail_out = {
