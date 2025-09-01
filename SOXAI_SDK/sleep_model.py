@@ -184,6 +184,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "n3_time": 0,
                     "sleep_score": 0,
                     "efficiency": 0,
+                    "efficiency_include_latency": 0,
                     "nap_time": sum(
                         [sleep_time_features[kk] for kk in sleep_out_trip[2]]
                     ),
@@ -318,7 +319,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "n3_time": 0,
                 "sleep_score": 0,
                 "efficiency": 0,
-                "sleep_score": 0,
+                "efficiency_include_latency": 0,
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
                 "hr_min": take_nonzero_min(HR_features_output),
@@ -350,6 +351,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "n3_time": 0,
                 "sleep_score": 0,
                 "efficiency": 0,
+                "efficiency_include_latency": 0,
                 "nap_time": 0,
                 "hr_mean": 0,
                 "hr_min": 0,
@@ -456,6 +458,14 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         self.daily_out["deep_time"] = daily_out_1min["n3_time"]
         self.daily_out["efficiency"] = daily_out_1min["efficiency"]
         self.daily_out["sleep_score"] = daily_out_1min["sleep_score"]
+        # Calculate sleep efficiency including latency
+        # efficiency_include_latency = (total_sleep_time_exclude_awake) / (total_sleep_time_include_latency)
+        total_sleep_time_include_latency = self.daily_out["total_sleep_time_include_latency"]
+        sleep_total_time_exclude_awake = self.daily_out["sleep_total_time_exclude_awake"]
+        if total_sleep_time_include_latency > 0:
+            self.daily_out["efficiency_include_latency"] = sleep_total_time_exclude_awake / total_sleep_time_include_latency
+        else:
+            self.daily_out["efficiency_include_latency"] = 0
         return self
     
     def transform(self, sleep_dict, y=None):

@@ -60,6 +60,7 @@ daily_info_keys = {
         "sleep_total_time_exclude_awake",
         "sleep_light_time",
         "sleep_deep_time",
+        "sleep_efficiency_include_latency",
     ]
 }
 
@@ -120,6 +121,10 @@ def test_sleep_time_consistency():
     assert awake_time_include_latency == sleep_data['daily_info']['sleep_awake_time_include_latency']
     awake_time_include_latency = sleep_total_time_include_latency - deep_time - light_time - rem_time
     assert awake_time_include_latency == sleep_data['daily_info']['sleep_awake_time_include_latency']
+
+    # test sleep_efficiency_include_latency consistency
+    sleep_efficiency_include_latency = sleep_total_time_exclude_awake / sleep_total_time_include_latency
+    assert sleep_efficiency_include_latency == sleep_data['daily_info']['sleep_efficiency_include_latency']
 
 
 def test_daily_info_data():
