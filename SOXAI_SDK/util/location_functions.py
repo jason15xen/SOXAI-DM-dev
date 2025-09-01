@@ -25,7 +25,16 @@ def get_location_from_coordinates(coordinate_map: pd.DataFrame,
         north_latitude = 35.68
     if east_longitude is None:
         east_longitude = 139.76
-       
+    
+    # Convert to float if they are strings
+    try:
+        north_latitude = float(north_latitude)
+        east_longitude = float(east_longitude)
+    except (ValueError, TypeError):
+        # Use default values if conversion fails
+        north_latitude = 35.68
+        east_longitude = 139.76
+    
     assert -90 <= north_latitude <= 90, 'Invalid latitude'
     assert -180 <= east_longitude <= 180, 'Invalid longitude'
     
@@ -59,6 +68,16 @@ def get_sun_patterns(today: pd.Timestamp, north_latitude: float = 35.68, east_lo
         north_latitude = 35.68
     if east_longitude is None:
         east_longitude = 139.76
+    
+    # Convert to float if they are strings
+    try:
+        north_latitude = float(north_latitude)
+        east_longitude = float(east_longitude)
+    except (ValueError, TypeError):
+        # Use default values if conversion fails
+        north_latitude = 35.68
+        east_longitude = 139.76
+        
     assert -90 <= north_latitude <= 90, 'Invalid latitude'
     assert -180 <= east_longitude <= 180, 'Invalid longitude'
 

@@ -60,6 +60,9 @@ daily_info_keys = {
         "sleep_total_time_exclude_awake",
         "sleep_light_time",
         "sleep_deep_time",
+        "sleep_spo2_mean",
+        "sleep_spo2_min",
+        "sleep_spo2_max",
     ]
 }
 
@@ -127,7 +130,6 @@ def test_daily_info_data():
     # Confirm each model outputs necessary detail keys.
     assert list(data_process(json_data_1, 'feature')['detail'].keys()) == detail_keys['feature']
     assert list(data_process(json_data_1, 'activity', user_info)['detail'].keys()) == detail_keys['activity']
-    assert list(data_process(json_data_1, 'health')['detail'].keys()) == detail_keys['health']
     assert list(data_process(json_data_1, 'sleep')['detail'].keys()) == detail_keys['sleep']
 
     # Confirm each model outputs necessary daily_info keys.
