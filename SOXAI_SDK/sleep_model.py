@@ -472,7 +472,11 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         self.daily_out["total_sleep_time_include_latency"] = daily_out_1min["total_sleep_time"] + sleep_daily_out["sleep_latency"]
         self.daily_out["sleep_total_time_exclude_awake"] = daily_out_1min["total_sleep_time"] - daily_out_1min["awake_time"]
         self.daily_out["awake_time"] = daily_out_1min["awake_time"]
-        self.daily_out["awake_time_include_latency"] = daily_out_1min["awake_time"] + sleep_daily_out["sleep_latency"]
+        try:
+            self.daily_out["awake_time_include_latency"] = daily_out_1min["awake_time"] + sleep_daily_out["sleep_latency"]
+        except:
+            print(f"daily_out_1min: {daily_out_1min}, sleep_daily_out: {sleep_daily_out}")
+            self.daily_out["awake_time_include_latency"] = 0
         self.daily_out["REM_time"] = daily_out_1min["REM_time"]
         self.daily_out["n1_time"] = daily_out_1min["n1_time"]
         self.daily_out["n2_time"] = daily_out_1min["n2_time"]
