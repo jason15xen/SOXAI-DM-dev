@@ -485,9 +485,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         # efficiency_include_latency = (total_sleep_time_exclude_awake) / (total_sleep_time_include_latency)
         total_sleep_time_include_latency = self.daily_out["total_sleep_time_include_latency"]
         sleep_total_time_exclude_awake = self.daily_out["sleep_total_time_exclude_awake"]
-        if total_sleep_time_include_latency > 0:
-            self.daily_out["efficiency_include_latency"] = sleep_total_time_exclude_awake / total_sleep_time_include_latency
-        else:
+        try:
+            if total_sleep_time_include_latency > 0:
+                self.daily_out["efficiency_include_latency"] = sleep_total_time_exclude_awake / total_sleep_time_include_latency
+            else:
+                self.daily_out["efficiency_include_latency"] = 0
+        except:
+            print(f"total_sleep_time_include_latency: {total_sleep_time_include_latency}, sleep_total_time_exclude_awake: {sleep_total_time_exclude_awake}")
             self.daily_out["efficiency_include_latency"] = 0
         return self
     
