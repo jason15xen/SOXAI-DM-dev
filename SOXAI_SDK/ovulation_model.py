@@ -667,7 +667,7 @@ def result_checker(CSV_file, Temp_Matrixr):
     
     cycles = []
     for cycle in np.unique(CSV_file['cycle_number']) :
-        CSV_cycle = CSV_file[CSV_file['cycle_number'] == cycle]
+        CSV_cycle = CSV_file[CSV_file['cycle_number'] == cycle].reset_index(drop = True)
         cycles.append(checker(CSV_cycle, Temp_Matrixr))
         
     return pd.concat(cycles, axis = 0)
