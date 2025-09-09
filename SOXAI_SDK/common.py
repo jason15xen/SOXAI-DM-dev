@@ -109,7 +109,8 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     for old_key, new_key in zip(sel_keys, output_keys):
         if old_key in input_dict.keys() and old_key != new_key:
             input_dict[new_key] = input_dict.pop(old_key)
-    return {key: input_dict[key] for key in output_keys}
+    # Use .get() with default None to handle missing keys gracefully
+    return {key: input_dict.get(key, None) for key in output_keys}
 
 
 def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None):
