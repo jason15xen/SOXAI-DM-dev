@@ -14,66 +14,91 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         self.categories = None
     
     def fit(self, features, y=None):
-        target_step = 10000
-        user_weight = 60
-        user_height = 165
-        age = 30
-        gender = 0.5 # 1 for male, 0 for female
-
-
-        def get_user_info(key, convert_func, default_value):
-            try:
-                return convert_func(self.user_info[key])
-            except:
-                return default_value
-           
-
-        if self.user_info is not None:
-            target_step = get_user_info('step_goal', int, target_step)
-            user_weight = get_user_info('weight', float, user_weight)
-            user_height = get_user_info('height', float, user_height)
-
-            # Get gender
-            gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
-            gender = get_user_info('gender', gender_converter, gender)
-
-            # Filter age
-            birth_year = get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
-            age = datetime.datetime.now().year - birth_year
-            age = 30 if age < 0 or age > 120 else age
-           
-            
-        target_step = 10000  # fix target step doesn't change with user's setting
-
-        filt_step_by_amount = lambda x: 0 if x < 20 else x
-        features['steps'] = list(map(filt_step_by_amount, features['steps']))
-        total_steps = np.sum(features['steps'])
-        calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
-        features['calorie'] = list(map(calorie_conv, np.array(features['steps'])))
-        total_calories = np.sum(features['calorie'])
-        daily_info = {}
-        actvity_socore = cal_activity_score_by_step(total_steps, target_step)
-        daily_info['activity_score'] = actvity_socore
-        daily_info['activity_steps'] = total_steps
-        daily_info['activity_calories'] = total_calories
-        daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
-        if self.user_info is not None and 'activity_time_window' in self.user_info.keys():
-            activity_time_window = filter_to_5_10_15min(self.user_info['activity_time_window'])
-        else:
-            activity_time_window = 15
-        act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
-        act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
-        act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
-        self.features = filter_valid(features)
-        categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
-        categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
-        self.categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
+        # calculate DailyDetail
+        daily_detail_dict = self.calc_daily_detail(features)
+        self.features = daily_detail_dict['daily_detail']
+        # calculate DailyData
+        daily_info = self.calc_daily(daily_detail_dict.get("daily_detail_with_invalid"))
         self.daily_info = daily_info
+        # create activity categories
+        categories = self.create_categories(daily_detail_dict.get("daily_detail_with_invalid"))
+        self.categories = categories
         return self
     
     def transform(self, features, y=None):
         return self.features, self.daily_info, self.categories
 
+    def get_user_info(self, key, convert_func, default_value):
+        try:
+            return convert_func(self.user_info[key])
+        except:
+            return default_value
+
+    def calc_daily_detail(self, features):
+        result_dict = {}
+        # obtain user info
+        user_weight = self.get_user_info("weight", float, 60.0)
+        target_step = self.get_user_info('step_goal', int, 10000)
+        # TODO : fixed value?
+        target_step = 10000
+        # calculate calories and steps
+        filt_step_by_amount = lambda x: 0 if x < 20 else x
+        features['steps'] = list(map(filt_step_by_amount, features['steps']))
+        calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
+        features['calorie'] = list(map(calorie_conv, np.array(features['steps'])))
+        result_dict["daily_detail_with_invalid"] = features
+        # extract valid data
+        features = filter_valid(features)
+        result_dict["daily_detail"] = features
+        return result_dict
+
+    def calc_daily(self, features):
+        # obtain user info
+        target_step = self.get_user_info('step_goal', int, 10000)
+        # TODO : fixed value?
+        target_step = 10000
+        user_weight = self.get_user_info("weight", float, 60.0)
+        user_height = self.get_user_info("height", float, 165.0)
+        gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
+        gender = self.get_user_info('gender', gender_converter, 0)
+        birth_year = self.get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
+        age = datetime.datetime.now().year - birth_year
+        age = 30 if age < 0 or age > 120 else age
+        # calculate total steps and calories
+        total_steps = np.sum(features['steps'])
+        total_calories = np.sum(features['calorie'])
+        # calculate activity score
+        daily_info = {}
+        activity_score = cal_activity_score_by_step(total_steps, target_step)
+        # calculate each data of DailyData
+        daily_info['activity_score'] = activity_score
+        daily_info['activity_steps'] = total_steps
+        daily_info['activity_calories'] = total_calories
+        daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
+        return daily_info
+    
+    def create_categories(self, features):
+        # obtain user info
+        user_weight = self.get_user_info("weight", float, 60.0)
+        activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
+        # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
+        # TODO : need to fix for 1 min data and flexible time window
+        act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
+        # Get swimming activity from “act_mlc” list which exclude noise.
+        # TODO : need to fix for 1 min data and flexible time window
+        act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
+        # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
+        # TODO : need to fix for 1 min data and flexible time window
+        act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
+        # Create activity cluster which is related to “walk”, “run”, “bicycle” using the data list from “act_mlc”
+        # TODO : need to fix for 1 min data and flexible time window
+        categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
+        # Create activity cluster which is related to “swimming” using the data list from “act_mlc”
+        # TODO : need to fix for 1 min data and flexible time window
+        categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
+        # Combine above data list. (Prioritize swimming data)
+        categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
+        return categories
 
 def cal_ree_calorie(sex, weight, height, age):
     # refer https://www.sciencedirect.com/science/article/abs/pii/S0002916523166986
