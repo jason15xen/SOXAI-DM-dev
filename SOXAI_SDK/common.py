@@ -44,8 +44,10 @@ daily_keys_dict = {
     ],
     "sleep": [
         "sleep_start_time",
+        "sleep_start_time_include_latency",
         "sleep_end_time",
         "sleep_total_time",
+        "sleep_total_time_include_latency",
         "sleep_rem_time",
         "sleep_n1_time",
         "sleep_n2_time",
@@ -59,9 +61,11 @@ daily_keys_dict = {
         "sleep_ahi_max",
         "sleep_latency",
         "sleep_awake_time",
+        "sleep_awake_time_include_latency",
         "sleep_total_time_exclude_awake",
         "sleep_light_time",
         "sleep_deep_time",
+        "sleep_efficiency_include_latency",
         "sleep_spo2_mean",
         "sleep_spo2_min",
         "sleep_spo2_max",
@@ -105,7 +109,8 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     for old_key, new_key in zip(sel_keys, output_keys):
         if old_key in input_dict.keys() and old_key != new_key:
             input_dict[new_key] = input_dict.pop(old_key)
-    return {key: input_dict[key] for key in output_keys}
+    # Use .get() with default None to handle missing keys gracefully
+    return {key: input_dict.get(key, None) for key in output_keys}
 
 
 def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None):
@@ -156,13 +161,13 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         if not features or not daily_info:
             return {
                 'detail': {key: [] for key in detail_keys},
-                'daily_info': {key: 0 if key != 'sleep_start_time' and key != 'sleep_end_time' else None for key in daily_keys}
+                'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
             }
 
-        model_keys = ["start_time", "end_time", "total_sleep_time", "REM_time", "n1_time", "n2_time", "n3_time",
-                     "sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", "respiration_rate", "ahi_max", 
-                     "sleep_latency", "awake_time", "total_sleep_time_exclude_awake", "light_time", "deep_time",
-                     "spo2_mean", "spo2_min", "spo2_max"]
+        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_sleep_time_include_latency", "REM_time", "n1_time", "n2_time", "n3_time",
+                     "sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", "respiration_rate", "ahi_max",
+                     "sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", "light_time", "deep_time", "efficiency_include_latency",
+                     "spo2_mean", "spo2_min", "spo2_max" ]
         daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':

@@ -104,7 +104,7 @@ def sleep_duration_score(df: pd.DataFrame, age: int = 40):
     """
     try:
         sleep_recommendation = sleep_duration_recommendation(age)
-        last_sleep = (df["sleep_total_time_true"].iloc[0] - df["sleep_awake_time"].iloc[0]) / 60
+        last_sleep = (df["sleep_total_time_true"].iloc[0] - df["sleep_awake_time_include_latency"].iloc[0]) / 60
         if "sleep_debt" in df.columns:
             recent_debt = -df["sleep_debt"].iloc[0]/60 # hours
         else:
@@ -164,7 +164,7 @@ def sleep_efficiency_score(df: pd.DataFrame):
         efficiency (float): the sleep efficiency from the previous night.
     """
     try:
-        nightly_wakeup = df["sleep_awake_time"].iloc[0]
+        nightly_wakeup = df["sleep_awake_time_include_latency"].iloc[0]
         sleep_time = df["sleep_total_time_true"].iloc[0]
         if sleep_time == 0 : # Avoid zero-division error
             efficiency_contributor = None
@@ -225,7 +225,7 @@ def evaluate_timing(
     if df["sleep_total_time_true"].iloc[0] == 0:
         return None
     else:
-        sleep_start = today + timedelta(minutes=int(df["sleep_start_time_offset_mins"].iloc[0]))
+        sleep_start = today + timedelta(minutes=int(df["sleep_start_time_include_latency_offset_mins"].iloc[0]))
         sleep_end = today + timedelta(minutes=int(df["sleep_end_time_offset_mins"].iloc[0]))
         midpoint_sleep = sleep_start + timedelta(
             seconds=((sleep_end - sleep_start).total_seconds() / 2)
@@ -301,7 +301,7 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, alt_df: pd.DataFrame)
     
     if len(alt_df) < 2: # no data from yesterday, only today
         return [None]
-    if alt_df['sleep_total_time_true'].iloc[1] - alt_df['sleep_awake_time'].iloc[1] == 0:
+    if alt_df['sleep_total_time_true'].iloc[1] - alt_df['sleep_awake_time_include_latency'].iloc[1] == 0:
         return [None]
     today = alt_df["_time"].iloc[1]
     yesterday = today - timedelta(days=1)
@@ -313,7 +313,7 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, alt_df: pd.DataFrame)
         wakeup = yesterday
 
     bedtime = today + timedelta(
-            minutes=int(alt_df["sleep_start_time_offset_mins"].iloc[1])
+            minutes=int(alt_df["sleep_start_time_include_latency_offset_mins"].iloc[1])
     )
 
     # Valid measurements
@@ -347,7 +347,7 @@ def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame) -> list:
     wakeup = today + timedelta(
             minutes=int(df["sleep_end_time_offset_mins"].iloc[0]))
     bedtime = today + timedelta(
-            minutes=int(df["sleep_start_time_offset_mins"].iloc[0]))
+            minutes=int(df["sleep_start_time_include_latency_offset_mins"].iloc[0]))
     
     if bedtime == wakeup :
         return [None]
@@ -676,10 +676,10 @@ if __name__ == "__main__":
         else:
             df["sleep_end_time_offset_mins"] = df["sleep_end_time_offset_mins"].fillna(0)
 
-        if "sleep_start_time_offset_mins" not in df.columns:
-            df["sleep_start_time_offset_mins"] = 0  # Create the column with default value
+        if "sleep_start_time_include_latency_offset_mins" not in df.columns:
+            df["sleep_start_time_include_latency_offset_mins"] = 0  # Create the column with default value
         else:
-            df["sleep_start_time_offset_mins"] = df["sleep_start_time_offset_mins"].fillna(0)
+            df["sleep_start_time_include_latency_offset_mins"] = df["sleep_start_time_include_latency_offset_mins"].fillna(0)
 
         old_sleep_score = None
         # try:
@@ -795,7 +795,7 @@ if __name__ == "__main__":
         
         # (7) Number of awakeness score (N-WASO)
         try:
-            no_sleep_data = (df["sleep_end_time_offset_mins"] == 0).all() and (df["sleep_start_time_offset_mins"] == 0).all()
+            no_sleep_data = (df["sleep_end_time_offset_mins"] == 0).all() and (df["sleep_start_time_include_latency_offset_mins"] == 0).all()
             if df_raw is not None and not no_sleep_data:
                 nwaso_scores = nwaso_fn(df, df_raw)
             else:
@@ -826,8 +826,8 @@ if __name__ == "__main__":
         all_results.append(pd.DataFrame(df_results_df))
         
     all_results = pd.concat(all_results, axis = 0).reset_index(drop = True)
-    sleep_data = df_days[['_time', 'sleep_total_time_true', 'sleep_awake_time']]
-    sleep_data['sleep_hours'] = (sleep_data['sleep_total_time_true'] - sleep_data['sleep_awake_time'])/60
+    sleep_data = df_days[['_time', 'sleep_total_time_true', 'sleep_awake_time_include_latency']]
+    sleep_data['sleep_hours'] = (sleep_data['sleep_total_time_true'] - sleep_data['sleep_awake_time_include_latency'])/60
     sleep_data['sleep_duration_score'] = all_results['sleep_duration']
     sleep_data['sleep_score'] = all_results['sleep_score']
     sleep_data['previous_sleep_score'] = all_results['previous_sleep_score']
