@@ -4,46 +4,75 @@ from sklearn.base import BaseEstimator, RegressorMixin
 
 
 class HealthModel(BaseEstimator, RegressorMixin):
-    def __init__(self):
+    def __init__(self, interval_time=5, is_interpolate=True):
         self.features = None
         self.daily_info = None
-        
+        self.interval_time = interval_time
+        self.is_interpolate = is_interpolate
+
     def fit(self, features, y=None):
+        # calculate daily detail
+        daily_detail_dict = self.calc_daily_detail(features)
+        # calculate daily summary
+        daily_info = self.calc_daily(daily_detail_dict['daily_detail_with_invalid'])
+        # set the features and daily_info
+        self.features = daily_detail_dict['daily_detail']
+        self.daily_info = daily_info
+        return self
+    
+    def transform(self, features):
+        return self.features, self.daily_info
+    
+    def calc_daily_detail(self, features):
         from .common import linear_score_model, apply_func_on, take_nonzero_mean
         from .preprocessing import smooth
         from .util.filter import filter_valid
-        stress_health_score = lambda x: 0 if x == 0 else linear_score_model(x, (15, 100), (70, 0))
-        # HR socre, take the min hr from hr series, when hr smaller than 50, hr_score is 100
-        hr_score = lambda x: 0 if x == 0 else linear_score_model(x, (50, 100), (100, 50))
-
-        # spo2_cal = lambda x: int(100*x) if int(x*100) < 100 else 99
+        # define the scoring functions and filters
+        # spo2 score, when spo2 is lower than 85, spo2_score is 100
         spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
             100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
-
+        # filters to remove unrealistic values
         temp_filter = lambda x: x if 30 < x < 50 else 0
         hr_filter = lambda x: x if 40 < x < 150 else 0
 
-        interp_zero = lambda x: pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN,
-                                                                                                            0).to_list()
+        result_dict = {}
+        # calculate stress_score
+        stress_arr = stress_model(features)
+        # calculate DailyDetail
+        features['spo2_100'] = apply_func_on(spo2_cal, features['spo2_mean'])
+        features['T'] = apply_func_on(temp_filter, features['T'])
+        features['hr_mean'] = apply_func_on(hr_filter, features['hr_mean'])
+        features['stress'] = stress_arr
+        # TODO : check if blood_pressure data is available
+        features['blood_pressure'] = np.random.randint(85, 130, len(features['time']))
+        if self.is_interpolate:
+            # define interpolation function
+            interp_zero = lambda x: pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
+            # apply interpolation to relevant features
+            features['spo2_mean'] = interp_zero(features['spo2_mean'])
+            features['spo2_100'] = interp_zero(features['spo2_100'])
+            features['T'] = interp_zero(features['T'])
+            features['hr_mean'] = interp_zero(features['hr_mean'])
+            features['hrv_mean'] = interp_zero(features['hrv_mean'])
+        # set result dict
+        result_dict["daily_detail_with_invalid"] = features
+        result_dict["daily_detail"] = filter_valid(features)
+        return result_dict
 
-        # stress smaller than 15 is 100, stress bigger than 70 score is 15
+    def calc_daily(self, features):
+        from .common import linear_score_model, take_nonzero_mean
+        # define the summarization functions and scoring functions
         take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else np.min(np.array(x,dtype=int)[np.nonzero(x)])
         take_nonzero_max = lambda x: 0 if np.all(np.array(x) == 0) else np.max(np.array(x,dtype=int)[np.nonzero(x)])
         take_nonzero_float = lambda x: 0.0 if np.all(np.array(x) == 0) else np.mean(np.array(x)[np.nonzero(x)], dtype=float)
         take_nonzero_float_min = lambda x: 0.0 if np.all(np.array(x) == 0) else np.min(np.array(x, dtype=float)[np.nonzero(x)])
         take_nonzero_float_max = lambda x: 0.0 if np.all(np.array(x) == 0) else np.max(np.array(x, dtype=float)[np.nonzero(x)])
-        stress_arr = stress_model(features)
-        stress_mean, stress_max, stress_min = smooth(features['time'], stress_arr, 15)
-        features['spo2_mean'] = interp_zero(features['spo2_mean'])
-        features['spo2_100'] = apply_func_on(spo2_cal, features['spo2_mean'])
-        features['spo2_100'] = interp_zero(features['spo2_100'])
-        features['T'] = apply_func_on(temp_filter, features['T'])
-        features['T'] = interp_zero(features['T'])
-        features['hr_mean'] = apply_func_on(hr_filter, features['hr_mean'])
-        features['hr_mean'] = interp_zero(features['hr_mean'])
-        features['hrv_mean'] = interp_zero(features['hrv_mean'])
-        features['stress'] = stress_arr
-        features['blood_pressure'] = np.random.randint(85, 130, len(features['time']))
+        # Stress score, stress smaller than 15 is 100, stress bigger than 70 score is 15
+        stress_health_score = lambda x: 0 if x == 0 else linear_score_model(x, (15, 100), (70, 0))
+        # HR socre, take the min hr from hr series, when hr smaller than 50, hr_score is 100
+        hr_score = lambda x: 0 if x == 0 else linear_score_model(x, (50, 100), (100, 50))
+
+        # calculate Daily data
         daily_info = {}
         stress_mean = take_nonzero_mean(features['stress'])
         daily_info["health_hr"] = take_nonzero_mean(features['hr_mean'])
@@ -64,12 +93,8 @@ class HealthModel(BaseEstimator, RegressorMixin):
         daily_info["health_blood_pressure"] = take_nonzero_mean(features['blood_pressure'])
         # health socre calculated by mean the stress score and hr score
         daily_info["health_score"] = int(np.mean([stress_health_score(stress_mean), hr_score(daily_info["health_hr"])]))
-        self.features = filter_valid(features)
-        self.daily_info = daily_info
-        return self
-    
-    def transform(self, features):
-        return self.features, self.daily_info
+        return daily_info
+
 
 
 def stress_model(features):

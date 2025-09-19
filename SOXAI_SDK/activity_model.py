@@ -7,12 +7,14 @@ import datetime
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
-    def __init__(self, user_info=None):
+    def __init__(self, user_info=None, interval_time=5, is_interpolate=True):
         self.user_info = user_info
         self.features = None
         self.daily_info = None
         self.categories = None
-    
+        self.interval_time = interval_time
+        self.is_interpolate = is_interpolate
+
     def fit(self, features, y=None):
         # calculate DailyDetail
         daily_detail_dict = self.calc_daily_detail(features)
