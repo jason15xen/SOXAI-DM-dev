@@ -336,6 +336,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "n3_time": 0,
                 "sleep_score": 0,
                 "efficiency": 0,
+                "sleep_score": 0,
                 "efficiency_include_latency": 0,
                 "nap_time": nap_total_time,
                 "hr_mean": take_nonzero_mean(HR_features_output),
