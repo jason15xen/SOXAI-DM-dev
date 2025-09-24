@@ -37,6 +37,13 @@ class ActivityModel(BaseEstimator, RegressorMixin):
             return default_value
 
     def calc_daily_detail(self, features):
+        """
+        Calculate the daily detail information from the input features.
+        Args:
+            features: dict, the input features dict
+        Returns:
+            result_dict: dict, the output daily detail information including filtered features and features with invalid data
+        """
         result_dict = {}
         # obtain user info
         user_weight = self.get_user_info("weight", float, 60.0)
@@ -55,6 +62,13 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         return result_dict
 
     def calc_daily(self, features):
+        """
+        Calculate the daily summary information from the input features.
+        Args:
+            features: dict, the calculated daily detail features dict with invalid data
+        Returns:
+            daily_info: dict, the output daily summary information
+        """
         # obtain user info
         target_step = self.get_user_info('step_goal', int, 10000)
         # TODO : fixed value?
@@ -80,6 +94,13 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         return daily_info
     
     def create_categories(self, features):
+        """
+        Create activity categories from the input features.
+        Args:
+            features: dict, the calculated daily detail features dict with invalid data
+        Returns:
+            categories: list, the output activity categories list
+        """
         # obtain user info
         user_weight = self.get_user_info("weight", float, 60.0)
         activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
