@@ -3,7 +3,8 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from .util.preprocess_to_5min import process_time_to_5min
+from .enums.interval_time import IntervalTime
+from .util.preprocess_to_5min import process_time
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -81,14 +82,16 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, is_interpolate=True, interval_time: IntervalTime = IntervalTime.FIVE_MINUTES):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
         self.HR_calibration = HR_calibration
         self.features_processed_dict = None
+        self.is_interpolate = is_interpolate
+        self.interval_time = interval_time
 
     def fit(self, features_ring_dict0):
-        features_ring_dict = process_time_to_5min(features_ring_dict0)
+        features_ring_dict = process_time(features_ring_dict0, self.interval_time)
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
@@ -140,11 +143,12 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         temperature = [temp_filter(k) for k in temperature]
 
         # 1. First stage process, getting features from the raw ring-data, processed
-        act_mlc = create_act_mlc_list(act_mlc)
+        act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
         spo2 = get_Spo2(r, dc)
-        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
-        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
-        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
+
+        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
+        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
+        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window, self.is_interpolate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
         #     lf_hf_mean, lf_hf_max, lf_hf_min  = smooth(time, lf_hf, 10)
@@ -182,14 +186,18 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
 
 # this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
-def smooth(time, data, window_time=10):
+def smooth(time, data, window_time=10, is_interpolate=True):
     data_mean = []
     data_max = []
     data_min = []
     
     data_df = pd.DataFrame({'time':time, 'data': data})
-    data_df['data'] = data_df['data'].replace(0, np.nan)
-    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    if is_interpolate:
+        data_df['data'] = data_df['data'].replace(0, np.nan)
+        data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    else:
+        data_df['data'] = data_df['data'].replace(np.nan, 0)
+
     data = data_df['data'].tolist()
 
     num_data = len(data)
@@ -293,18 +301,21 @@ def get_Spo2(array_r, array_dc):
     return [spo2_r(k) for k in array_r]
 
 
-def create_act_mlc_list(act_mic):
+def create_act_mlc_list(act_mic, interval_time: IntervalTime = IntervalTime.FIVE_MINUTES):
+    default = ["00" for i in range(interval_time)]
     for i in range(len(act_mic)):
         if pd.isna(act_mic[i]):
-            act_mic[i] = ["00", "00", "00", "00", "00"]
+            act_mic[i] = default
             continue
+
         act_mic[i] = str(int(act_mic[i]))
+        if len(act_mic[i]) % 2 != 0:
+            act_mic[i] = "0" + act_mic[i]
+
         # create by 1min act_mlc
-        if len(act_mic[i]) == 10:
-            act_mic[i] = [act_mic[i][:2], act_mic[i][2:4], act_mic[i][4:6], act_mic[i][6:8], act_mic[i][8:10]]
-        elif len(act_mic[i]) == 9:
-            act_mic[i] = ["0" + act_mic[i][:1], act_mic[i][1:3], act_mic[i][3:5], act_mic[i][5:7], act_mic[i][7:9]]
+        if len(act_mic[i]) == interval_time * 2:
+            act_mic[i] = [act_mic[i][j:j+2] for j in range(0, len(act_mic[i]), 2)]
         else:
             # case act_mic = 0 by remove_valid()
-            act_mic[i] = ["00", "00", "00", "00", "00"]
+            act_mic[i] = default
     return act_mic
