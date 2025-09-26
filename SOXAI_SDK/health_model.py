@@ -24,8 +24,7 @@ class HealthModel(BaseEstimator, RegressorMixin):
         return self.features, self.daily_info
     
     def calc_daily_detail(self, features):
-        from .common import linear_score_model, apply_func_on, take_nonzero_mean
-        from .preprocessing import smooth
+        from .common import apply_func_on
         from .util.filter import filter_valid
         # define the scoring functions and filters
         # spo2 score, when spo2 is lower than 85, spo2_score is 100
