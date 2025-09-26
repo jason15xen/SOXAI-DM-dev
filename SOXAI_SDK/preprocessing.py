@@ -82,7 +82,7 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, is_interpolate=True, interval_time: IntervalTime = IntervalTime.FIVE_MINUTES):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, is_interpolate=True, interval_time=5):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
         self.HR_calibration = HR_calibration
@@ -301,7 +301,7 @@ def get_Spo2(array_r, array_dc):
     return [spo2_r(k) for k in array_r]
 
 
-def create_act_mlc_list(act_mic, interval_time: IntervalTime = IntervalTime.FIVE_MINUTES):
+def create_act_mlc_list(act_mic, interval_time=5):
     default = ["00" for i in range(interval_time)]
     for i in range(len(act_mic)):
         if pd.isna(act_mic[i]):
@@ -309,7 +309,7 @@ def create_act_mlc_list(act_mic, interval_time: IntervalTime = IntervalTime.FIVE
             continue
 
         act_mic[i] = str(int(act_mic[i]))
-        if len(act_mic[i]) % 2 != 0:
+        if len(act_mic[i]) == interval_time * 2 - 1:
             act_mic[i] = "0" + act_mic[i]
 
         # create by 1min act_mlc

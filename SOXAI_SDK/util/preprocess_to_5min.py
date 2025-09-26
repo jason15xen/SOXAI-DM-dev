@@ -44,7 +44,7 @@ def process_time_to_5min_interpolate(dict_features:dict):
     dict_features_out = df_5min.to_dict(orient='list')
     return dict_features_out
 
-def process_time(dict_features:dict, interval_time: IntervalTime = IntervalTime.FIVE_MINUTES):
+def process_time(dict_features:dict, interval_time=5):
     len_list = len(dict_features['time'])
     for k in dict_features.keys():
         if len(dict_features[k])<len_list:
@@ -57,7 +57,7 @@ def process_time(dict_features:dict, interval_time: IntervalTime = IntervalTime.
     # set 'timestamp' as index
     df.set_index('time', inplace=True)
     # make the data into interval-time window
-    df_resample = df.resample(interval_time.get_sample_rule(), origin='epoch').apply(process_each_feature)
+    df_resample = df.resample(f"{interval_time}min", origin='epoch').apply(process_each_feature)
     df_resample = df_resample.reset_index()
     df_resample = df_resample.drop(df_resample[df_resample['exists']==0].index).reset_index()
     dict_features_out = df_resample.to_dict(orient='list')
