@@ -5,7 +5,6 @@ from .preprocessing import TimeFilterFeatures, FeaturesProcess
 from sklearn.pipeline import Pipeline
 from sklearn import set_config
 from sklearn.utils import estimator_html_repr
-from .enums.interval_time import IntervalTime
 
 detail_keys_dict = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max',

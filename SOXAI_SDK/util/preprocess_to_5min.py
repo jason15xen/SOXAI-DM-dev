@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-from ..enums.interval_time import IntervalTime
 
 def process_time_to_5min(dict_features:dict):
     len_list = len(dict_features['time'])

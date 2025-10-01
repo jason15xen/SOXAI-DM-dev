@@ -3,7 +3,6 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from .enums.interval_time import IntervalTime
 from .util.preprocess_to_5min import process_time
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
