@@ -45,18 +45,30 @@ class HealthModel(BaseEstimator, RegressorMixin):
         # TODO : check if blood_pressure data is available
         features['blood_pressure'] = np.random.randint(85, 130, len(features['time']))
         if self.is_interpolate:
-            # define interpolation function
-            interp_zero = lambda x: pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
             # apply interpolation to relevant features
-            features['spo2_mean'] = interp_zero(features['spo2_mean'])
-            features['spo2_100'] = interp_zero(features['spo2_100'])
-            features['T'] = interp_zero(features['T'])
-            features['hr_mean'] = interp_zero(features['hr_mean'])
-            features['hrv_mean'] = interp_zero(features['hrv_mean'])
+            features['spo2_mean'] = self._interp_zero(features['spo2_mean'])
+            features['spo2_100'] = self._interp_zero(features['spo2_100'])
+            features['T'] = self._interp_zero(features['T'])
+            features['hr_mean'] = self._interp_zero(features['hr_mean'])
+            features['hrv_mean'] = self._interp_zero(features['hrv_mean'])
         # set result dict
         result_dict["daily_detail_with_invalid"] = features
         result_dict["daily_detail"] = filter_valid(features)
         return result_dict
+
+    @staticmethod
+    def _interp_zero(x):
+        """
+        0値をNaNに置き換えて補間し、NaNを0に戻す
+        Interpolate zero values by replacing them with NaN, then back to 0
+
+        Args:
+            x: 補間対象のデータ / Data to interpolate
+
+        Returns:
+            補間されたリスト / Interpolated list
+        """
+        return pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
 
     def calc_daily(self, features):
         from .common import linear_score_model, take_nonzero_mean
