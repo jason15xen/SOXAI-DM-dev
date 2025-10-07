@@ -70,6 +70,43 @@ def test_FeaturesProcess():
         print(f"Test {i+1} passed: Results are identical.")
 
 
+def test_HealthModel():
+    from SOXAI_SDK.health_model import HealthModel as new_HealthModel
+    from SOXAI_SDK.health_model_bk import HealthModel as prev_HealthModel
+    from SOXAI_SDK.preprocessing import TimeFilterFeatures, FeaturesProcess
+    import numpy as np
+    import pandas as pd
+    from sklearn.pipeline import Pipeline
+
+    FeaturesProcess_CONFIG_FILE = [
+        "resources/fixtures/debug_config_5min_no_interpolate.json",
+        "resources/fixtures/debug_config_5min_with_interpolate.json",
+        "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
+    ]
+
+    process = FeaturesProcess(is_interpolate=True, interval_time=5)
+    time_filter_not_sleep = TimeFilterFeatures('day')
+
+    for i, config_path in enumerate(FeaturesProcess_CONFIG_FILE):
+        with open(config_path, 'r') as f:
+            config = json.load(f)
+
+        prev_healthmodel = prev_HealthModel()
+        new_healthmodel = new_HealthModel(is_interpolate=True, interval_time=5)
+
+        prev_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", prev_healthmodel)])
+        new_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", new_healthmodel)])
+
+        prev_result_detail_data, prev_result_daily_data = prev_health_pipeline.fit_transform(config['ring_data_dict'])
+        new_result_detail_data, new_result_daily_data = new_health_pipeline.fit_transform(config['ring_data_dict'])
+        del prev_result_detail_data["blood_pressure"]
+        del new_result_detail_data["blood_pressure"]
+        del prev_result_daily_data["health_blood_pressure"]
+        del new_result_daily_data["health_blood_pressure"]
+        assert prev_result_detail_data == new_result_detail_data
+        assert prev_result_daily_data == new_result_daily_data
+        print(f"Test {i+1} passed: Results are identical.")
+
 if __name__ == "__main__":
     main()
     # test_FeaturesProcess()
