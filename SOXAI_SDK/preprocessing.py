@@ -301,20 +301,62 @@ def get_Spo2(array_r, array_dc):
 
 
 def create_act_mlc_list(act_mic, interval_time=5):
-    default = ["00" for i in range(interval_time)]
+    """
+    Processes a list of activity microcodes (act_mic) and splits each entry into a list of activity major location codes (act_mlc) based on the specified interval time.
+    
+    Each act_mic entry is expected to be a numeric code where every two digits represent an activity code for a time interval. The function pads entries with leading zeros if necessary to ensure the correct length, then splits them into two-digit codes.
+    
+    Parameters
+    ----------
+    act_mic : list
+        A list of activity microcode entries. Each entry can be an integer or a string representing a sequence of activity codes.
+    interval_time : int, optional
+        The number of intervals to split each act_mic entry into. Default is 5.
+    Returns
+    -------
+    list of list of str
+        A list where each element is a list of two-digit strings representing activity codes for each interval.
+    Raises
+    ------
+    ValueError
+        If interval_time is not a positive integer.
+        If act_mic is not a list.
+    Examples
+    --------
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=5)
+    [['01', '01', '01', '01', '01'],
+     ['01', '01', '01', '01', '01'],
+     ['04', '01', '01', '01', '01']]
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=3)
+    [['01', '01', '01'], ['01', '01', '01'], ['01', '01', '01']]
+    >>> create_act_mlc_list([6900070000, 1, 14, 69, 7, 0], interval_time=1)
+    [['00'], ['01'], ['14'], ['69'], ['07'], ['00']]
+    """    
+    # Check interval_time is int and > 0
+    if not isinstance(interval_time, int) or interval_time <= 0:
+        raise ValueError("interval_time must be a positive integer")
+
+    # Check act_mic is a list
+    if not isinstance(act_mic, list):
+        raise ValueError("act_mic must be a list")
+
+    final_act = []
+    output_act = ["00"] * interval_time
     for i in range(len(act_mic)):
         if pd.isna(act_mic[i]):
-            act_mic[i] = default
+            act_mic[i] = output_act
             continue
+        # extract valid value from act_mic[i], need pad zero to left to make sure length is even
+       
+        # Pad zeros to left to make sure length is 2*interval_time
+        desired_length = interval_time * 2
+        current_act = str(int(act_mic[i])).zfill(desired_length)
 
-        act_mic[i] = str(int(act_mic[i]))
-        if len(act_mic[i]) == interval_time * 2 - 1:
-            act_mic[i] = "0" + act_mic[i]
-
-        # create by 1min act_mlc
-        if len(act_mic[i]) == interval_time * 2:
-            act_mic[i] = [act_mic[i][j:j+2] for j in range(0, len(act_mic[i]), 2)]
-        else:
-            # case act_mic = 0 by remove_valid()
-            act_mic[i] = default
-    return act_mic
+        # seperate each 2 digit to a list
+        total_length = len(current_act)
+        valid_act_mlc =  current_act[total_length - desired_length : total_length]
+        output_act = [valid_act_mlc[j:j+2] for j in range(0, len(valid_act_mlc), 2)]
+        
+        # save to output list
+        final_act.append(output_act)
+    return final_act

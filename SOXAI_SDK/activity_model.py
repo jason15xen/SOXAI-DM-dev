@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import numpy as np
 from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
@@ -19,16 +20,19 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         # Print features time interval:
         # calculate DailyDetail
         daily_detail_dict = self.calc_daily_detail(features)
-        print('daily_detail_dict keys:', daily_detail_dict['daily_detail']['time'][0:10])
+        print('daily_detail_dict keys:', daily_detail_dict['daily_detail']['time'][0:3])
         # print('daily_detail_dict keys:', daily_detail_dict['time'][0:10])
         self.features = daily_detail_dict['daily_detail']
         # calculate DailyData
         daily_info = self.calc_daily(daily_detail_dict.get("daily_detail_with_invalid"))
         self.daily_info = daily_info
         # create activity categories
-        categories = self.create_categories(daily_detail_dict.get("daily_detail_with_invalid"))
-        print('activity categories sample:', categories[0:3])
-        self.categories = categories
+        raw_daily_detail = daily_detail_dict.get("daily_detail_with_invalid")
+        workouts_feature_keys = ['time', 'act_mlc', 'steps']
+        workouts_feature = {key: raw_daily_detail[key] for key in workouts_feature_keys}
+        workouts = self.create_categories(workouts_feature)
+        # print('activity categories sample:', workouts[0:3])
+        self.categories = workouts
         return self
     
     def transform(self, features, y=None):
@@ -97,7 +101,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
         return daily_info
     
-    def create_categories(self, features):
+    def create_categories(self, filterd_features):
         """
         Create activity categories from the input features.
         Args:
@@ -106,27 +110,35 @@ class ActivityModel(BaseEstimator, RegressorMixin):
             categories: list, the output activity categories list
         """
         # obtain user info
-        user_weight = self.get_user_info("weight", float, 60.0)
-        activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
-
         # For 5min interval data, features['act_mlc'] is :  [['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00']]
         # For 1min interval data, features['act_mlc'] is :  [['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01']]
 
-        print('features[act_mlc] sample:', features['act_mlc'][0:10])
+        # Need to convert different interval data to same 5min interval data.
+        # save features to json
+
+        # For debug:
+        # import json
+        # # Convert Timestamp objects to strings for JSON serialization
+        # features_for_json = features.copy()
+        # if 'time' in features_for_json:
+        #     features_for_json['time'] = [t.isoformat() if hasattr(t, 'isoformat') else str(t) for t in features_for_json['time']]
+        
+        # with open('workout_features.json', 'w') as f:
+        #     json.dump(features_for_json, f, indent=2)
+        features = aggregate_to_5min_interval(filterd_features)
+
+        user_weight = self.get_user_info("weight", float, 60.0)
+        activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
+       
         # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
-        # TODO : need to fix for 1 min data and flexible time window
         act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
         # Get swimming activity from “act_mlc” list which exclude noise.
-        # TODO : need to fix for 1 min data and flexible time window
         act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
         # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
-        # TODO : need to fix for 1 min data and flexible time window
         act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
         # Create activity cluster which is related to “walk”, “run”, “bicycle” using the data list from “act_mlc”
-        # TODO : need to fix for 1 min data and flexible time window
         categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
         # Create activity cluster which is related to “swimming” using the data list from “act_mlc”
-        # TODO : need to fix for 1 min data and flexible time window
         categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
         # Combine above data list. (Prioritize swimming data)
         categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
@@ -230,6 +242,73 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
             act_category_list.append("run")
     return act_category_list
 
+
+
+def aggregate_to_5min_interval(data, target_length=5):
+    # Support feature input like: {
+    # 'time': ['2024-09-19T03:03:00+09:00', '2024-09-19T03:04:00+09:00', '2024-09-19T03:05:00+09:00', ...],
+    #  'act_mlc':  [['01'], ['09'], ['01'], ['01'], ['01'], ['01'], ['01'], ['06'], ['01'], ['01']...], 
+    #  'steps': [11,22,33,...]}
+
+    # Output feature format like: {
+    # 'time': ['2024-09-19T03:00:00+09:00', '2024-09-19T03:05:00+09:00', ...],
+    #  'act_mlc':  [['01', '09', '01', '01', '01'], ['01', '06', '01', '01', '01'], ...], 
+    #  'steps': [11+22+33+44+55,...]}
+
+    # We want to convert data to the format based on 5-min interval, so we need to aggregate the data based on 5-min interval
+
+    df = pd.DataFrame(data)
+    df['time'] = pd.to_datetime(df['time'])
+    df.set_index('time', inplace=True)
+    
+    # Custom aggregation function for act_mlc
+    def aggregate_act_mlc(x):
+        # Get the time window information
+        group_start_time = x.index[0]
+        group_end_time = x.index[-1]
+        interval_start = group_start_time.floor('5T')  # 5-minute interval start
+        interval_end = interval_start + pd.Timedelta(minutes=5)  # 5-minute interval end
+        
+        # Collect all act_mlc values in this 5-minute window
+        combined_act_mlc = []
+        for item in x:
+            if item and len(item) > 0:  # Check if item is not empty
+                combined_act_mlc.extend(item)  # Add all elements from the list
+        
+        # If we have collected values, pad with "00" to reach target_length
+        if combined_act_mlc:
+            # If we have more than target_length elements, keep the first target_length
+            if len(combined_act_mlc) > target_length:
+                combined_act_mlc = combined_act_mlc[:target_length]
+            # If we have fewer than target_length elements, pad based on time position
+            elif len(combined_act_mlc) < target_length:
+                missing_count = target_length - len(combined_act_mlc)
+                
+                # Calculate where the data is positioned within the 5-minute interval
+                data_center_time = group_start_time + (group_end_time - group_start_time) / 2
+                interval_center_time = interval_start + pd.Timedelta(minutes=2.5)
+                
+                # If data is closer to the start of interval, pad right (append "00")
+                # If data is closer to the end of interval, pad left (prepend "00")
+                if data_center_time <= interval_center_time:
+                    # Data is in first half, pad right
+                    combined_act_mlc.extend(['00'] * missing_count)
+                else:
+                    # Data is in second half, pad left
+                    combined_act_mlc = ['00'] * missing_count + combined_act_mlc
+                    
+            return combined_act_mlc
+        else:
+            # If no valid act_mlc found, return array filled with "00"
+            return ['00'] * target_length
+    
+    # Resample to 5-minute intervals, aggregating steps by sum and act_mlc by combining
+    df_5min = df.resample('5T').agg({
+        'steps': 'sum',
+        'act_mlc': aggregate_act_mlc
+    }).reset_index()
+    
+    return df_5min.to_dict(orient='list')
 
 def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list, activity_time_window, detect_activity_list, weight, act_list):
     act_category_list = convert_act_mlc_to_activity_category(act_mlc_list)
