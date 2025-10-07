@@ -108,7 +108,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     return {key: input_dict[key] for key in output_keys}
 
 
-def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None):
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None, is_interpolate = True, interval_time = 5):
     """interface for processing the ring raw data,
 
     Args:
@@ -126,7 +126,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_not_sleep = TimeFilterFeatures('day')
-    process = FeaturesProcess()
+    process = FeaturesProcess(is_interpolate=is_interpolate, interval_time=interval_time)
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)

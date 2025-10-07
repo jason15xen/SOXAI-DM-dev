@@ -9,20 +9,67 @@ It reads configuration from 'debug_config_1min.json' and processes data accordin
 This file can be deleted after debugging is complete.
 """
 
-INPUT_CONFIG_FILE = "resources/fixtures/debug_config_5min_no_interpolate.json"
+INPUT_CONFIG_FILE = [
+    # "resources/fixtures/debug_config_1min_2days.json",
+    # "resources/fixtures/debug_config_1min_with_interpolate.json",
+    "resources/fixtures/debug_config_1min_no_interpolate.json",
+    # "resources/fixtures/debug_config_5min_no_interpolate.json",
+    # "resources/fixtures/debug_config_5min_with_interpolate.json",
+    # "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
+]
 
-# 設定ファイルの読み込み
-def main():
-    with open(INPUT_CONFIG_FILE, 'r') as f:
+def execute_data_process(config_path):
+    with open(config_path, 'r') as f:
         config = json.load(f)
     result = common.data_process(
         ring_data_dict=config['ring_data_dict'],
         process_type=config['process_type'],
         user_info=config['user_info'],
         is_activity_category=config['is_activity_category'],
-        query_day=config['query_day']
+        query_day=config['query_day'],
+        is_interpolate=False,
+        interval_time=1
     )
-    print(result)
+    return result
+
+# 設定ファイルの読み込み
+def main():
+    for config_path in INPUT_CONFIG_FILE:
+        result = execute_data_process(config_path)
+        result["detail"]["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in result["detail"]["time"]]
+        # result = json.dumps(result, indent=4)
+        # print(result)
+
+
+def test_FeaturesProcess():
+    from SOXAI_SDK.preprocessing import FeaturesProcess as new_FeaturesProcess
+    from SOXAI_SDK.preprocessing_bk import FeaturesProcess as prev_FeaturesProcess
+    import numpy as np
+    import pandas as pd
+    from sklearn.pipeline import Pipeline
+
+    FeaturesProcess_CONFIG_FILE = [
+        "resources/fixtures/debug_config_5min_no_interpolate.json",
+        "resources/fixtures/debug_config_5min_with_interpolate.json",
+        "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
+    ]
+
+    for i, config_path in enumerate(FeaturesProcess_CONFIG_FILE):
+        with open(config_path, 'r') as f:
+            config = json.load(f)
+
+        prev_featuresprocess = prev_FeaturesProcess()
+        new_featuresprocess = new_FeaturesProcess(is_interpolate=True, interval_time=5)
+
+        prev_feature_pipeline = Pipeline([("process", prev_featuresprocess)])
+        new_feature_pipeline = Pipeline([("process", new_featuresprocess)])
+
+        prev_result = prev_feature_pipeline.fit_transform(config['ring_data_dict'])
+        new_result = new_feature_pipeline.fit_transform(config['ring_data_dict'])
+        assert prev_result == new_result
+        print(f"Test {i+1} passed: Results are identical.")
+
 
 if __name__ == "__main__":
     main()
+    # test_FeaturesProcess()
