@@ -16,14 +16,18 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         self.is_interpolate = is_interpolate
 
     def fit(self, features, y=None):
+        # Print features time interval:
         # calculate DailyDetail
         daily_detail_dict = self.calc_daily_detail(features)
+        print('daily_detail_dict keys:', daily_detail_dict['daily_detail']['time'][0:10])
+        # print('daily_detail_dict keys:', daily_detail_dict['time'][0:10])
         self.features = daily_detail_dict['daily_detail']
         # calculate DailyData
         daily_info = self.calc_daily(daily_detail_dict.get("daily_detail_with_invalid"))
         self.daily_info = daily_info
         # create activity categories
         categories = self.create_categories(daily_detail_dict.get("daily_detail_with_invalid"))
+        print('activity categories sample:', categories[0:3])
         self.categories = categories
         return self
     
@@ -104,6 +108,11 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         # obtain user info
         user_weight = self.get_user_info("weight", float, 60.0)
         activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
+
+        # For 5min interval data, features['act_mlc'] is :  [['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00']]
+        # For 1min interval data, features['act_mlc'] is :  [['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01']]
+
+        print('features[act_mlc] sample:', features['act_mlc'][0:10])
         # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
         # TODO : need to fix for 1 min data and flexible time window
         act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
