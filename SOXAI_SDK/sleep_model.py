@@ -8,11 +8,10 @@ from .util.sleep_v00_00_01_20250403 import run_LSTM, correct_light_wake
 
 
 class SleepModel(BaseEstimator, RegressorMixin):
-    def __init__(self, sleep_latency, is_interpolate=True, interval_time=5, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
+    def __init__(self, sleep_latency, interval_time=5, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
                  cluster_interval=3,
                  minimum_sleep_time=15):
         self.sleep_latency = sleep_latency
-        self.is_interpolate = is_interpolate
         self.interval_time = interval_time
         self.n_class = n_class
         self.classify_features = classify_features
@@ -281,22 +280,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 - nap_total_time
                 - max_ahi
         """
-        from .common import apply_func_on
         result_dict = {}
-        
-        # Define the calculation function
-        spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
-            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
-        
-        # Define the interpolation function
-        interp_zero = lambda x: pd.Series(x).replace(0, np.nan).interpolate(limit_direction='both').replace(np.nan, 0).to_list()
-        
-        # Get SpO2 values
-        if self.is_interpolate:
-            # Convert SPO2 to percentage and interpolate
-            SPO2_features_processed = interp_zero(apply_func_on(spo2_cal, features_input_dict['spo2_mean']))
-        else:
-            SPO2_features_processed = apply_func_on(spo2_cal, features_input_dict['spo2_mean'])
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
@@ -314,7 +298,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                         "sleep": []
                     }
         sleep_cluster_sorted = [[]] # Doesn't exist if no sleep
-        SPO2_features_output = SPO2_features_processed.copy() # Doesn't exist if no sleep
         
         # RNN parameters
         max_sample_interval = 5 # To identify missing data
@@ -322,7 +305,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         
         # Resample dataframe to RNN interval
         features_input_df_original = pd.DataFrame(features_input_dict)
-        features_input_df_original['spo2_mean'] = SPO2_features_processed
+        features_input_df_original['spo2_mean'] = features_input_dict['spo2_mean']
         features_input_df =  self.resample_to_RNN_interval(features_input_df_original, sample_interval_RNN, max_sample_interval)
         
         # Features
@@ -599,10 +582,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
 # detail_out["sleep"] time interval 5min → 1min.
 class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
-    def __init__(self, is_interpolate=True, interval_time=5):
+    def __init__(self, interval_time=5):
         self.daily_out = None
         self.detail_out = None
-        self.is_interpolate = is_interpolate
         self.interval_time = interval_time
 
     def fit(self, sleep_dict,  y=None):
