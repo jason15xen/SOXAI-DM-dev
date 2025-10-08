@@ -92,7 +92,7 @@ def test_HealthModel():
             config = json.load(f)
 
         prev_healthmodel = prev_HealthModel()
-        new_healthmodel = new_HealthModel(is_interpolate=True, interval_time=5)
+        new_healthmodel = new_HealthModel(interval_time=5)
 
         prev_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", prev_healthmodel)])
         new_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", new_healthmodel)])
