@@ -25,10 +25,7 @@ class HealthModel(BaseEstimator, RegressorMixin):
     def calc_daily_detail(self, features):
         from .common import apply_func_on
         from .util.filter import filter_valid
-        # define the scoring functions and filters
-        # spo2 score, when spo2 is lower than 85, spo2_score is 100
-        spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
-            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+        # define the filters
         # filters to remove unrealistic values
         temp_filter = lambda x: x if 30 < x < 50 else 0
         hr_filter = lambda x: x if 40 < x < 150 else 0
@@ -37,14 +34,13 @@ class HealthModel(BaseEstimator, RegressorMixin):
         # calculate stress_score
         stress_arr = stress_model(features)
         # calculate DailyDetail
-        features['spo2_100'] = apply_func_on(spo2_cal, features['spo2_mean'])
+        features['spo2_100'] = features['spo2_mean']
         features['T'] = apply_func_on(temp_filter, features['T'])
         features['hr_mean'] = apply_func_on(hr_filter, features['hr_mean'])
         features['stress'] = stress_arr
         # TODO : check if blood_pressure data is available
         features['blood_pressure'] = np.random.randint(85, 130, len(features['time']))
         # apply interpolation to relevant features
-        features['spo2_mean'] = self._interp_zero(features['spo2_mean'])
         features['spo2_100'] = self._interp_zero(features['spo2_100'])
         features['T'] = self._interp_zero(features['T'])
         features['hr_mean'] = self._interp_zero(features['hr_mean'])
