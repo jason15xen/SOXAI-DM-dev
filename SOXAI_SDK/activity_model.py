@@ -88,16 +88,16 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         age = datetime.datetime.now().year - birth_year
         age = 30 if age < 0 or age > 120 else age
         # calculate total steps and calories
-        total_steps = np.sum(features['steps'])
-        total_calories = np.sum(features['calorie'])
+        total_steps = int(np.sum(features['steps']))
+        total_calories = int(np.sum(features['calorie']))
         # calculate activity score
         daily_info = {}
         activity_score = cal_activity_score_by_step(total_steps, target_step)
         # calculate each data of DailyData
-        daily_info['activity_score'] = activity_score
+        daily_info['activity_score'] = int(activity_score)
         daily_info['activity_steps'] = total_steps
         daily_info['activity_calories'] = total_calories
-        daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
+        daily_info['activity_ree_calories'] = float(cal_ree_calorie(gender, user_weight, user_height, age))
         return daily_info
     
     def create_categories(self, filterd_features):
@@ -259,9 +259,12 @@ def aggregate_to_5min_interval(data, target_length=5):
     df = pd.DataFrame(data)
     df['time'] = pd.to_datetime(df['time'])
     df.set_index('time', inplace=True)
-    
     # Custom aggregation function for act_mlc
     def aggregate_act_mlc(x):
+        # Check if the group is empty
+        if len(x) == 0 or len(x.index) == 0:
+            return ['00'] * target_length
+            
         # Get the time window information
         group_start_time = x.index[0]
         group_end_time = x.index[-1]
@@ -369,9 +372,9 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
     cluster_dict = {
         "start_time": start_time.isoformat(),
         "end_time": end_time.isoformat(),
-        "duration": duration,
+        "duration": float(duration),
         "type": act_category_store,
-        "calories": calories,
+        "calories": float(calories),
         "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
     }
@@ -382,8 +385,8 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
             cluster_dict["type"] = "walk"
         else:
             cluster_dict["type"] = "run"
-        cluster_dict["walk_count"] = walk_count
-        cluster_dict["run_count"] = run_count
+        cluster_dict["walk_count"] = int(walk_count)
+        cluster_dict["run_count"] = int(run_count)
     act_mlc_cluster_mean = calculate_cluster_mean(act_mlc_list, start_index, end_index)
     cluster_dict["mean"] = act_mlc_cluster_mean
     if cluster_dict["type"] == "walk" and act_mlc_cluster_mean <= 7:
@@ -397,7 +400,7 @@ def calculate_cluster_mean(act_mlc_list, start_index, end_index):
     cluster_list = []
     for i in range(start_index, end_index):
         cluster_list.extend(map(int, act_mlc_list[i]))
-    return np.mean(cluster_list)
+    return int(np.mean(cluster_list))
 
 
 def add_walk_run_count(type, walk_count, run_count):
