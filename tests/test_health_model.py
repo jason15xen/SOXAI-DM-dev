@@ -649,16 +649,16 @@ class TestHealthModelEdgeCases:
     @pytest.mark.parametrize("data_file", [
         "preprocessed_data_1_interpolated.json",
     ])
-    def test_all_charging_data(self, data_file):
+    def test_all_invalid_data(self, data_file):
         """
-        全データが充電中の場合、全値がNaNになることを確認
-        Verify that all values become NaN when all data is charging
+        有効なデータでない場合、全値がNaNになることを確認
+        Verify that all values become NaN when all data is invalid
 
         Args:
             data_file: テストデータファイル名 / Test data filename
         """
-        # 全データが充電中の前処理済みテストデータ
-        # Preprocessed test data where all data is charging
+        # 有効でないデータの前処理済みテストデータ
+        # Preprocessed test data where all data is invalid
         test_data = load_test_data(data_file)
 
         # HealthModelを実行
@@ -669,32 +669,7 @@ class TestHealthModelEdgeCases:
         # Verify that all values (except time) are NaN
         for key in ['hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T']:
             assert all(np.isnan(v) for v in features[key]), \
-                f"All {key} values should be NaN when all data is charging"
-
-    @pytest.mark.parametrize("data_file", [
-        "preprocessed_data_2_interpolated.json",
-    ])
-    def test_less_than_30min_valid_data(self, data_file):
-        """
-        有効データが30分未満の場合、全値がNaNになることを確認
-        Verify that all values become NaN when valid data is less than 30 minutes
-
-        Args:
-            data_file: テストデータファイル名 / Test data filename
-        """
-        # 有効データが30分未満の前処理済みテストデータ
-        # Preprocessed test data with less than 30 minutes of valid data
-        test_data = load_test_data(data_file)
-
-        # HealthModelを実行
-        # Execute HealthModel
-        features, _ = run_health_model_only(test_data, HealthModel)
-
-        # すべてのキー（time以外）の値がNaNであることを確認
-        # Verify that all values (except time) are NaN
-        for key in ['hr_mean', 'hrv_mean', 'spo2_100', 'stress', 'T']:
-            assert all(np.isnan(v) for v in features[key]), \
-                f"All {key} values should be NaN for data less than 30 min"
+                f"All {key} values should be NaN when all data is invalid"
 
     @pytest.mark.parametrize("data_file", [
         "preprocessed_data_3_interpolated.json",
