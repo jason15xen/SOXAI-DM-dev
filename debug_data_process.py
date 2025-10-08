@@ -12,8 +12,8 @@ This file can be deleted after debugging is complete.
 INPUT_CONFIG_FILE = [
     # "resources/fixtures/debug_config_1min_2days.json",
     # "resources/fixtures/debug_config_1min_with_interpolate.json",
-    "resources/fixtures/debug_config_1min_no_interpolate.json",
-    # "resources/fixtures/debug_config_5min_no_interpolate.json",
+    # "resources/fixtures/debug_config_1min_no_interpolate.json",
+    "resources/fixtures/debug_config_5min_no_interpolate.json",
     # "resources/fixtures/debug_config_5min_with_interpolate.json",
     # "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
 ]
@@ -28,7 +28,7 @@ def execute_data_process(config_path):
         is_activity_category=config['is_activity_category'],
         query_day=config['query_day'],
         is_interpolate=False,
-        interval_time=1
+        interval_time=5
     )
     return result
 
@@ -37,8 +37,8 @@ def main():
     for config_path in INPUT_CONFIG_FILE:
         result = execute_data_process(config_path)
         result["detail"]["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in result["detail"]["time"]]
-        # result = json.dumps(result, indent=4)
-        # print(result)
+        result = json.dumps(result, indent=4)
+        print(result)
 
 
 def test_FeaturesProcess():

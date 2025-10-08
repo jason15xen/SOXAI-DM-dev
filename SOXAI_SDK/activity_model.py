@@ -8,13 +8,12 @@ import datetime
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
-    def __init__(self, user_info=None, interval_time=5, is_interpolate=True):
+    def __init__(self, user_info=None, interval_time=5):
         self.user_info = user_info
         self.features = None
         self.daily_info = None
         self.categories = None
         self.interval_time = interval_time
-        self.is_interpolate = is_interpolate
 
     def fit(self, features, y=None):
         # Print features time interval:
