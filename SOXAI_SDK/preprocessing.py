@@ -143,7 +143,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
         # 1. First stage process, getting features from the raw ring-data, processed
         act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
-        spo2 = get_Spo2(r, dc)
+        spo2 = get_Spo2(r)
 
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
@@ -289,14 +289,15 @@ def get_valid_ahi(ppg_config_0):
     return ppg_config_0_7, ppg_config_0_5
 
 
+spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
+            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+
 def spo2_r(r):
-    SPO2 = -3.0 * r + 110
-    if SPO2 > 100:
-        SPO2 = 100
-    return r
+    spo2 = spo2_cal(r)
+    return spo2
 
 
-def get_Spo2(array_r, array_dc):
+def get_Spo2(array_r):
     return [spo2_r(k) for k in array_r]
 
 
