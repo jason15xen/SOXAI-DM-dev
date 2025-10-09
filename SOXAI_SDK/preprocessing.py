@@ -144,7 +144,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
         # 1. First stage process, getting features from the raw ring-data, processed
         act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
-        spo2 = get_Spo2(r, dc)
+        if self.is_interpolate:
+            r = self.interpolate_r(r)
+        spo2 = get_Spo2(r)
 
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
@@ -182,7 +184,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
         return self
-    
+
+    def interpolate_r(self, r_list):
+        r_list = pd.Series(r_list).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
+        return r_list
+
     def transform(self, features):
         return self.features_processed_dict
 
@@ -292,14 +298,15 @@ def get_valid_ahi(ppg_config_0):
     return ppg_config_0_7, ppg_config_0_5
 
 
+spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
+            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+
 def spo2_r(r):
-    SPO2 = -3.0 * r + 110
-    if SPO2 > 100:
-        SPO2 = 100
-    return r
+    spo2 = spo2_cal(r)
+    return float(spo2)
 
 
-def get_Spo2(array_r, array_dc):
+def get_Spo2(array_r):
     return [spo2_r(k) for k in array_r]
 
 

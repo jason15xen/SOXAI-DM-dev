@@ -66,6 +66,14 @@ def test_FeaturesProcess():
 
         prev_result = prev_feature_pipeline.fit_transform(config['ring_data_dict'])
         new_result = new_feature_pipeline.fit_transform(config['ring_data_dict'])
+        del prev_result["spo2_mean"]
+        del prev_result["spo2_max"]
+        del prev_result["spo2_min"]
+        del new_result["spo2_mean"]
+        del new_result["spo2_max"]
+        del new_result["spo2_min"]
+        prev_result["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in prev_result["time"]]
+        new_result["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in new_result["time"]]
         assert prev_result == new_result
         print(f"Test {i+1} passed: Results are identical.")
 
