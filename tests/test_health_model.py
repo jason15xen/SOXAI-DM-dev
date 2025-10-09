@@ -70,7 +70,7 @@ def load_test_data(filename):
     return data
 
 
-def run_health_model_only(preprocessed_data, model_class, interval_time=5, is_interpolate=True):
+def run_health_model_only(preprocessed_data, model_class, interval_time=5):
     """
     前処理済みデータから直接HealthModelを実行（単体テスト用）
     Run HealthModel directly from preprocessed data (for unit tests)
@@ -79,7 +79,6 @@ def run_health_model_only(preprocessed_data, model_class, interval_time=5, is_in
         preprocessed_data: 前処理済みデータ辞書 / Preprocessed data dictionary
         model_class: HealthModelクラス / HealthModel class
         interval_time: データ間隔（分） / Data interval in minutes
-        is_interpolate: 補間を行うかどうか / Whether to perform interpolation
 
     Returns:
         tuple: (features, daily_info) HealthModelからの出力 / Output from HealthModel
@@ -89,7 +88,7 @@ def run_health_model_only(preprocessed_data, model_class, interval_time=5, is_in
     if model_class is HealthModelBk:
         health = model_class()
     else:
-        health = model_class(interval_time=interval_time, is_interpolate=is_interpolate)
+        health = model_class(interval_time=interval_time)
 
     # 前処理済みデータを直接HealthModelに渡す
     # Pass preprocessed data directly to HealthModel
@@ -132,11 +131,13 @@ class TestHealthModelBackwardCompatibility:
         # Legacy version (HealthModelBk)
         np.random.seed(42)
         features_legacy, daily_info_legacy = run_health_model_only(test_data, HealthModelBk)
+        del features_legacy['spo2_100']  # spo2の計算は別クラスで実施するため、新旧では値が異なる
 
         # 新バージョン（HealthModel）
         # New version (HealthModel)
         np.random.seed(42)
         features_new, daily_info_new = run_health_model_only(test_data, HealthModel)
+        del features_new['spo2_100']  # spo2の計算は別クラスで実施するため、新旧では値が異なる
 
         # featuresの比較 / Compare features
         self._compare_features(features_new, features_legacy, data_file)
@@ -160,6 +161,8 @@ class TestHealthModelBackwardCompatibility:
 
         # 各キーの値を比較 / Compare values for each key
         for key in HEALTH_MODEL_DETAIL_KEYS:
+            if key == "spo2_100":
+                continue
             if key == 'time':
                 # 時刻値は正確に一致する必要がある / Time values should match exactly
                 assert features_new[key] == features_legacy[key], \
@@ -199,6 +202,8 @@ class TestHealthModelBackwardCompatibility:
 
         # 各キーの値を比較 / Compare values for each key
         for key in HEALTH_MODEL_DAILY_INFO_KEYS:
+            if key in ["health_spo2", "health_spo2_min", "health_spo2_max"]:
+                continue
             value_new = daily_info_new[key]
             value_legacy = daily_info_legacy[key]
 
@@ -392,8 +397,7 @@ class TestHealthModelParameters:
         # Execute HealthModel with custom parameters
         features, daily_info = run_health_model_only(
             test_data, HealthModel,
-            interval_time=1,
-            is_interpolate=False
+            interval_time=1
         )
 
         # 出力が正常に生成されることを確認
@@ -402,46 +406,6 @@ class TestHealthModelParameters:
         assert daily_info is not None
         assert all(key in features for key in HEALTH_MODEL_DETAIL_KEYS)
         assert all(key in daily_info for key in HEALTH_MODEL_DAILY_INFO_KEYS)
-
-    def test_is_interpolate_calls_interp_zero(self):
-        """
-        is_interpolateパラメータによって_interp_zeroメソッドが呼び出されることを確認
-        Verify that _interp_zero method is called based on is_interpolate parameter
-
-        is_interpolate=Trueのとき、_interp_zeroが1回以上呼び出されることを確認
-        is_interpolate=Falseのとき、_interp_zeroが呼び出されないことを確認
-
-        When is_interpolate=True, verify _interp_zero is called at least once
-        When is_interpolate=False, verify _interp_zero is not called
-        """
-        from unittest.mock import patch
-
-        # テストデータを読み込む
-        # Load test data
-        test_data = load_test_data("preprocessed_data_4_interpolated.json")
-
-        # is_interpolate=Trueの場合、_interp_zeroが呼び出されることを確認
-        # Verify _interp_zero is called when is_interpolate=True
-        with patch.object(HealthModel, '_interp_zero', wraps=HealthModel._interp_zero) as mock_interp:
-            health = HealthModel(interval_time=5, is_interpolate=True)
-            health.fit(test_data)
-
-            # _interp_zeroが1回以上呼び出されたことを確認
-            # Verify _interp_zero was called at least once
-            assert mock_interp.call_count > 0, \
-                f"_interp_zero should be called at least once when is_interpolate=True, but was called {mock_interp.call_count} times"
-
-        # is_interpolate=Falseの場合、_interp_zeroが呼び出されないことを確認
-        # Verify _interp_zero is not called when is_interpolate=False
-        with patch.object(HealthModel, '_interp_zero', wraps=HealthModel._interp_zero) as mock_interp:
-            health = HealthModel(interval_time=5, is_interpolate=False)
-            health.fit(test_data)
-
-            # _interp_zeroが呼び出されなかったことを確認
-            # Verify _interp_zero was not called
-            assert mock_interp.call_count == 0, \
-                f"_interp_zero should not be called when is_interpolate=False, but was called {mock_interp.call_count} times"
-
 
 class TestHealthModelFiltering:
     """

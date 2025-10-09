@@ -82,6 +82,7 @@ def test_HealthModel():
     from SOXAI_SDK.health_model import HealthModel as new_HealthModel
     from SOXAI_SDK.health_model_bk import HealthModel as prev_HealthModel
     from SOXAI_SDK.preprocessing import TimeFilterFeatures, FeaturesProcess
+    from SOXAI_SDK.preprocessing_bk import FeaturesProcess as bk_FeaturesProcess
     import numpy as np
     import pandas as pd
     from sklearn.pipeline import Pipeline
@@ -93,6 +94,7 @@ def test_HealthModel():
     ]
 
     process = FeaturesProcess(is_interpolate=True, interval_time=5)
+    process_bk = bk_FeaturesProcess()
     time_filter_not_sleep = TimeFilterFeatures('day')
 
     for i, config_path in enumerate(FeaturesProcess_CONFIG_FILE):
@@ -102,19 +104,27 @@ def test_HealthModel():
         prev_healthmodel = prev_HealthModel()
         new_healthmodel = new_HealthModel(interval_time=5)
 
-        prev_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", prev_healthmodel)])
+        prev_health_pipeline = Pipeline([("process", process_bk), ("time_filter", time_filter_not_sleep), ("health", prev_healthmodel)])
         new_health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", new_healthmodel)])
 
         prev_result_detail_data, prev_result_daily_data = prev_health_pipeline.fit_transform(config['ring_data_dict'])
         new_result_detail_data, new_result_daily_data = new_health_pipeline.fit_transform(config['ring_data_dict'])
         del prev_result_detail_data["blood_pressure"]
+        del prev_result_detail_data["spo2_min"]
+        del prev_result_detail_data["spo2_max"]
+        del prev_result_detail_data["spo2_mean"]
         del new_result_detail_data["blood_pressure"]
+        del new_result_detail_data["spo2_min"]
+        del new_result_detail_data["spo2_max"]
+        del new_result_detail_data["spo2_mean"]
         del prev_result_daily_data["health_blood_pressure"]
         del new_result_daily_data["health_blood_pressure"]
+        prev_result_detail_data["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in prev_result_detail_data["time"]]
+        new_result_detail_data["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in new_result_detail_data["time"]]
         assert prev_result_detail_data == new_result_detail_data
         assert prev_result_daily_data == new_result_daily_data
         print(f"Test {i+1} passed: Results are identical.")
 
 if __name__ == "__main__":
     main()
-    # test_FeaturesProcess()
+    # test_HealthModel()
