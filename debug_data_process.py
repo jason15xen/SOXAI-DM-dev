@@ -72,8 +72,8 @@ def test_FeaturesProcess():
         del new_result["spo2_mean"]
         del new_result["spo2_max"]
         del new_result["spo2_min"]
-        # print(prev_result)
-        # print(new_result)
+        prev_result["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in prev_result["time"]]
+        new_result["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in new_result["time"]]
         assert prev_result == new_result
         print(f"Test {i+1} passed: Results are identical.")
 
