@@ -458,6 +458,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_output = df_output[["time", "hr_mean", "hrv_mean",
                                        "respirate_rate", "ahi",
                                        "stages", "sleep"]]
+                df_output.loc[df_output['stages'] == -1, ['hr_mean', 'hrv_mean']] = np.nan # Do not output a HR or HRV in wake state
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
                                        "respiration", "ahi", "sleep", "sleep_time"]
                 
