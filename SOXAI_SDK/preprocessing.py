@@ -143,16 +143,20 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
         # 1. First stage process, getting features from the raw ring-data, processed
         act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
-        if self.is_interpolate:
-            r = self.interpolate_r(r)
-        spo2 = get_Spo2(r)
 
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
-        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window, self.is_interpolate)
+        r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
+        # calculate spo2
+        spo2 = {}
+        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
+            spo2[label] = get_Spo2(r)
+        if self.is_interpolate:
+            for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
+                spo2[label] = self.interpolate_apo2(spo2[label])
+        # lf_hf_mean
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
-        #     lf_hf_mean, lf_hf_max, lf_hf_min  = smooth(time, lf_hf, 10)
 
         # Use another dict to save the features after process
         self.features_processed_dict = {
@@ -163,9 +167,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'hrv_mean': remove_invalid(hrv_mean),
             'hrv_max': remove_invalid(hrv_max),
             'hrv_min': remove_invalid(hrv_min),
-            'spo2_mean': remove_invalid(spo2_mean),
-            'spo2_max': remove_invalid(spo2_max),
-            'spo2_min': remove_invalid(spo2_min),
+            'spo2_mean': remove_invalid(spo2.get('spo2_mean', [])),
+            'spo2_max': remove_invalid(spo2.get('spo2_max', [])),
+            'spo2_min': remove_invalid(spo2.get('spo2_min', [])),
             'actigraph': zc,
             'sleep': sleep_f,
             'calorie': remove_invalid(steps),
@@ -182,9 +186,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
         return self
 
-    def interpolate_r(self, r_list):
-        r_list = pd.Series(r_list).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
-        return r_list
+    def interpolate_apo2(self, apo2_list):
+        apo2_list = pd.Series(apo2_list).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
+        return apo2_list
 
     def transform(self, features):
         return self.features_processed_dict
