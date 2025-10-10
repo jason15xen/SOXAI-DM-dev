@@ -6,14 +6,17 @@ import pandas as pd
 import datetime
 from BaselineRemoval import BaselineRemoval
 import skfuzzy as fuzz
+import torch
+from torch import nn
 
-def next_cycle_fn(last_REM_idx, y_length, trip_length):
+def next_cycle_fn(last_REM_idx, y_length, trip_length, sample_interval = 5):
     '''Find the farthest possible end index of the current cycle.
 
         Args:
             last_REM_idx (int): the start index of the previous cycle relative to the entire trip.
             y_length (int): the length (duration) of the previous cycle.
             trip_length (int): the length (duration) of the entire trip.
+            sample_interval (int): The sampling frequency of the SOXAI data in minutes.
         Returns:
             last_REM (int): the new start index of the current cycle relative to the entire trip.
             next_cycle (int): the estimated end index of the current cycle.
@@ -22,7 +25,7 @@ def next_cycle_fn(last_REM_idx, y_length, trip_length):
 
     state = 1  # flag
     last_REM = last_REM_idx + y_length  # last REM position in the trip
-    limits = [last_REM + int(70 / 5), last_REM + int(110 / 5)]  # possible interval for cycle end
+    limits = [last_REM + int(70 / sample_interval), last_REM + int(110 / sample_interval)]  # possible interval for cycle end
 
     condition1 = limits[0] >= trip_length
     condition2 = limits[1] >= trip_length
@@ -35,7 +38,7 @@ def next_cycle_fn(last_REM_idx, y_length, trip_length):
     else:
         next_cycle = limits[1]
 
-        if 0 < trip_length - next_cycle < int(70 / 5) - 2:
+        if 0 < trip_length - next_cycle < int(70 / sample_interval) - int(10/sample_interval):
             next_cycle = trip_length
             state = 0  # flag, end the trip
 
@@ -61,7 +64,7 @@ def get_stages(label_light, label_REM, label_deep, y):
     return y_soxai
 
 
-def trim_fn(y, label_REM, state):
+def trim_fn(y, label_REM, state, sample_interval = 5):
     '''Trim the sequence of stages to the farthest REM state,
         while maintaining an acceptable cycle length.
 
@@ -69,6 +72,7 @@ def trim_fn(y, label_REM, state):
             y(list): the list of stages in terms of fuzzy c-means clustering labelling.
             label_REM (int): the label for REM stage from fuzzy c-means clustering.
             state (int):  a flag to indicate whether the current cycle is the last in the trip.
+            sample_interval (int): The sampling frequency of the SOXAI data in minutes.
         Returns:
             y (list): the trimmed list of stages, ensuring the last stage is REM.
             cnt (int): a flag to indicate whether the cycle length is acceptable (between 70 and 110 minutes).
@@ -82,7 +86,7 @@ def trim_fn(y, label_REM, state):
     while label_REM != y_test[-1]:
         del y_test[-1]  # Ensure that the cycle ends in a REM stage
 
-    if len(y_test) * 5 >= 70:  # New trimmed cycle is still >= 70 minutes (minimum required cycle length)
+    if len(y_test) * sample_interval >= 70:  # New trimmed cycle is still >= 70 minutes (minimum required cycle length)
         cnt = 0
         return y_test, cnt
 
@@ -195,11 +199,13 @@ def assign_n1(stages):
 
 
 class sleep_stage_whole_night:
-    def __init__(self, sleep_features, sleep_awake_label):
+    def __init__(self, sleep_features, sleep_awake_label, sample_interval):
         self.sleep_features = sleep_features
         self.sleep_awake_label = sleep_awake_label
+        self.sample_interval = sample_interval
 
     def fit(self):
+        sample_interval = self.sample_interval
         sleep_trip_start = [0] + [i for i in range(1, len(self.sleep_awake_label)) if
                                   self.sleep_awake_label[i - 1] == -1 and self.sleep_awake_label[i] == 10]
         sleep_trip_start.append(len(self.sleep_awake_label))
@@ -239,13 +245,13 @@ class sleep_stage_whole_night:
             # (i) First cycle (always start with light sleep)
             first_cycle = True
             last_REM_idx = 0
-            last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, 0, trip_length)
+            last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, 0, trip_length, sample_interval)
             cycle = trip_features.iloc[last_REM: next_cycle, :]
 
             # Case 1:
             # The first cycle is the only cycle in the trip and <= 30 minutes
             # For this case, we assume only light stage can be achieved.
-            if 0 <= len(cycle) * 5 <= 30:
+            if 0 <= len(cycle) * sample_interval <= 30:
                 label_light = labels_soxai['light']
                 y = [label_light] * len(cycle)
                 y_soxai = get_stages(label_light, 2, 3, y)
@@ -256,7 +262,7 @@ class sleep_stage_whole_night:
             # Case 2:
             # The first cycle is the only cycle in the trip and >30 but <= 70
             # For this case, we assume only light and deep stage can be achieved
-            elif 30 < len(cycle) * 5 < 70:
+            elif 30 < len(cycle) * sample_interval < 70:
                 y, membership = predict_y_last(cycle)
                 label_light = y[0]
                 label_deep = [xi for xi in list(range(2)) if xi != label_light][0]
@@ -275,7 +281,7 @@ class sleep_stage_whole_night:
                 # Maintain a consistent order in the membership matrix (light, deep, REM)
                 membership = membership[np.array([label_light, label_deep, label_REM])]
 
-                y, cnt = trim_fn(y, label_REM, state)
+                y, cnt = trim_fn(y, label_REM, state, sample_interval)
 
                 # Ensure that the next cycle starts in a REM stage
                 if state and y[-1] == label_REM:
@@ -290,7 +296,7 @@ class sleep_stage_whole_night:
             first_cycle = False
             while state:  # 'state' is a flag to know when the trip is complete
                 cnt = 1
-                last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, len(y), trip_length)
+                last_REM, next_cycle, state = next_cycle_fn(last_REM_idx, len(y), trip_length, sample_interval)
 
                 while cnt:  # 'cnt' is a flag to know when the cycle is complete
                     cycle = trip_features.iloc[last_REM: next_cycle, :]
@@ -300,12 +306,12 @@ class sleep_stage_whole_night:
                     # Maintain a consistent order in the membership matrix (light, deep, REM)
                     membership = membership[np.array([label_light, label_deep, label_REM])]
 
-                    y, cnt = trim_fn(y, label_REM, state)
+                    y, cnt = trim_fn(y, label_REM, state, sample_interval)
                     next_cycle += 1
 
                     if next_cycle == trip_length:
                         state = 0  # trip is complete
-                    if 0 < trip_length - next_cycle < 6:  # if the last cycle <30 minutes, merge it with the current cycle
+                    if 0 < trip_length - next_cycle < 30/sample_interval:  # if the last cycle <30 minutes, merge it with the current cycle
                         cnt = 1;
                         next_cycle = trip_length
                         state = 0
@@ -333,15 +339,15 @@ class sleep_stage_whole_night:
         memberships_merged = [sleep_memberships[0]]
         trip_index_start = [0]
         for j in range(1, len(sleep_trip_start) - 1):
-            if (sleep_trip_start[j] - sleep_trip_end[j - 1] - 1) * 5 > 30:
+            if (sleep_trip_start[j] - sleep_trip_end[j - 1] - 1) * sample_interval > 30:
                 memberships_merged.append(sleep_memberships[j])
                 trip_index_start.append(sleep_trip_start[j])
             else:
                 memberships_merged[-1] = np.hstack((memberships_merged[-1], sleep_memberships[j]))
 
         # (B) Tan function
-        def y_normalize_fn(x0):
-            max_sleep = int(8 * 60 / 5)
+        def y_normalize_fn(x0, sample_interval):
+            max_sleep = int(8 * 60 / sample_interval)
             x = np.linspace(-10, 10, max_sleep)
             y = -np.arctan(x)
             a, b = 0, 1.2
@@ -355,7 +361,7 @@ class sleep_stage_whole_night:
         for m in range(len(memberships_merged)):
             start_idx = trip_index_start[m]
             merge_membership = memberships_merged[m]
-            y_fn = np.array([y_normalize_fn(x0) for x0 in list(range(0, merge_membership.shape[1]))])
+            y_fn = np.array([y_normalize_fn(x0, sample_interval) for x0 in list(range(0, merge_membership.shape[1]))])
             merge_membership[1, :] *= y_fn
             sleep_memberships.append(merge_membership)
         sleep_memberships = np.hstack(sleep_memberships)
@@ -367,4 +373,174 @@ class sleep_stage_whole_night:
         sleep_stages_corrected = assign_n1(sleep_stages_corrected)
         return sleep_stages_corrected
 
+class LSTMSequenceTagger(nn.Module):
+    
+    def __init__(self, input_size, hidden_size, 
+                         num_classes, dropout=0.3):
+        super().__init__()
+        self.lstm = nn.LSTM(input_size=input_size, 
+                            hidden_size=hidden_size, 
+                            batch_first=True,
+                            bidirectional=True)
+        
+        self.dropout = nn.Dropout(dropout)
+        self.fc = nn.Linear(hidden_size * 2, num_classes) # hidden_size * 2 because of bidirectional
 
+    def forward(self, x):
+        out, _ = self.lstm(x)  # out shape: (batch, seq_len, hidden_size*2)
+        out = self.dropout(out)
+        logits = self.fc(out)  # logits shape: (batch, seq_len, num_classes)
+        return logits
+    
+def run_LSTM(df_cluster: pd.DataFrame) -> list:
+    '''
+    Loads and runs the saved LSTM model for sleep staging.
+    
+    Args:
+        df_cluster (pd.DataFrame): Dataframe with sleep cluster data.
+        
+    Returns:
+        whole_night_stages(list) : List of sleep stages for the cluster.
+    '''
+    
+    # (1) ML Feature Preprocessing
+    # LSTM labels
+    label_encoding = {0: 'deep', 
+                      1:'light', 
+                      2: 'rem', 
+                      3: 'wake'}
+    
+    # SOXAI labels
+    stages_soxai = {'wake': -1, 
+                    'rem': 0, 
+                    'light': 1,
+                    'deep': 3}
+
+    chosen_features = [ 'HRi', 'T',  'HRVi', 
+                       'zcm', 'pim','time_s', 'linear',
+                        'min_cos', 
+                       'max_cos'] 
+    
+    # Rename columns for consistency
+    df_eval = df_cluster.rename(columns = {'hr_mean': 'HRi',
+                                        'hrv_mean': 'HRVi',
+                                        'actigraph': 'zcm'
+                                        })
+    # Add time features
+    df_eval = add_time_features(df_eval)
+
+    # Replace NaN with 0
+    df_eval[chosen_features] = df_eval[chosen_features].fillna(0)
+    
+    # Normalize time features
+    time_features = ['time_s', 'min_cos', 'max_cos', 'linear']
+    df_eval[time_features] = (df_eval[time_features] - df_eval[time_features].mean()) / df_eval[time_features].std()
+    
+    ring_features = ['HRi','zcm', 'pim', 'T', 'HRVi']
+    df_eval[ring_features] = (df_eval[ring_features] - df_eval[ring_features].mean()) / df_eval[ring_features].std()
+    
+    # (2) Load model
+    device = 'cpu'
+    model = LSTMSequenceTagger(input_size=len(chosen_features),
+                               hidden_size=256,
+                               num_classes=4).to(device)
+
+    model.load_state_dict(torch.load('1min_model_allfeatures.pth', 
+                                     map_location=device))
+    model.eval()  
+    
+    # Apply model
+    X_test = df_eval[chosen_features].fillna(0).values.astype('float32')
+    X_test = torch.tensor(X_test).unsqueeze(0).to(device)  
+    
+    with torch.no_grad():
+        output = model(X_test)  
+        y_pred = output.argmax(dim=2).cpu().numpy().flatten() 
+        
+    whole_night_stages = [stages_soxai[label_encoding[i]] for i in y_pred]
+    whole_night_stages = assign_n1(whole_night_stages)
+    
+    return whole_night_stages
+
+def correct_light_wake(whole_night_stages: np.ndarray, df_cluster: pd.DataFrame, sample_interval_RNN: int = 1) -> np.ndarray:
+    '''
+    Overwrites LSTM wake predictions with Yamamoto-sensei's model.
+    Args:
+        whole_night_stages (np.ndarray): The sleep staging from the LSTM model.
+        df_cluster (pd.DataFrame): Dataframe containing Yamamoto-sensei's model for sleep/wake staging.
+        sample_interval_RNN (int): The RNN time interval in minutes.
+    Returns:
+        whole_night_stages (np.ndarray): The corrected sleep staging.
+    '''
+    
+    label_wake = -1
+    label_light = 1
+    
+    # Overwrite to match Yamamoto-sensei's model (sleep/wake)
+    light_idx = np.where(whole_night_stages == label_wake) [0]
+    whole_night_stages[light_idx] = label_light # light
+    wake_idx = np.where(np.array(df_cluster['sleep_seq']) != sample_interval_RNN) [0]
+    whole_night_stages[wake_idx] = label_wake # wake
+    
+    # No sleep staging for sleep sequences < 30 min:
+    lim_light = 30
+    sleep_seq = find_sleep_sequences(whole_night_stages, label_wake)
+    sleep_seq = [list(range(i[0], i[1] + 1)) for i in sleep_seq if (i[1] - i[0])* sample_interval_RNN < lim_light]
+    for seq in sleep_seq:
+        whole_night_stages[seq] = label_light
+        
+    return whole_night_stages
+
+def find_sleep_sequences(whole_night_stages, label_wake):
+    sleep_seq = []
+    in_sequence = False
+    start = 0
+
+    for i, num in enumerate(whole_night_stages):
+        if num != label_wake:
+            if not in_sequence:
+                start = i
+                in_sequence = True
+        else:
+            if in_sequence:
+                sleep_seq.append([start, i - 1])
+                in_sequence = False
+
+    if in_sequence:
+        sleep_seq.append([start, len(whole_night_stages) - 1])
+
+    return sleep_seq
+
+def add_time_features(df_eval: pd.DataFrame) -> pd.DataFrame:
+    '''
+    Adds the time features for the LSTM model.
+    
+    Args:
+        df_eval (pd.DataFrame): The dataframe for evaluation of the LSTM model.
+    Returns:
+        df_eval (pd.DataFrame): The dataframe for evaluation, with time features added.
+    '''
+    
+    # (1) Seconds since sleep start
+    time_seconds = [(df_eval['time'].iloc[i] - df_eval['time'].iloc[0]).total_seconds() for i in range(len(df_eval))]
+    
+    # (2) Linear time since 6 PM
+    ts = df_eval['time'].iloc[0]
+    today_6pm = ts.replace(hour=18, minute=0, second=0, microsecond=0)
+    closest_earlier_6pm = today_6pm if ts >= today_6pm else today_6pm - pd.Timedelta(days=1)
+    T = (df_eval['time'].iloc[1] - df_eval['time'].iloc[0]).total_seconds()
+    delta_T = int(((df_eval['time'].iloc[-1] - closest_earlier_6pm).total_seconds() + 300)/T)
+    time_6pm_seconds = [i*T for i in range(0, delta_T)] [-len(df_eval['time']):]   
+    
+    # (3) Cos functions for sleep cycle
+    min_T = int(90 * 60) # seconds
+    max_T = int(110 * 60) # seconds
+    min_cos = [np.cos(2 * np.pi * t / min_T) for t in time_seconds]
+    max_cos = [np.cos(2 * np.pi * t / max_T) for t in time_seconds]
+    
+    df_eval['time_s'] = time_seconds
+    df_eval['linear'] = time_6pm_seconds
+    df_eval['min_cos'] = min_cos
+    df_eval['max_cos'] = max_cos
+    
+    return df_eval

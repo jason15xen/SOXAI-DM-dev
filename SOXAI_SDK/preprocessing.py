@@ -106,6 +106,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
+        sleep_seq = features_ring_dict['sleep_seq']
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
@@ -171,7 +172,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'spo2_max': remove_invalid(spo2.get('spo2_max', [])),
             'spo2_min': remove_invalid(spo2.get('spo2_min', [])),
             'actigraph': zc,
+            'pim' : actI,
             'sleep': sleep_f,
+            'sleep_seq': sleep_seq,
             'calorie': remove_invalid(steps),
             'steps': remove_invalid(steps),
             'T': remove_invalid(temperature),
