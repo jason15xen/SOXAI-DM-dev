@@ -171,7 +171,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         features = feature_pipeline.fit_transform(ring_data_dict)
     elif process_type == 'activity':
         # calculate daily info based on features
-        activity = ActivityModel(user_info)
+        activity = ActivityModel(user_info, interval_time=interval_time)
         activity_pipeline = Pipeline(
             [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
         features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)
