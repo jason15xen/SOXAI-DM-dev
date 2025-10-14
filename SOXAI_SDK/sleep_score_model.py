@@ -222,7 +222,7 @@ def evaluate_timing(
         deviation(float): the deviation of the sleep timing for the previous night.
     """
 
-    if df["sleep_total_time_true"].iloc[0] == 0:
+    if df["sleep_total_time_include_latency"].iloc[0] == 0:
         return None
     else:
         sleep_start = today + timedelta(minutes=int(df["sleep_start_time_include_latency_offset_mins"].iloc[0]))
@@ -423,7 +423,7 @@ def breathing_score(df: pd.DataFrame):
     """
     try:
         ahi = df["sleep_ahi_max"].iloc[0]
-        sleep_time = df["sleep_total_time_true"].iloc[0]
+        sleep_time = df["sleep_total_time_include_latency"].iloc[0]
 
 
 
