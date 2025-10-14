@@ -104,7 +104,7 @@ def sleep_duration_score(df: pd.DataFrame, age: int = 40):
     """
     try:
         sleep_recommendation = sleep_duration_recommendation(age)
-        last_sleep = (df["sleep_total_time_true"].iloc[0] - df["sleep_awake_time_include_latency"].iloc[0]) / 60
+        last_sleep = (df["sleep_total_time_true"].iloc[0] - df["sleep_awake_time"].iloc[0]) / 60
         if "sleep_debt" in df.columns:
             recent_debt = -df["sleep_debt"].iloc[0]/60 # hours
         else:
@@ -165,7 +165,7 @@ def sleep_efficiency_score(df: pd.DataFrame):
     """
     try:
         nightly_wakeup = df["sleep_awake_time_include_latency"].iloc[0]
-        sleep_time = df["sleep_total_time_true"].iloc[0]
+        sleep_time = df["sleep_total_time_include_latency"].iloc[0]
         if sleep_time == 0 : # Avoid zero-division error
             efficiency_contributor = None
         else:
@@ -301,7 +301,7 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, alt_df: pd.DataFrame)
     
     if len(alt_df) < 2: # no data from yesterday, only today
         return [None]
-    if alt_df['sleep_total_time_true'].iloc[1] - alt_df['sleep_awake_time_include_latency'].iloc[1] == 0:
+    if alt_df['sleep_total_time_include_latency'].iloc[1] - alt_df['sleep_awake_time_include_latency'].iloc[1] == 0:
         return [None]
     today = alt_df["_time"].iloc[1]
     yesterday = today - timedelta(days=1)
