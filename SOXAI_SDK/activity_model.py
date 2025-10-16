@@ -34,7 +34,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
             user_height = get_user_info('height', float, user_height)
 
             # Get gender
-            gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
+            gender_converter = lambda x: 1 if x == 'male' or str(x).isdigit() and int(x) == 1 else 0
             gender = get_user_info('gender', gender_converter, gender)
 
             # Filter age
