@@ -309,17 +309,18 @@ class SleepModel(BaseEstimator, RegressorMixin):
         features_input_df =  self.resample_to_RNN_interval(features_input_df_original, sample_interval_RNN, max_sample_interval)
         
         # Features
+        sleep_column = "sleep_seq" if "sleep_seq" in features_input_df.columns else "sleep"
         num_one_feature = len(features_input_df)
         valid = np.array([i if ~np.isnan(i) else -1 for i in features_input_df['valid'] ] )
         temperature_features = np.array(features_input_df['T'])
-        sleep_time_features = np.array(features_input_df['sleep_seq'])  # storing how much time user in stable state in each
+        sleep_time_features = np.array(features_input_df[sleep_column]) # storing how much time user in stable state in each
         
         # Check if sleep exists
         sleep_stage_features_out = np.array([-1] * num_one_feature)  # for output of the sleep prediction
         if num_one_feature > 1:
             
             sleep_time_features[temperature_features < 27] = 0 # Invalid
-            mask_validity = (valid == 1) & (temperature_features > 27) & (sleep_time_features == sample_interval_RNN) # should use sleep_seq eventually
+            mask_validity = (valid == 1) & (temperature_features > 27) & (sleep_time_features == sample_interval_RNN) 
             sleep_stage_features_out[mask_validity] = 10 # Valid
             
             # Only keep sleeps greater than minimum
@@ -362,7 +363,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                         nap_end_time_trip = df_sleep['time'].iloc[nap_end_index]
 
                     df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] <= nap_end_time_trip)]
-                    nap_total_time = sum(df_nap['sleep_seq'])
+                    nap_total_time = sum(df_nap[sleep_column])
                     nap_data.append( {"nap_time": nap_total_time,
                                        "nap_start_time": nap_start_time_trip,
                                        "nap_end_time": nap_end_time_trip})
@@ -406,7 +407,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     add_df['time'].iloc[0] += pd.to_timedelta(sample_interval_RNN, 'min')
                     add_df['stages'].iloc[0] = -1
                     add_df['sleep'].iloc[0] = 0
-                    add_df['sleep_seq'].iloc[0] = 0
+                    if 'sleep_seq' in add_df.columns:
+                        add_df['sleep_seq'].iloc[0] = 0
                     add_df[['actigraph']].iloc[0] = latency_zc_th * 3
                     df_output = pd.concat([df_output, add_df], axis = 0).reset_index(drop = True)
                     
@@ -432,9 +434,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_latency = df_latency.loc[cut_idx: , :]
                 
                 if sleep_start -1 in df_latency.index: 
-                    latency = sample_interval_RNN - df_latency['sleep_seq'].loc[sleep_start - 1] + (len(df_latency) -1) * sample_interval_RNN
+                    latency = sample_interval_RNN - df_latency[sleep_column].loc[sleep_start - 1] + (len(df_latency) -1) * sample_interval_RNN
                 else:
-                    latency = sample_interval_RNN - df_output['sleep_seq'].loc[sleep_start - 1] + (len(df_latency)) * sample_interval_RNN
+                    latency = sample_interval_RNN - df_output[sleep_column].loc[sleep_start - 1] + (len(df_latency)) * sample_interval_RNN
                     
                 latency = max(latency, 4) # For user plot, don't use 0
                 
@@ -449,7 +451,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                    add_df['time'].iloc[0] -= pd.to_timedelta(sample_interval_RNN, 'min')
                    add_df['stages'].iloc[0] = -1
                    add_df['sleep'].iloc[0] = 0
-                   add_df['sleep_seq'].iloc[0] = 0
+                   if 'sleep_seq' in add_df.columns:
+                       add_df['sleep_seq'].iloc[0] = 0
                    add_df['actigraph'].iloc[0] = latency_zc_th * 3
                    df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
                    

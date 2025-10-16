@@ -477,9 +477,10 @@ def correct_light_wake(whole_night_stages: np.ndarray, df_cluster: pd.DataFrame,
     label_light = 1
     
     # Overwrite to match Yamamoto-sensei's model (sleep/wake)
+    sleep_column = "sleep_seq" if "sleep_seq" in df_cluster.columns else "sleep"
     light_idx = np.where(whole_night_stages == label_wake) [0]
     whole_night_stages[light_idx] = label_light # light
-    wake_idx = np.where(np.array(df_cluster['sleep_seq']) != sample_interval_RNN) [0]
+    wake_idx = np.where(np.array(df_cluster[sleep_column]) != sample_interval_RNN) [0]
     whole_night_stages[wake_idx] = label_wake # wake
     
     # No sleep staging for sleep sequences < 30 min:

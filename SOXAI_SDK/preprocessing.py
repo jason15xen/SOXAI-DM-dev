@@ -106,7 +106,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
-        sleep_seq = features_ring_dict['sleep_seq']
+        sleep_seq = features_ring_dict.get('sleep_seq', None)
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
@@ -174,7 +174,6 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'actigraph': zc,
             'pim' : actI,
             'sleep': sleep_f,
-            'sleep_seq': sleep_seq,
             'calorie': remove_invalid(steps),
             'steps': remove_invalid(steps),
             'T': remove_invalid(temperature),
@@ -185,12 +184,14 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'ahi': ahi,
             'respirate_rate': respirate_rate
         }
+        if sleep_seq is not None:
+            self.features_processed_dict['sleep_seq'] = sleep_seq
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
         return self
 
     def interpolate_apo2(self, apo2_list):
-        apo2_list = pd.Series(apo2_list).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
+        apo2_list = pd.Series(apo2_list).replace(0, np.nan).interpolate(limit_direction='both').replace(np.nan, 0).to_list()
         return apo2_list
 
     def transform(self, features):
