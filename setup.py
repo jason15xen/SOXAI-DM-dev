@@ -6,7 +6,7 @@ def _requires_from_file(filename):
 # you should update version.
 setuptools.setup(
     name="SOXAI_SDK",
-    version="0.3.2",
+    version="0.3.3",
     install_requires=_requires_from_file('requirements.txt'),
     packages=["SOXAI_SDK", "SOXAI_SDK.util"],
 )
