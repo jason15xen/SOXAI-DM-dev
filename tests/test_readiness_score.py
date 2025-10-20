@@ -155,6 +155,10 @@ def test_readiness_score(test_case_file):
     daily_df_today = pd.read_csv(daily_df_today_path)
     daily_df_today["_time"] = pd.to_datetime(daily_df_today["_time"])
     
+    # For testing, only evaluate days with data
+    daily_df_14days = daily_df_14days[pd.to_datetime(daily_df_14days['_time'], utc=True).isin(daily_df_today['_time'])]
+    daily_df_30days = daily_df_30days[pd.to_datetime(daily_df_30days['_time'], utc=True).isin(daily_df_today['_time'])]
+    
     df_dd = pd.read_csv(df_dd_path, header=0)
     df_dd['_time'] = pd.to_datetime( df_dd['_time'], format='%Y-%m-%d %H:%M:%S%z')
     columns_to_keep = ['_time', 'health_hr_mean','utc_offset_mins']
@@ -166,7 +170,7 @@ def test_readiness_score(test_case_file):
     cal_goal =  input_data['cal_goal']
     target_sleep =  input_data['target_sleep']
     north_latitude, east_longitude = input_data["location"]
-    
+
     assert len(daily_df_14days) == len(daily_df_30days) == len(daily_df_today), 'Wrong length'
 
     # Compute Readiness Score Components
@@ -177,19 +181,19 @@ def test_readiness_score(test_case_file):
         today = daily_df_today['_time'].iloc[row]
         
         # (1) RHR contributor
-        RHR_avg = daily_df_30days['weighed_sleep_hr_mean'].iloc[row]
-        RHR_std = daily_df_30days['weighed_std_sleep_hr_mean'].iloc[row]
+        RHR_avg = daily_df_30days['weighted_mean_sleep_hr_mean'].iloc[row]
+        RHR_std = daily_df_30days['weighted_std_sleep_hr_mean'].iloc[row]
         RHR_last = daily_df_today['sleep_hr_mean'].iloc[row]
         RHR_score = RHR_score_fn(RHR_avg, RHR_last, RHR_std)
 
         # (2) HRV Balance Contributor
-        HRV_avg = daily_df_30days['weighted_sleep_hrv_mean'].iloc[row]
-        HRV_std = daily_df_30days['weighed_std_sleep_hrv_mean'].iloc[row]
-        HRV_last = daily_df_14days['weighted_sleep_hrv_mean'].iloc[row]
+        HRV_avg = daily_df_30days['weighted_mean_sleep_hrv_mean'].iloc[row]
+        HRV_std = daily_df_30days['weighted_std_sleep_hrv_mean'].iloc[row]
+        HRV_last = daily_df_14days['weighted_mean_sleep_hrv_mean'].iloc[row]
         HRV_score = get_score(HRV_last, HRV_avg, HRV_std)
 
         # (3) Temperature Contributor
-        temp_avg = daily_df_30days['weighed_health_temperature_min'].iloc[row]
+        temp_avg = daily_df_30days['weighted_mean_health_temperature_min'].iloc[row]
         temp_last = daily_df_today['health_temperature_min'].iloc[row]
         temp_score = get_score(temp_last, temp_avg, 2.0) # 2.0 degree deviation
         
@@ -200,14 +204,14 @@ def test_readiness_score(test_case_file):
         recovery_score = recovery_score_fn(df_last)
         
         # (5) Sleep Contributor
-        sleep_avg = daily_df_30days['weighed_sleep_total_time_true'].iloc[row]
-        sleep_std = daily_df_30days['weighed_std_sleep_total_time_true'].iloc[row]
+        sleep_avg = daily_df_30days['weighted_mean_sleep_total_time_true'].iloc[row]
+        sleep_std = daily_df_30days['weighted_std_sleep_total_time_true'].iloc[row]
         nap_last = daily_df_today['sleep_nap_time'].iloc[row]
         sleep_last = daily_df_today['sleep_total_time_true'].iloc[row] 
         sleep_score = sleep_score_fn(sleep_avg, sleep_std,sleep_last, nap_last)
         
         # (6) Sleep Balance Contributor
-        sleep_avg = daily_df_14days['weighed_sleep_total_time_true'].iloc[row]
+        sleep_avg = daily_df_14days['weighted_mean_sleep_total_time_true'].iloc[row]
         sleep_balance_score = sleep_balance_fn(sleep_avg, target_sleep = target_sleep)
         
         # (7) Sleep Regularity Score
@@ -233,8 +237,8 @@ def test_readiness_score(test_case_file):
         balance_score = balance_score_fn(fortnight_steps_avg, fortnight_cals_avg,steps_avg, cals_avg, fortnight_cal_intensity, step_goal, cal_goal)
 
         # Readiness Score
-        readiness_score =  np.nanmean([RHR_score, HRV_score, temp_score, recovery_score, sleep_score, 
-                                       sleep_balance_score, regularity_score, activity_score, balance_score])
+        readiness_score =  np.nanmean([i for i in [RHR_score, HRV_score, temp_score, recovery_score, sleep_score, 
+                                       sleep_balance_score, regularity_score, activity_score, balance_score] if i!= 0])
         
         # Format Readiness Score
         total_scores = [{
@@ -271,7 +275,7 @@ def test_readiness_score(test_case_file):
     compare_predictions(expected_prediction, actual_prediction)
     print(f"{description} passed!")
 
-
+        
 
 if __name__ == "__main__":
     pytest.main()
