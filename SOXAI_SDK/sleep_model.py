@@ -395,7 +395,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 
                 df_output = features_input_df.copy()
                 df_output['stages'] = sleep_stage_features_out
-                
+
                 # (A) Format end of sleep trip
                 # Trim data until the end of sleep trip
                 sleep_end = min(sleep_out_trip[1] + 2, len(df_output))
@@ -444,7 +444,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 # Trim start according to latency
                 lights_off = df_output['time'].iloc[sleep_start] - pd.to_timedelta(math.ceil(latency/sample_interval_RNN)*sample_interval_RNN, 'min')
                 df_output = df_output[df_output['time'] >= lights_off].reset_index(drop = True)
-                
+
                 # For user plot: add wake if no wake data at start:
                 if df_output['stages'].iloc[0] != -1:
                    add_df = df_output.iloc[:1, :].reset_index(drop = True)
@@ -455,7 +455,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                        add_df['sleep_seq'].iloc[0] = 0
                    add_df['actigraph'].iloc[0] = latency_zc_th * 3
                    df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
-                   
+
                 # (C) Prepare output
                 SPO2_features_output = list(df_output['spo2_mean'])
                 df_output = df_output[["time", "hr_mean", "hrv_mean",
@@ -493,11 +493,12 @@ class SleepModel(BaseEstimator, RegressorMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-        from .common import take_nonzero_mean, take_nonzero_nanmean_float, take_nonzero_min
-
+        from .common import take_nonzero_mean, take_nonzero_nanmean_float, take_nonzero_min, take_nonzero_max
         # Define the calculation function
-        take_nonzero_float_min = lambda x: 0.0 if np.all(np.array(x) == 0) else np.min(np.array(x, dtype=float)[np.nonzero(x)])
-        take_nonzero_float_max = lambda x: 0.0 if np.all(np.array(x) == 0) else np.max(np.array(x, dtype=float)[np.nonzero(x)])
+        take_nonzeronan_mean = lambda x: (
+            0 if len(valid := np.array(x)[(np.array(x) != 0) & (~pd.isna(x))]) == 0 
+            else int(np.mean(valid))
+        )
 
         # Extract the features
         daily_detail = daily_detail_dict.get("daily_detail")
@@ -550,15 +551,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "efficiency": 0,
                     "sleep_score": 0,
                     "nap_time": nap_total_time,
-                    "hr_mean": take_nonzero_mean(daily_detail.get("hr_mean", [])),
+                    "hr_mean": take_nonzeronan_mean(daily_detail.get("hr_mean", [])),
                     "hr_min": take_nonzero_min(daily_detail.get("hr_mean", [])),
-                    "hrv_mean": take_nonzero_mean(daily_detail.get("hrv_mean", [])),
+                    "hrv_mean": take_nonzeronan_mean(daily_detail.get("hrv_mean", [])),
                     "respiration_rate": take_nonzero_nanmean_float(daily_detail.get("respiration", [])),
                     "ahi_max": max_ahi,
                     "sleep_latency": latency,
-                    "spo2_mean": int(take_nonzero_mean(spo2_data_list)),
-                    "spo2_min": int(take_nonzero_float_min(spo2_data_list)),
-                    "spo2_max": int(take_nonzero_float_max(spo2_data_list)),
+                    "spo2_mean": take_nonzeronan_mean(spo2_data_list),
+                    "spo2_min": take_nonzero_min(spo2_data_list),
+                    "spo2_max": take_nonzero_max(spo2_data_list),
                 }
         else:
             daily_out = {

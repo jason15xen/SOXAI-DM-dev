@@ -1,5 +1,8 @@
-import re
+import sys
 import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+import re
 import json
 import pytest
 import numpy as np

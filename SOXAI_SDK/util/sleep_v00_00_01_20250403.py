@@ -445,7 +445,7 @@ def run_LSTM(df_cluster: pd.DataFrame) -> list:
                                hidden_size=256,
                                num_classes=4).to(device)
 
-    model.load_state_dict(torch.load('1min_model_allfeatures.pth', 
+    model.load_state_dict(torch.load('SOXAI_SDK/util/1min_model_allfeatures.pth', 
                                      map_location=device))
     model.eval()  
     
