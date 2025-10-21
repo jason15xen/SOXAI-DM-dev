@@ -493,7 +493,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-        from .common import take_nonzero_mean, take_nonzero_nanmean_float, take_nonzero_min, take_nonzero_max
+        from .common import take_nonzero_nanmean_float, take_nonzero_min, take_nonzero_max
         # Define the calculation function
         take_nonzeronan_mean = lambda x: (
             0 if len(valid := np.array(x)[(np.array(x) != 0) & (~pd.isna(x))]) == 0 
