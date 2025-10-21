@@ -5,7 +5,7 @@ import pytest
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error
-from SOXAI_SDK import process_features_oxygen_saturation, apply_MLP
+from SOXAI_SDK import process_features_oxygen_saturation, apply_ML_SpO2
 
 def load_json(file_path):
     """Load an individual test case from a JSON file."""
@@ -98,7 +98,7 @@ def test_oxygen_saturation(test_case_file):
     
     # Apply ML model
     actual_results = {}
-    actual_results['SpO2'] = apply_MLP(df_acdc, lower_lim)
+    actual_results['SpO2'] = apply_ML_SpO2(df_acdc, lower_lim, model = 'mlp')
     actual_results['MAE'] = mean_absolute_error(actual_results['SpO2'], y_truth)
     actual_results['RMSE'] = np.sqrt(mean_squared_error(actual_results['SpO2'], y_truth))
     

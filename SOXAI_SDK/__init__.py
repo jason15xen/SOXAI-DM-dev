@@ -11,4 +11,4 @@ from SOXAI_SDK.battery_model import filter_discharging_curve, battery_process
 from SOXAI_SDK.readiness_model import RHR_score_fn, get_score, recovery_score_fn, sleep_score_fn, sleep_balance_fn,regularity_fn, activity_score_fn, balance_score_fn, predict_readiness_today
 from SOXAI_SDK.sleep_score_model import sleep_duration_score, sleep_efficiency_score, sleep_latency_score, sleep_timing_score, alert_score, breathing_score, nwaso_fn, sleep_score_fn
 from SOXAI_SDK.sleep_recommend_bedtime_model import get_recommended_sleep
-from SOXAI_SDK.oxygen_saturation_model import process_features_oxygen_saturation, apply_MLP
+from SOXAI_SDK.oxygen_saturation_model import process_features_oxygen_saturation, apply_ML_SpO2

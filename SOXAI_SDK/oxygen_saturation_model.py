@@ -69,13 +69,14 @@ def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 8
 
     return df_acdc
 
-def apply_MLP(df_acdc: pd.DataFrame, lower_lim: int = 85) -> list:
+def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'linear regression') -> list:
     '''
     Applies multilayer perceptron (NN) model to obtain SpO2 from features.
     
     Args:
         df_acdc (pd.DataFrame): The specified dataframe containing DC and AC parameters.
         lower_lim (int): The lower limit of SpO2 used in the model.
+        model (str): Specifies the model to use.
         
     Returns:
         y_pred (list): The predicted SpO2 values.
@@ -84,9 +85,10 @@ def apply_MLP(df_acdc: pd.DataFrame, lower_lim: int = 85) -> list:
     features = ['dc_Red', 'dc_IR', 'ac_dc_IR', 'qc', 'lc']
     X_test = np.array(df_acdc[features])
     current_dir = os.path.dirname(__file__)
-    model_path = os.path.join(current_dir, 'utils', 'spo2_mlp_regressor_model.pkl')
-    MLP_model = joblib.load(model_path)
-    y_pred = MLP_model.predict(X_test)
+    model_file = 'spo2_mlp_regressor_model.pkl' if model == 'mlp' else 'spo2_linear_regressor_model.pkl'
+    model_path = os.path.join(current_dir, 'utils', model_file)
+    ML_model = joblib.load(model_path)
+    y_pred = ML_model.predict(X_test)
     y_pred = [max(lower_lim, i) for i in y_pred]
     y_pred = [min(100, i) for i in y_pred]
     
@@ -116,7 +118,7 @@ def rolling_window_R(R_window: float, r_step: float,
         end_indx = start_indx + window_size
         time.append(ring_ppg['Time'][start_indx])
         
-        feat = R_calculate(crop_dict(ring_ppg, start_indx, end_indx), crop_dict(ring_ppg_f, start_indx, end_indx))
+        feat = R_calculate(crop_dict(ring_ppg, start_indx, end_indx), crop_dict(ring_ppg_f, start_indx, end_indx), window_size)
         features.append(feat)
     
     features = pd.DataFrame(features)
@@ -125,13 +127,14 @@ def rolling_window_R(R_window: float, r_step: float,
     
     return features
 
-def R_calculate(ring_ppg: dict, ring_ppg_f: dict) -> dict:
+def R_calculate(ring_ppg: dict, ring_ppg_f: dict, window_size: int = 300) -> dict:
     '''
     Calculate the R-value from the PPG for every time window.
     
     Args: 
         ring_ppg(dict): A dictionary of the combined PPG data.
         ring_ppg_f(dict): A dictionary of the bp filtered PPG data.
+        window_size (int): Size of the window according to fs.
         
     Returns:
         features (dict): A dictionary of the AC and DC features of the window.
@@ -144,10 +147,10 @@ def R_calculate(ring_ppg: dict, ring_ppg_f: dict) -> dict:
     window['dc_Red'] = ring_ppg['LED_Red']
     window['dc_IR'] = ring_ppg['LED_IR']
     
-    features = {'ac_Red': sum(window['ac_Red']),
-                'ac_IR': sum(window['ac_IR']),
-                'dc_Red': sum(window['dc_Red']),
-                'dc_IR' : sum(window['dc_IR']),
+    features = {'ac_Red': sum(window['ac_Red'])/window_size,
+                'ac_IR': sum(window['ac_IR'])/window_size,
+                'dc_Red': sum(window['dc_Red'])/window_size,
+                'dc_IR' : sum(window['dc_IR'])/window_size,
                 'ac_dc_Red': (sum(window['ac_Red'])/sum(window['dc_Red'])),
                 'ac_dc_IR':(sum(window['ac_IR'])/sum(window['dc_IR'])) 
                 }
