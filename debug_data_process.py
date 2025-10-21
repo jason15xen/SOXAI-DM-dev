@@ -13,9 +13,9 @@ INPUT_CONFIG_FILE = [
     # "resources/fixtures/debug_config_1min_2days.json",
     # "resources/fixtures/debug_config_1min_with_interpolate.json",
     # "resources/fixtures/debug_config_1min_no_interpolate.json",
-    "resources/fixtures/debug_config_5min_no_interpolate.json",
+    # "resources/fixtures/debug_config_5min_no_interpolate.json",
     # "resources/fixtures/debug_config_5min_with_interpolate.json",
-    # "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
+    "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
 ]
 
 def execute_data_process(config_path):
@@ -27,7 +27,7 @@ def execute_data_process(config_path):
         user_info=config['user_info'],
         is_activity_category=config['is_activity_category'],
         query_day=config['query_day'],
-        is_interpolate=False,
+        is_interpolate=True,
         interval_time=5
     )
     return result
@@ -37,7 +37,6 @@ def main():
     for config_path in INPUT_CONFIG_FILE:
         result = execute_data_process(config_path)
         result["detail"]["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in result["detail"]["time"]]
-        result = json.dumps(result, indent=4)
         print(result)
 
 
@@ -125,6 +124,57 @@ def test_HealthModel():
         assert prev_result_daily_data == new_result_daily_data
         print(f"Test {i+1} passed: Results are identical.")
 
+def test_ActivityModel():
+    from SOXAI_SDK.activity_model import ActivityModel as new_ActivityModel
+    from SOXAI_SDK.activity_model_bk import ActivityModel as prev_ActivityModel
+    from SOXAI_SDK.preprocessing import TimeFilterFeatures, FeaturesProcess
+    from SOXAI_SDK.preprocessing_bk import FeaturesProcess as bk_FeaturesProcess
+    import numpy as np
+    import pandas as pd
+    from sklearn.pipeline import Pipeline
+
+    FeaturesProcess_CONFIG_FILE = [
+        "resources/fixtures/debug_config_5min_with_sleep_seq.json",
+        "resources/fixtures/debug_config_5min_with_interpolate.json",
+        "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
+    ]
+
+    process = FeaturesProcess(is_interpolate=True, interval_time=5)
+    process_bk = bk_FeaturesProcess()
+    time_filter_not_sleep = TimeFilterFeatures('day')
+
+    for i, config_path in enumerate(FeaturesProcess_CONFIG_FILE):
+        with open(config_path, 'r') as f:
+            config = json.load(f)
+
+        prev_activitymodel = prev_ActivityModel(user_info=config['user_info'])
+        new_activitymodel = new_ActivityModel(interval_time=5, user_info=config['user_info'])
+
+        prev_activity_pipeline = Pipeline([("process", process_bk), ("time_filter", time_filter_not_sleep), ("activity", prev_activitymodel)])
+        new_activity_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("activity", new_activitymodel)])
+
+        prev_result_detail_data, prev_result_daily_data, prev_categories = prev_activity_pipeline.fit_transform(config['ring_data_dict'])
+        new_result_detail_data, new_result_daily_data, new_categories = new_activity_pipeline.fit_transform(config['ring_data_dict'])
+        del prev_result_detail_data["spo2_min"]
+        del prev_result_detail_data["spo2_max"]
+        del prev_result_detail_data["spo2_mean"]
+        del new_result_detail_data["pim"]
+        del new_result_detail_data["spo2_min"]
+        del new_result_detail_data["spo2_max"]
+        del new_result_detail_data["spo2_mean"]
+        prev_result_detail_data["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in prev_result_detail_data["time"]]
+        new_result_detail_data["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in new_result_detail_data["time"]]
+        for key, value_list in prev_result_detail_data.items():
+            # print(f" --------- {key} --------- ")
+            prev = [x for x in value_list if type(x) in [int, float] and not np.isnan(x)]
+            new = [x for x in new_result_detail_data[key] if type(x) in [int, float] and not np.isnan(x)]
+            assert prev == new
+        assert prev_result_daily_data == new_result_daily_data
+        print(prev_categories)
+        print(new_categories)
+        assert prev_categories == new_categories
+        print(f"Test {i+1} passed: Results are identical.")
+
+
 if __name__ == "__main__":
     main()
-    # test_HealthModel()
