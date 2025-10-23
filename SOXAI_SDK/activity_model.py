@@ -82,7 +82,7 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         target_step = 10000
         user_weight = self.get_user_info("weight", float, 60.0)
         user_height = self.get_user_info("height", float, 165.0)
-        gender_converter = lambda x: 1 if x == 'male' or x == 1 else 0
+        gender_converter = lambda x: 1 if x == 'male' or str(x).isdigit() and int(x) == 1 else 0
         gender = self.get_user_info('gender', gender_converter, 0)
         birth_year = self.get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
         age = datetime.datetime.now().year - birth_year
