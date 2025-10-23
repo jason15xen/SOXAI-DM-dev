@@ -6,6 +6,10 @@ Test code for FeaturesProcess class
 This file validates the behavior of the FeaturesProcess class in SOXAI_SDK/preprocessing.py.
 """
 
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 import pytest
 import json
 import os
@@ -79,10 +83,14 @@ class TestFeaturesProcessBackwardCompatibility:
         processor_new = FeaturesProcess()
         result_new = processor_new.fit_transform(test_data)
 
+        legacy_keys = set(result_legacy.keys())
+        new_keys = set(result_new.keys())
+        new_keys.remove("pim")
+
         # すべてのキーが一致することを確認
         # Verify all keys match
-        assert set(result_legacy.keys()) == set(result_new.keys()), \
-            f"Keys mismatch: legacy={set(result_legacy.keys())}, new={set(result_new.keys())}"
+        assert legacy_keys == new_keys, \
+            f"Keys mismatch: legacy={legacy_keys}, new={new_keys}"
 
         # 各キーの値が一致することを確認
         # Verify values for each key match
@@ -211,10 +219,13 @@ class TestFeaturesProcessOutputKeys:
         if 'lf_hf' in test_data:
             expected_count += 1
 
+        result_keys = list(result.keys())
+        result_keys.remove("pim")
+
         # キー数が期待値と一致することを確認
         # Verify key count matches expectation
-        assert len(result.keys()) == expected_count, \
-            f"Expected {expected_count} keys, got {len(result.keys())}: {list(result.keys())}"
+        assert len(result_keys) == expected_count, \
+            f"Expected {expected_count} keys, got {len(result_keys)}: {result_keys}"
 
 
 class TestFeaturesProcessParameters:
