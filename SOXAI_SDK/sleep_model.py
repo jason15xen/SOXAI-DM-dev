@@ -415,7 +415,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 # Trim wake if excess wake data at end (max 30 min)
                 if len(df_output[df_output['stages'] != -1]): # There is sleep
                     last_sleep_idx = df_output[df_output['stages'] != -1].index[-1] # Last sleep
-                    while len(df_output) - last_sleep_idx > 30/sample_interval_RNN:
+                    while len(df_output) - last_sleep_idx > 5/sample_interval_RNN:
                         df_output = df_output.iloc[:-1, :] 
                         
                 # (B) Format start of sleep trip
@@ -636,16 +636,42 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             sample_interval_RNN = 1
             sampling_interval = self.interval_time
             N = int(sampling_interval/sample_interval_RNN)
-        
+            
+            # Use 5-min timestamps for nice output
+            daily_detail_df = pd.DataFrame(daily_detail_dict)
+
+            freq = '5T'
+            timezone = daily_detail_df['time'].iloc[0].tz
+            start = daily_detail_df['time'].iloc[0]
+            end = daily_detail_df['time'].iloc[-1]
+            start_5min = start.floor(freq)
+            end_5min = end.ceil(freq)
+
+            full_range = pd.date_range(start=start_5min, end=end_5min, freq='1T', tz=timezone)
+            df_full = daily_detail_df.set_index('time').reindex(full_range)
+            df_full.index.name = 'time'
+
+            # Forward + backward fill
+            cols = df_full.columns
+            first_vals = daily_detail_df.iloc[0][cols]
+            last_vals = daily_detail_df.iloc[-1][cols]
+
+            mask_before = df_full.index < start
+            mask_after = df_full.index > end
+
+            df_full.loc[mask_before, cols] = first_vals.values
+            df_full.loc[mask_after, cols] = last_vals.values
+
+            df_formatted = df_full.reset_index()
+            
             # Downsample from 1 to N min
             # Keep the first of every N elements
-            df_ds = pd.DataFrame(daily_detail_dict).iloc[::N].reset_index(drop = True)
+            df_ds = df_formatted.iloc[::N].reset_index(drop = True)
         
             # If there is a wake, don't ignore it
             sleep_stages_ds = []
-            df = pd.DataFrame(daily_detail_dict)
-            for i in range(0, len(df), N):
-                stages = list(df['sleep'].iloc[i:i+N])
+            for i in range(0, len(df_formatted), N):
+                stages = list(df_formatted['sleep'].iloc[i:i+N])
                 if -1 in stages:
                     sleep_stages_ds.append(-1) # Wake
                 else:
@@ -653,8 +679,8 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             df_ds['sleep'] = sleep_stages_ds
         
             sleep_new = []
-            for i in range(0, len(daily_detail_dict['sleep']), N):
-                group = daily_detail_dict['sleep'][i:i+N]
+            for i in range(0, len(df_formatted['sleep']), N):
+                group = list(df_formatted['sleep'].iloc[i:i+N])
                 if len(group) < N:
                     group += [-1] * (N - len(group))  
                 sleep_new.append(group)
@@ -703,6 +729,12 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         daily_out["deep_time"] = daily_out_1min["n3_time"]
         daily_out["efficiency"] = daily_out_1min["efficiency"]
         daily_out["sleep_score"] = daily_out_1min["sleep_score"]
+        
+        # New features
+        daily_out["start_time_include_latency"] = daily_out_1min["start_time"] - pd.to_timedelta(daily_out["sleep_latency"], 'minutes')
+        daily_out["total_time_include_latency"] = daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"]
+        daily_out["awake_time_include_latency"] = daily_out_1min["awake_time"] + daily_out["sleep_latency"]
+        daily_out["efficiency_include_latency"] = daily_out["sleep_total_time_exclude_awake"]/(daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"])
 
         return daily_out
         
