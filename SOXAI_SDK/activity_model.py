@@ -400,7 +400,7 @@ def calculate_cluster_mean(act_mlc_list, start_index, end_index):
     cluster_list = []
     for i in range(start_index, end_index):
         cluster_list.extend(map(int, act_mlc_list[i]))
-    return int(np.mean(cluster_list))
+    return np.mean(cluster_list)
 
 
 def add_walk_run_count(type, walk_count, run_count):

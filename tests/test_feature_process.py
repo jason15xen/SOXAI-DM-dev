@@ -16,7 +16,6 @@ import os
 import pandas as pd
 from unittest.mock import patch, MagicMock
 from SOXAI_SDK.preprocessing import FeaturesProcess
-from SOXAI_SDK.preprocessing_bk import FeaturesProcess as FeaturesProcessBk
 
 
 # テストデータの読み込み用ヘルパー関数
@@ -55,13 +54,14 @@ class TestFeaturesProcessBackwardCompatibility:
     produce the same output with the same configuration.
     """
 
-    @pytest.mark.parametrize("data_file", [
-        "data_1.json",  # 全データが充電中 / All data charging
-        "data_2.json",  # 有効データが30分未満 / Valid data less than 30 minutes
-        "data_3.json",  # 有効データが30分以上 / Valid data more than 30 minutes
-        "data_4.json",  # 有効データが30分以上 / Valid data more than 30 minutes
+    @pytest.mark.parametrize("data_file, legacy_FeaturesProcess_result_file", [
+        ("data_1.json", "legacy_result_data_1.json"),  # 全データが充電中 / All data charging
+        ("data_2.json", "legacy_result_data_2.json"),  # 有効データが30分未満 / Valid data less than 30 minutes
+        ("data_3.json", "legacy_result_data_3.json"),  # 有効データが30分以上 / Valid data more than 30 minutes
+        ("data_4.json", "legacy_result_data_4.json"),  # 有効データが30分以上 / Valid data more than 30 minutes
     ])
-    def test_same_output_as_legacy(self, data_file):
+    def test_same_output_as_legacy(self, data_file, legacy_FeaturesProcess_result_file):
+        
         """
         旧バージョンと新バージョンで同じ出力が得られることを確認
         Verify that the new version produces the same output as the legacy version
@@ -72,11 +72,9 @@ class TestFeaturesProcessBackwardCompatibility:
         # テストデータを読み込む
         # Load test data
         test_data = load_test_data(data_file)
-
-        # 旧バージョン（デフォルトパラメータ）
-        # Legacy version (default parameters)
-        processor_legacy = FeaturesProcessBk()
-        result_legacy = processor_legacy.fit_transform(test_data)
+        # レガシー結果データを読み込む
+        # Load legacy result data
+        result_legacy = load_test_data(legacy_FeaturesProcess_result_file)
 
         # 新バージョン（同等のパラメータ）
         # New version (equivalent parameters)

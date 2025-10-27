@@ -6,6 +6,10 @@ Test code for HealthModel class
 This file validates the behavior of the HealthModel class in SOXAI_SDK/health_model.py.
 """
 
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 import pytest
 import json
 import os
@@ -83,12 +87,7 @@ def run_health_model_only(preprocessed_data, model_class, interval_time=5):
     Returns:
         tuple: (features, daily_info) HealthModelからの出力 / Output from HealthModel
     """
-    # HealthModelBkは__init__にパラメータを取らない
-    # HealthModelBk does not take parameters in __init__
-    if model_class is HealthModelBk:
-        health = model_class()
-    else:
-        health = model_class(interval_time=interval_time)
+    health = model_class(interval_time=interval_time)
 
     # 前処理済みデータを直接HealthModelに渡す
     # Pass preprocessed data directly to HealthModel
@@ -109,13 +108,13 @@ class TestHealthModelBackwardCompatibility:
     produce the same output with the same configuration.
     """
 
-    @pytest.mark.parametrize("data_file", [
-        "preprocessed_data_1_interpolated.json",  # 全データが充電中 / All data charging
-        "preprocessed_data_2_interpolated.json",  # 有効データが30分未満 / Valid data less than 30 minutes
-        "preprocessed_data_3_interpolated.json",  # 有効データが30分以上 / Valid data more than 30 minutes
-        "preprocessed_data_4_interpolated.json",  # 有効データが30分以上 / Valid data more than 30 minutes
+    @pytest.mark.parametrize("data_file, legacy_health_model_result_file", [
+        ("preprocessed_data_1_interpolated.json", "legacy_result_data_1.json"),  # 全データが充電中 / All data charging
+        ("preprocessed_data_2_interpolated.json", "legacy_result_data_2.json"),  # 有効データが30分未満 / Valid data less than 30 minutes
+        ("preprocessed_data_3_interpolated.json", "legacy_result_data_3.json"),  # 有効データが30分以上 / Valid data more than 30 minutes
+        ("preprocessed_data_4_interpolated.json", "legacy_result_data_4.json"),  # 有効データが30分以上 / Valid data more than 30 minutes
     ])
-    def test_same_output_as_legacy(self, data_file):
+    def test_same_output_as_legacy(self, data_file, legacy_health_model_result_file):
         """
         旧バージョンと新バージョンで同じ出力が得られることを確認
         Verify that the new version produces the same output as the legacy version
@@ -128,10 +127,16 @@ class TestHealthModelBackwardCompatibility:
         test_data = load_test_data(data_file)
 
         # 旧バージョン（HealthModelBk）
-        # Legacy version (HealthModelBk)
-        np.random.seed(42)
-        features_legacy, daily_info_legacy = run_health_model_only(test_data, HealthModelBk)
-        del features_legacy['spo2_100']  # spo2の計算は別クラスで実施するため、新旧では値が異なる
+        # レガシー結果データを読み込む
+        # Load legacy result data
+        legacy_result_data = load_test_data(legacy_health_model_result_file)
+        # if "NaN" in legacy_result_data, convert to np.nan
+        features_legacy = legacy_result_data['features_legacy']
+        for key in features_legacy:
+            features_legacy[key] = [np.nan if v == "NaN" else v for v in features_legacy[key]]
+            if key == "time":
+                features_legacy[key] = [pd.Timestamp(t) for t in features_legacy[key]]
+        daily_info_legacy = legacy_result_data['daily_info_legacy']
 
         # 新バージョン（HealthModel）
         # New version (HealthModel)
