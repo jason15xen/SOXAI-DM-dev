@@ -69,6 +69,24 @@ def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 8
 
     return df_acdc
 
+def linear_regression_function(X_test: np.array) -> np.array:
+    '''
+    Applies linear regression coefficients to data.
+    Args:
+        X_test (np.array): Array of features.
+    Returns:
+        y_pred (np.array): Predicted SpO2 values using linear regression.
+    '''
+    
+    # Order of features: 'dc_Red', 'dc_IR', 'ac_dc_IR', 'qc', 'lc'
+    coef = np.array([ 6.63532584, -1.3913266, 2.25281242, 
+                     2.89239491, 2.29525501])  
+    
+    intercept = 86.5849812266762
+    y_pred = np.dot(X_test, coef) + intercept
+    
+    return y_pred
+
 def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'linear regression') -> list:
     '''
     Applies multilayer perceptron (NN) model to obtain SpO2 from features.
@@ -84,11 +102,14 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
     
     features = ['dc_Red', 'dc_IR', 'ac_dc_IR', 'qc', 'lc']
     X_test = np.array(df_acdc[features])
-    current_dir = os.path.dirname(__file__)
-    model_file = 'spo2_mlp_regressor_model.pkl' if model == 'mlp' else 'spo2_linear_regressor_model.pkl'
-    model_path = os.path.join(current_dir, 'utils', model_file)
-    ML_model = joblib.load(model_path)
-    y_pred = ML_model.predict(X_test)
+    if model == 'mlp':
+        current_dir = os.path.dirname(__file__)
+        model_file = 'spo2_mlp_regressor_model.pkl' 
+        model_path = os.path.join(current_dir, 'utils', model_file)
+        ML_model = joblib.load(model_path)
+        y_pred = ML_model.predict(X_test)
+    else:
+        y_pred = linear_regression_function(X_test)        
     y_pred = [max(lower_lim, i) for i in y_pred]
     y_pred = [min(100, i) for i in y_pred]
     
