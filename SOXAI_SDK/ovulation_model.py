@@ -1,12 +1,3 @@
-# New Version
-#---------------------------------------------------------------------------
-    # Updates: 
-    # soxai_wakeup_data (dailyprod data for wakeup and bedtimes)
-    # We can directly extract the wakeup and bedtimes (no calculations needed)
-    # soxai_wakeup_data is used in addition to soxai_period_data and soxai_temp_data 
-#---------------------------------------------------------------------------
-#Modules import
-#---------------------------------------------------------------------------
 import datetime 
 import numpy as np
 import pandas as pd
@@ -309,13 +300,13 @@ def dataframe_complete_cycles(new_cycles,soxai_period_data,soxai_temp_data,soxai
                 sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp, cycle_wakeup)  # Keep only the best predictions between max and median temps
                 Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
             except Exception: # no user data for the whole cycle
-                Unc_temp_seq = [np.nan] * Cycle_length
-                Temperature_obs = [np.nan] * Cycle_length
+                Unc_temp_seq = ["1hM"] * Cycle_length
+                Temperature_obs = ["1NA"] * Cycle_length
                 uncertainty = 2 # bad 
                 confident = 0 
         else:
-            Unc_temp_seq = [np.nan] * Cycle_length
-            Temperature_obs = [np.nan] * Cycle_length
+            Unc_temp_seq = ["1hM"] * Cycle_length
+            Temperature_obs = ["1NA"] * Cycle_length
             uncertainty = 2 # bad 
             confident = 0 
         cal_column += Calendar_dates
@@ -388,13 +379,13 @@ def dataframe_partial_cycles(new_cycles,soxai_period_data_copy,soxai_temp_data, 
             sleep_temp_max, sleep_temp_med = wakeup_temp(cycle_temp, cycle_wakeup)  # Keep only the best predictions between max and median temps
             Unc_temp_seq, Temperature_obs, Temp_Matrixr, uncertainty, w_d, confident = evaluate_predictions(sleep_temp_max, sleep_temp_med, Calendar_dates,Period_flow,Period_length,Temp_Matrixr)
         except Exception: # no user data for the whole current cycle
-            Unc_temp_seq = [np.nan] * Cycle_length[0]
-            Temperature_obs = [np.nan] * Cycle_length[0]
+            Unc_temp_seq = ["1hM"] * Cycle_length[0]
+            Temperature_obs = ["1NA"] * Cycle_length[0]
             uncertainty = 2 # bad 
             confident = 0 
     else:
-        Unc_temp_seq = [np.nan] * Cycle_length[0]
-        Temperature_obs = [np.nan] * Cycle_length[0]
+        Unc_temp_seq = ["1hM"] * Cycle_length[0]
+        Temperature_obs = ["1NA"] * Cycle_length[0]
         uncertainty = 2 # bad 
         confident = 0 
     confidence = [confident] * cyc_l
