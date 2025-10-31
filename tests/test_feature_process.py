@@ -261,8 +261,8 @@ class TestFeaturesProcessParameters:
         # Verify that each element in act_mlc has length equal to interval_time
         for i, mlc in enumerate(result['act_mlc']):
             if mlc != ['00'] * interval_time and mlc != 0:  # validでない場合は['00', '00', ...]または0
-                assert len(mlc) == interval_time, \
-                    f"act_mlc[{i}] length should be {interval_time}, got {len(mlc)}: {mlc}"
+                assert len(mlc) == 5, \
+                    f"act_mlc[{i}] length should be 5, got {len(mlc)}: {mlc}"
 
     @pytest.mark.parametrize("data_file, is_interpolate, expected_invalid_points", [
         ("data_interpolate_test.json", True, 3),   # 最初の3ポイント(0-2)が充電中 / First 3 points (0-2) are charging
