@@ -519,8 +519,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
             if sleep_out_trip[2] <= 30:
                 daily_out = {
                     "start_time": None,
+                    "start_time_include_latency": None,
                     "end_time": None,
                     "total_sleep_time": 0,
+                    "total_sleep_time_include_latency": 0,
                     "REM_time": 0,
                     "n1_time": 0,
                     "n2_time": 0,
@@ -564,14 +566,17 @@ class SleepModel(BaseEstimator, RegressorMixin):
         else:
             daily_out = {
                 "start_time": None,
+                "start_time_include_latency": None,
                 "end_time": None,
                 "total_sleep_time": 0,
+                "total_sleep_time_include_latency": 0,
                 "REM_time": 0,
                 "n1_time": 0,
                 "n2_time": 0,
                 "n3_time": 0,
                 "sleep_score": 0,
                 "efficiency": 0,
+                "efficiency_include_latency": 0,
                 "nap_time": 0,
                 "hr_mean": 0,
                 "hr_min": 0,
@@ -579,6 +584,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "respiration_rate": 0,
                 "ahi_max": 0,
                 "sleep_latency": 0,
+                "awake_time": 0,
+                "awake_time_include_latency": 0,
                 "spo2_mean": 0,
                 "spo2_min": 0,
                 "spo2_max": 0,

@@ -84,10 +84,9 @@ def RHR_score_fn(RHR_avg: float, RHR_last:float, RHR_std: float):
         that's 3-5 BPM higher or 10-15 BPM lower than your usual average.'''
         
     if RHR_last > RHR_avg: # less limit allowed
-        RHR_score = get_score(RHR_last, RHR_avg, RHR_std*2)
+        RHR_score = get_score(RHR_last, RHR_avg, max(RHR_std*2, 5))
     else: # more limit allowed
-        RHR_score = get_score(RHR_last, RHR_avg, RHR_std*4)
-
+        RHR_score = get_score(RHR_last, RHR_avg, max(RHR_std*4, 15))
     return RHR_score
 
 def sleep_score_fn(sleep_avg: float, sleep_std: float, 

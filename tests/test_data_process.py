@@ -108,6 +108,31 @@ def test_sleep_time_consistency():
     sleep_total_time_exclude_awake = deep_time + light_time + rem_time
     assert sleep_total_time_exclude_awake == sleep_data['daily_info']['sleep_total_time_exclude_awake']
 
+    latency = sleep_data['daily_info']['sleep_latency']
+    awake_time = sleep_data['daily_info']['sleep_awake_time']
+
+    # test sleep_total_time_include_latency consistency
+    sleep_total_time_include_latency = deep_time + light_time + rem_time + awake_time + latency
+    assert sleep_total_time_include_latency == sleep_data['daily_info']['sleep_total_time_include_latency']
+    sleep_total_time_include_latency = total_time + latency
+    assert sleep_total_time_include_latency == sleep_data['daily_info']['sleep_total_time_include_latency']
+
+    # test sleep_start_time_include_latency consistency
+    sleep_start_time_include_latency = pd.Timestamp(start_time) - pd.Timedelta(minutes=latency)
+    assert sleep_start_time_include_latency == sleep_data['daily_info']['sleep_start_time_include_latency']
+    sleep_start_time_include_latency = pd.Timestamp(end_time) - pd.Timedelta(minutes=sleep_total_time_include_latency)
+    assert sleep_start_time_include_latency == sleep_data['daily_info']['sleep_start_time_include_latency']
+
+    # test awake_time_include_latency consistency
+    awake_time_include_latency = sleep_data['daily_info']['sleep_total_time_include_latency'] - sleep_total_time_exclude_awake
+    assert awake_time_include_latency == sleep_data['daily_info']['sleep_awake_time_include_latency']
+    awake_time_include_latency = sleep_total_time_include_latency - deep_time - light_time - rem_time
+    assert awake_time_include_latency == sleep_data['daily_info']['sleep_awake_time_include_latency']
+
+    # test sleep_efficiency_include_latency consistency
+    sleep_efficiency_include_latency = sleep_total_time_exclude_awake / sleep_total_time_include_latency
+    assert sleep_efficiency_include_latency == sleep_data['daily_info']['sleep_efficiency_include_latency']
+
 
 def test_daily_info_data():
     # Normal data.
