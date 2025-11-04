@@ -3,9 +3,6 @@ import sys
 sys.path.append('DM_dev')
 from SOXAI_SDK import common
 
-import numpy as np
-import pandas as pd
-
 """
 This file is for debugging data processing.
 It reads configuration from 'debug_config_1min.json' and processes data accordingly.
@@ -13,20 +10,12 @@ This file can be deleted after debugging is complete.
 """
 
 INPUT_CONFIG_FILE = [
-    "debug_config_1min_2days.json",
-    "debug_config_1min_leading_zeros.json",
-    "debug_config_1min_no_interpolate.json",
-    "debug_config_1min_with_interpolate.json",
-    "debug_config_5min_daytime_no_interpolate.json",
-    "debug_config_5min_leading_zeros.json",
-    "debug_config_5min_no_interpolate.json",
-    "debug_config_5min_with_interpolate.json",
-    "debug_config_5min_with_sleep_seq.json",
-    "debug_config_activity_model_5min_no_interpolate.json",
-    "debug_config_feature_model_5min_no_interpolate.json",
-    "debug_config_health_model_5min_no_interpolate.json",
-    "debug_config_sleep_model_5min_no_interpolate.json",
-    "issue_data.json"
+    # "resources/fixtures/debug_config_1min_2days.json",
+    # "resources/fixtures/debug_config_1min_with_interpolate.json",
+    # "resources/fixtures/debug_config_1min_no_interpolate.json",
+    # "resources/fixtures/debug_config_5min_no_interpolate.json",
+    # "resources/fixtures/debug_config_5min_with_interpolate.json",
+    "resources/fixtures/debug_config_5min_daytime_no_interpolate.json",
 ]
 
 def execute_data_process(config_path):
@@ -34,39 +23,21 @@ def execute_data_process(config_path):
         config = json.load(f)
     result = common.data_process(
         ring_data_dict=config['ring_data_dict'],
-        # process_type=config['process_type'],
-        process_type='feature',
+        process_type=config['process_type'],
         user_info=config['user_info'],
-        # is_activity_category=config['is_activity_category'],
-        is_activity_category=False,
+        is_activity_category=config['is_activity_category'],
         query_day=config['query_day'],
         is_interpolate=True,
         interval_time=5
     )
     return result
 
-class NumpyEncoder(json.JSONEncoder):
-    def default(self, obj):
-        if isinstance(obj, np.integer):
-            return int(obj)
-        elif isinstance(obj, np.floating):
-            return float(obj)
-        elif isinstance(obj, np.ndarray):
-            return obj.tolist()
-        elif isinstance(obj, pd.Timestamp):
-            return obj.strftime("%Y-%m-%d %H:%M:%S%z")
-        elif isinstance(obj, np.datetime64):
-            return pd.Timestamp(obj).strftime("%Y-%m-%d %H:%M:%S%z")
-        return super(NumpyEncoder, self).default(obj)
-
 # 設定ファイルの読み込み
 def main():
     for config_path in INPUT_CONFIG_FILE:
-        result = execute_data_process("resources/fixtures/" + config_path)
+        result = execute_data_process(config_path)
         result["detail"]["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in result["detail"]["time"]]
-        result_df = pd.DataFrame(result["detail"])
-        result_df.to_csv(f"resources/result/csv/debug_output_{config_path}.csv", index=False)
-    print("done")
+        print(result)
 
 
 def test_FeaturesProcess():
