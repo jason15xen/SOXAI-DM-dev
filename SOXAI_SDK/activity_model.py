@@ -16,36 +16,24 @@ class ActivityModel(BaseEstimator, RegressorMixin):
         self.interval_time = interval_time
 
     def fit(self, features, y=None):
-        target_step = 10000
-        user_weight = 60
-        user_height = 165
-        age = 30
-        gender = 0.5 # 1 for male, 0 for female
+        # calculate DailyDetail
+        daily_detail_dict = self.calc_daily_detail(features)
+        # print('daily_detail_dict keys:', daily_detail_dict['time'][0:10])
+        self.features = daily_detail_dict['daily_detail']
+        # calculate DailyData
+        daily_info = self.calc_daily(daily_detail_dict.get("daily_detail_with_invalid"))
+        self.daily_info = daily_info
+        # create activity categories
+        raw_daily_detail = daily_detail_dict.get("daily_detail_with_invalid")
+        workouts_feature_keys = ['time', 'act_mlc', 'steps']
+        workouts_feature = {key: raw_daily_detail[key] for key in workouts_feature_keys}
+        workouts = self.create_categories(workouts_feature)
+        # print('activity categories sample:', workouts[0:3])
+        self.categories = workouts
+        return self
 
-
-        def get_user_info(key, convert_func, default_value):
-            try:
-                return convert_func(self.user_info[key])
-            except:
-                return default_value
-           
-
-        if self.user_info is not None:
-            target_step = get_user_info('step_goal', int, target_step)
-            user_weight = get_user_info('weight', float, user_weight)
-            user_height = get_user_info('height', float, user_height)
-
-            # Get gender
-            gender_converter = lambda x: 1 if x == 'male' or str(x).isdigit() and int(x) == 1 else 0
-            gender = get_user_info('gender', gender_converter, gender)
-
-            # Filter age
-            birth_year = get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
-            age = datetime.datetime.now().year - birth_year
-            age = 30 if age < 0 or age > 120 else age
-           
-            
-        target_step = 10000  # fix target step doesn't change with user's setting
+    def transform(self, features, y=None):
+        return self.features, self.daily_info, self.categories
 
     def get_user_info(self, key, convert_func, default_value):
         try:
