@@ -165,7 +165,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
                 'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
             }
 
-        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_sleep_time_include_latency", 
+        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_time_include_latency", 
                       "REM_time", "n1_time", "n2_time", "n3_time","sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", 
                       "respiration_rate", "ahi_max","sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", 
                       "light_time", "deep_time", "efficiency_include_latency","spo2_mean", "spo2_min", "spo2_max"]
