@@ -117,9 +117,7 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
         
     X_test = np.array(df_ML[features])
     if model == 'mlp':
-        current_dir = os.path.dirname(__file__)
-        model_file = 'spo2_mlp_regressor_model.pkl' 
-        model_path = os.path.join(current_dir, 'utils', model_file)
+        model_path = 'SOXAI_SDK/util/spo2_mlp_regressor_model.pkl'
         ML_model = joblib.load(model_path)
         y_pred = ML_model.predict(X_test)
     else:
