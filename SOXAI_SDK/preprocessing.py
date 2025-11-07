@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from .util.preprocess_to_5min import process_time_to_5min
+from .util.preprocess_to_5min import process_time
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -81,14 +81,17 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, is_interpolate=True, interval_time=5):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
         self.HR_calibration = HR_calibration
         self.features_processed_dict = None
+        self.is_interpolate = is_interpolate
+        self.interval_time = interval_time
 
     def fit(self, features_ring_dict0):
-        features_ring_dict = process_time_to_5min(features_ring_dict0)
+        # aggregate to interval_time minutes
+        features_ring_dict = process_time(features_ring_dict0, self.interval_time)
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
@@ -104,6 +107,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
+        sleep_seq = features_ring_dict.get('sleep_seq', None)
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
@@ -128,7 +132,6 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         dc = remove_invalid(dc)
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
-        act_mlc = remove_invalid(act_mlc)
         ahi = remove_invalid(ahi)
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
@@ -139,15 +142,33 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         hr = [hr_filter(k) for k in hr]
         temperature = [temp_filter(k) for k in temperature]
 
+        # process act_mlc
+        original_time = features_ring_dict0['time']
+        if not isinstance(original_time[0], datetime):
+            original_time = [pd.to_datetime(k) for k in original_time]
+        original_act_mlc = features_ring_dict0['act_mlc']
+        # calculate the actual interval time
+        actual_interval_min = calculate_actual_interval_time(original_time)
+        # aggregate act_mic per interval_time
+        act_mlc_list_per_interval = process_activity_codes(original_time, original_act_mlc, actual_interval_min, self.interval_time)
+        act_mlc_list_per_interval = remove_invalid(act_mlc_list_per_interval)
+        # create act_mlc list
+        act_mlc = create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, self.interval_time)
+
         # 1. First stage process, getting features from the raw ring-data, processed
-        act_mlc = create_act_mlc_list(act_mlc)
-        spo2 = get_Spo2(r, dc)
-        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
-        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
-        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
+        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
+        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
+        r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
+        # calculate spo2
+        spo2 = {}
+        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
+            spo2[label] = get_Spo2(r)
+        if self.is_interpolate:
+            for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
+                spo2[label] = self.interpolate_apo2(spo2[label])
+        # lf_hf_mean
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
-        #     lf_hf_mean, lf_hf_max, lf_hf_min  = smooth(time, lf_hf, 10)
 
         # Use another dict to save the features after process
         self.features_processed_dict = {
@@ -158,10 +179,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'hrv_mean': remove_invalid(hrv_mean),
             'hrv_max': remove_invalid(hrv_max),
             'hrv_min': remove_invalid(hrv_min),
-            'spo2_mean': remove_invalid(spo2_mean),
-            'spo2_max': remove_invalid(spo2_max),
-            'spo2_min': remove_invalid(spo2_min),
+            'spo2_mean': remove_invalid(spo2.get('spo2_mean', [])),
+            'spo2_max': remove_invalid(spo2.get('spo2_max', [])),
+            'spo2_min': remove_invalid(spo2.get('spo2_min', [])),
             'actigraph': zc,
+            'pim' : actI,
             'sleep': sleep_f,
             'calorie': remove_invalid(steps),
             'steps': remove_invalid(steps),
@@ -173,23 +195,33 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'ahi': ahi,
             'respirate_rate': respirate_rate
         }
+        if sleep_seq is not None:
+            self.features_processed_dict['sleep_seq'] = sleep_seq
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
         return self
-    
+
+    def interpolate_apo2(self, apo2_list):
+        apo2_list = pd.Series(apo2_list).replace(0, np.nan).interpolate(limit_direction='both').replace(np.nan, 0).to_list()
+        return apo2_list
+
     def transform(self, features):
         return self.features_processed_dict
 
 
 # this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
-def smooth(time, data, window_time=10):
+def smooth(time, data, window_time=10, is_interpolate=True):
     data_mean = []
     data_max = []
     data_min = []
     
     data_df = pd.DataFrame({'time':time, 'data': data})
-    data_df['data'] = data_df['data'].replace(0, np.nan)
-    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    if is_interpolate:
+        data_df['data'] = data_df['data'].replace(0, np.nan)
+        data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+    else:
+        data_df['data'] = data_df['data'].replace(np.nan, 0)
+
     data = data_df['data'].tolist()
 
     num_data = len(data)
@@ -282,29 +314,176 @@ def get_valid_ahi(ppg_config_0):
     return ppg_config_0_7, ppg_config_0_5
 
 
+spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
+            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
+
 def spo2_r(r):
-    SPO2 = -3.0 * r + 110
-    if SPO2 > 100:
-        SPO2 = 100
-    return r
+    spo2 = spo2_cal(r)
+    return float(spo2)
 
 
-def get_Spo2(array_r, array_dc):
+def get_Spo2(array_r):
     return [spo2_r(k) for k in array_r]
 
-
-def create_act_mlc_list(act_mic):
-    for i in range(len(act_mic)):
-        if pd.isna(act_mic[i]):
-            act_mic[i] = ["00", "00", "00", "00", "00"]
-            continue
-        act_mic[i] = str(int(act_mic[i]))
-        # create by 1min act_mlc
-        if len(act_mic[i]) == 10:
-            act_mic[i] = [act_mic[i][:2], act_mic[i][2:4], act_mic[i][4:6], act_mic[i][6:8], act_mic[i][8:10]]
-        elif len(act_mic[i]) == 9:
-            act_mic[i] = ["0" + act_mic[i][:1], act_mic[i][1:3], act_mic[i][3:5], act_mic[i][5:7], act_mic[i][7:9]]
+def create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, interval_time=5):
+    """
+    Create act_mlc list from act_mlc list by devide each act_mlc every minutes.
+    args:
+        act_mlc_list_per_interval: list of str
+        interval_time: int, interval time in minutes
+    returns:
+        act_mlc_list: list of list of str
+    examples:
+    >>> act_mlc_list_per_interval = ['01020304013']
+    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
+    [['01', '02', '03', '04', '13']]
+    >>> act_mlc_list_per_interval = ['0100030400']
+    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
+    [['01', '00', '03', '04', '00']]
+    """
+    # devide each act_mlc every minutes
+    act_mlc_list = []
+    for act_mlc in act_mlc_list_per_interval:
+        act_mlc_str = str(act_mlc)
+        # Pad with leading zeros if necessary
+        if actual_interval_min > interval_time:
+            total_length = actual_interval_min * 2
         else:
-            # case act_mic = 0 by remove_valid()
-            act_mic[i] = ["00", "00", "00", "00", "00"]
-    return act_mic
+            total_length = interval_time * 2
+        act_mlc_str = str(act_mlc_str.zfill(total_length))
+        # Split into chunks of 2 characters
+        act_mlc_split = [act_mlc_str[i:i+2] for i in range(0, total_length, 2)]
+        act_mlc_list.append(act_mlc_split)
+    return act_mlc_list
+
+def process_activity_codes(time_list, act_mic_list, actual_interval_min=5, interval_time=None):
+    """
+    Process activity codes by aggregating per interval_time minutes.
+    args:
+        time_list: list of datetime
+        act_mic_list: list of int
+        interval_time: int, interval time in minutes
+    returns:
+        output: list of str
+    examples:
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:41:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:42:00+0900"), pd.Timestamp("2025-09-25 18:43:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:44:00+0900")]
+    >>> act_mic = [1, 2, 3, 4, 13]
+    >>> process_activity_codes(time, act_mic, interval_time=5)
+    ['01020304013']
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:42:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:43:00+0900")]
+    >>> act_mic = [1, 3, 4]
+    >>> process_activity_codes(time, act_mic, interval_time=5)
+    ['0100030400']
+    """
+    if not time_list or not act_mic_list:
+        return []
+    
+    # Convert a time string to a datetime object
+    time_objects = [pd.Timestamp(t) for t in time_list]
+    
+    if interval_time < actual_interval_min:
+        # if the interval_time is less than the common interval time,
+        # it is possible to devide the activity codes, 
+        # but it will make a diff in the output length with other data.
+        interval_time = actual_interval_min
+
+    # Adjust the start time to match the output interval
+    start_time = time_objects[0]
+    if interval_time != 1:
+        start_minutes = (start_time.minute // interval_time) * interval_time
+        start_time = start_time.replace(minute=start_minutes, second=0, microsecond=0)
+
+    # Calculate the end time
+    end_time = time_objects[-1]
+
+    # Create a dictionary to map time to activity codes
+    time_activity_dict = {}
+    for t, act in zip(time_objects, act_mic_list):
+        # Convert activity code to a 2-digit string
+        act_code = str(int(act)).zfill(2)
+        time_activity_dict[t] = act_code
+
+    # Create the output list
+    output = []
+    current_time = start_time
+    
+    while current_time <= end_time:
+        interval_end_time = current_time + timedelta(minutes=interval_time)
+
+        # Collect activity codes within the current output interval
+        interval_codes = []
+
+        # Check in increments of common_interval_min
+        check_time = current_time
+        while check_time < interval_end_time:
+            if check_time in time_activity_dict:
+                interval_codes.append(time_activity_dict[check_time])
+            else:
+                # If data is missing, use the default value.
+                if actual_interval_min < interval_time:
+                    # If the common interval is less than the output interval,
+                    # we need to fill in missing data for each common interval.
+                    interval_codes.append("00")
+
+            check_time += timedelta(minutes=actual_interval_min)
+        # Combine or add individually based on output interval
+        if interval_time == actual_interval_min:
+            # If the intervals are the same, add individually
+            output.extend(interval_codes)
+        else:
+            # If the intervals are different, combine
+            combined_code = ''.join(interval_codes)
+            output.append(combined_code)
+        
+        current_time = interval_end_time
+    
+    return output
+
+
+def calculate_actual_interval_time(time_list):
+    """
+    Calculate the most common interval time in minutes from a list of datetime objects.
+    args:
+        time_list: list of datetime
+    returns:
+        interval_time: int, interval time in minutes
+    examples:
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:41:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:42:00+0900"), pd.Timestamp("2025-09-25 18:43:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:44:00+0900")]
+    >>> calculate_interval_time(time)
+    1
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:42:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:43:00+0900")]
+    >>> calculate_interval_time(time)
+    1
+    """
+    if not time_list or len(time_list) < 2:
+        # return default value
+        return 1
+    
+    # Check multiple differences and take the most frequent value
+    intervals = []
+    for i in range(min(10, len(time_list) - 1)):
+        diff = (time_list[i + 1] - time_list[i]).total_seconds() / 60
+        if diff > 0:
+            intervals.append(int(diff))
+    
+    if not intervals:
+        return 1
+    
+    # Return the mode (most common time interval)
+    from collections import Counter
+    # Obtain the mode
+    counter = Counter(intervals)
+    max_count = counter.most_common(1)[0][1]
+    # Get all values with the maximum count
+    most_common_values = [value for value, count in counter.items() if count == max_count]
+    # Return the minimum value
+    most_common_interval = min(most_common_values)
+    
+    return most_common_interval
+

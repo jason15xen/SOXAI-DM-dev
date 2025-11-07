@@ -43,6 +43,26 @@ def process_time_to_5min_interpolate(dict_features:dict):
     dict_features_out = df_5min.to_dict(orient='list')
     return dict_features_out
 
+def process_time(dict_features:dict, interval_time=5):
+    len_list = len(dict_features['time'])
+    for k in dict_features.keys():
+        if len(dict_features[k])<len_list:
+            dict_features[k] = dict_features[k] + [dict_features[k][-1]] * (len_list-len(dict_features[k]))
+    if len(dict_features['time'])==0:
+        return dict_features
+    df = pd.DataFrame(dict_features)
+    df['time'] = df['time'].apply(lambda x: pd.to_datetime(x))
+    df['exists'] = df['time'].apply(lambda x: 1)
+    # set 'timestamp' as index
+    df.set_index('time', inplace=True)
+    # make the data into interval-time window
+    df_resample = df.resample(f"{interval_time}min", origin='epoch').apply(process_each_feature)
+    df_resample = df_resample.reset_index()
+    df_resample = df_resample.drop(df_resample[df_resample['exists']==0].index).reset_index()
+    dict_features_out = df_resample.to_dict(orient='list')
+    return dict_features_out
+
+
 def avarage_of_valid_value(values):
     if len(values) == 0:
         return int(0)
