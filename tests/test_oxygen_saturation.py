@@ -95,7 +95,7 @@ def test_oxygen_saturation(test_case_file):
     
     # Preprocess
     normalization = True
-    df_acdc = process_features_oxygen_saturation(df_acdc, lower_lim, normalization) 
+    df_acdc = process_features_oxygen_saturation(df_acdc, lower_lim) 
     
     # Apply ML model
     actual_results = {}

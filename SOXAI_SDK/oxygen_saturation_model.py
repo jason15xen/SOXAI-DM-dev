@@ -41,14 +41,13 @@ def best_fit(lower_lim: int = 85) -> tuple[float, float, float, float, float]:
     
     return quadratic_coefficient, linear_coefficient, constant_term, slope, intercept
 
-def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 85, normalization = False) -> pd.DataFrame:
+def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 85) -> pd.DataFrame:
     '''
     Processes the features for oxygen saturation for the ML model.
     
     Args:
         df_acdc (pd.DataFrame): The specified dataframe containing DC and AC parameters.
         lower_lim (int): The lower limit of SpO2 used in the model.
-        normalization (binary): Whether to apply normalization.
         
     Returns:
         df_acdc (pd.DataFrame): The normalized dataframe containing DC and AC parameters.
@@ -58,16 +57,10 @@ def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 8
     quadratic_coefficient, linear_coefficient, constant_term, slope, intercept = best_fit(lower_lim)
     
     qc = [quadratic_coefficient * i**2 + linear_coefficient*i +  constant_term for i in df_acdc['R-values']]    
-    df_acdc['qc'] = [min(max(i, lower_lim), 100) for i in qc]
+    df_acdc['qc'] = [min(max(i, 60), 100) for i in qc]
     
     lc = [slope*i +  intercept for i in df_acdc['R-values']]
-    df_acdc['lc'] = [min(max(i, lower_lim), 100) for i in lc]
-    
-    # (2) Apply MinMax Scaling (normalization)
-    if normalization:
-        scaler = MinMaxScaler()
-        df_acdc = df_acdc.astype(float)
-        df_acdc[:] = scaler.fit_transform(df_acdc)
+    df_acdc['lc'] = [min(max(i, 60), 100) for i in lc]
 
     return df_acdc
 
@@ -111,8 +104,18 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
         y_pred (list): The predicted SpO2 values.
     '''
     
+    # Change to acceptable range
     features = ['dc_Red', 'dc_IR', 'ac_dc_IR', 'qc', 'lc']
-    X_test = np.array(df_acdc[features])
+    df_ML = df_acdc[features].copy()
+    df_ML['qc'] = [min(max(i, lower_lim), 100) for i in list(df_ML['qc'])]
+    df_ML['lc'] = [min(max(i, lower_lim), 100) for i in list(df_ML['lc'])]
+    
+    if normalization:
+        scaler = MinMaxScaler()
+        df_ML = df_ML.astype(float)
+        df_ML[:] = scaler.fit_transform(df_ML)
+        
+    X_test = np.array(df_ML[features])
     if model == 'mlp':
         current_dir = os.path.dirname(__file__)
         model_file = 'spo2_mlp_regressor_model.pkl' 
@@ -121,7 +124,7 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
         y_pred = ML_model.predict(X_test)
     else:
         y_pred = linear_regression_function(X_test, normalization)        
-    y_pred = [max(lower_lim, i) for i in y_pred]
+    y_pred = [max(60, i) for i in y_pred]
     y_pred = [min(100, i) for i in y_pred]
     
     return y_pred
