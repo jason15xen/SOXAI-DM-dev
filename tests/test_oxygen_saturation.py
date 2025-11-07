@@ -93,12 +93,14 @@ def test_oxygen_saturation(test_case_file):
     df_acdc = df_acdc[df_acdc['SpO2'] >= lower_lim]
     y_truth = df_acdc['SpO2']
     
-    # Normalize
-    df_acdc = process_features_oxygen_saturation(df_acdc, lower_lim) 
+    # Preprocess
+    normalization = True
+    df_acdc = process_features_oxygen_saturation(df_acdc, lower_lim, normalization) 
     
     # Apply ML model
     actual_results = {}
-    actual_results['SpO2'] = apply_ML_SpO2(df_acdc, lower_lim, model = 'mlp')
+    model_name = 'mlp' # 'lin
+    actual_results['SpO2'] = apply_ML_SpO2(df_acdc, lower_lim, model_name, normalization)
     actual_results['MAE'] = mean_absolute_error(actual_results['SpO2'], y_truth)
     actual_results['RMSE'] = np.sqrt(mean_squared_error(actual_results['SpO2'], y_truth))
     

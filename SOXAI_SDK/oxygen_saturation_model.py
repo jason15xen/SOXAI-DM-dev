@@ -41,14 +41,15 @@ def best_fit(lower_lim: int = 85) -> tuple[float, float, float, float, float]:
     
     return quadratic_coefficient, linear_coefficient, constant_term, slope, intercept
 
-def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 85) -> pd.DataFrame:
+def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 85, normalization = False) -> pd.DataFrame:
     '''
     Processes the features for oxygen saturation for the ML model.
     
     Args:
         df_acdc (pd.DataFrame): The specified dataframe containing DC and AC parameters.
         lower_lim (int): The lower limit of SpO2 used in the model.
-    
+        normalization (binary): Whether to apply normalization.
+        
     Returns:
         df_acdc (pd.DataFrame): The normalized dataframe containing DC and AC parameters.
     '''
@@ -63,31 +64,40 @@ def process_features_oxygen_saturation(df_acdc: pd.DataFrame, lower_lim: int = 8
     df_acdc['lc'] = [min(max(i, lower_lim), 100) for i in lc]
     
     # (2) Apply MinMax Scaling (normalization)
-    scaler = MinMaxScaler()
-    df_acdc = df_acdc.astype(float)
-    df_acdc[:] = scaler.fit_transform(df_acdc)
+    if normalization:
+        scaler = MinMaxScaler()
+        df_acdc = df_acdc.astype(float)
+        df_acdc[:] = scaler.fit_transform(df_acdc)
 
     return df_acdc
 
-def linear_regression_function(X_test: np.array) -> np.array:
+def linear_regression_function(X_test: np.array, normalization = False) -> np.array:
     '''
     Applies linear regression coefficients to data.
     Args:
         X_test (np.array): Array of features.
+        normalization (binary): Whether to apply normalization.
+        
     Returns:
         y_pred (np.array): Predicted SpO2 values using linear regression.
     '''
     
     # Order of features: 'dc_Red', 'dc_IR', 'ac_dc_IR', 'qc', 'lc'
-    coef = np.array([ 6.63532584, -1.3913266, 2.25281242, 
-                     2.89239491, 2.29525501])  
+    if normalization:
+        coef = np.array([ 6.63532584, -1.3913266, 2.25281242, 
+                         2.89239491, 2.29525501])  
+        intercept = 86.5849812266762
+    else:
+        coef = np.array([5.90748367e-04, 7.96351619e-05, 
+                         1.02863642e+01, 6.27277847e-01,
+                         3.47794766e-01])
+        intercept = -0.5506874882506025
     
-    intercept = 86.5849812266762
     y_pred = np.dot(X_test, coef) + intercept
     
     return y_pred
 
-def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'linear regression') -> list:
+def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'linear regression', normalization = False) -> list:
     '''
     Applies multilayer perceptron (NN) model to obtain SpO2 from features.
     
@@ -95,6 +105,7 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
         df_acdc (pd.DataFrame): The specified dataframe containing DC and AC parameters.
         lower_lim (int): The lower limit of SpO2 used in the model.
         model (str): Specifies the model to use.
+        normalization (binary): Whether to apply normalization.
         
     Returns:
         y_pred (list): The predicted SpO2 values.
@@ -109,7 +120,7 @@ def apply_ML_SpO2(df_acdc: pd.DataFrame, lower_lim: int = 85, model: str = 'line
         ML_model = joblib.load(model_path)
         y_pred = ML_model.predict(X_test)
     else:
-        y_pred = linear_regression_function(X_test)        
+        y_pred = linear_regression_function(X_test, normalization)        
     y_pred = [max(lower_lim, i) for i in y_pred]
     y_pred = [min(100, i) for i in y_pred]
     
