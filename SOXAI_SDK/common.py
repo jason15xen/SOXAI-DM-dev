@@ -136,7 +136,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
-        time_inverval_converter = SleepTimeIntervalConverter()
+        time_inverval_converter = SleepTimeIntervalConverter(interval_time=interval_time)
         if user_info is not None and user_info.get('sleep_time_shift') is not None:
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
