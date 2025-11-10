@@ -434,7 +434,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     cut_idx = invalid_idx[-1] + 1
                 df_latency = df_latency.loc[cut_idx: , :]
                 
-                if sleep_start -1 in df_latency.index: 
+                if len(df_latency) == 0 :
+                    latency = 0
+                elif sleep_start -1 in df_latency.index: 
                     latency = sample_interval_RNN - df_latency[sleep_column].loc[sleep_start - 1] + (len(df_latency) -1) * sample_interval_RNN
                 else:
                     latency = sample_interval_RNN - df_output[sleep_column].loc[sleep_start - 1] + (len(df_latency)) * sample_interval_RNN
