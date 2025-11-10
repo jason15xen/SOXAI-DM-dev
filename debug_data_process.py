@@ -14,19 +14,19 @@ This file can be deleted after debugging is complete.
 
 INPUT_CONFIG_FILE = [
     "debug_config_1min_2days.json",
-    "debug_config_1min_leading_zeros.json",
-    "debug_config_1min_no_interpolate.json",
-    "debug_config_1min_with_interpolate.json",
-    "debug_config_5min_daytime_no_interpolate.json",
-    "debug_config_5min_leading_zeros.json",
-    "debug_config_5min_no_interpolate.json",
-    "debug_config_5min_with_interpolate.json",
-    "debug_config_5min_with_sleep_seq.json",
-    "debug_config_activity_model_5min_no_interpolate.json",
-    "debug_config_feature_model_5min_no_interpolate.json",
-    "debug_config_health_model_5min_no_interpolate.json",
-    "debug_config_sleep_model_5min_no_interpolate.json",
-    "issue_data.json"
+    # "debug_config_1min_leading_zeros.json",
+    # "debug_config_1min_no_interpolate.json",
+    # "debug_config_1min_with_interpolate.json",
+    # "debug_config_5min_daytime_no_interpolate.json",
+    # "debug_config_5min_leading_zeros.json",
+    # "debug_config_5min_no_interpolate.json",
+    # "debug_config_5min_with_interpolate.json",
+    # "debug_config_5min_with_sleep_seq.json",
+    # "debug_config_activity_model_5min_no_interpolate.json",
+    # "debug_config_feature_model_5min_no_interpolate.json",
+    # "debug_config_health_model_5min_no_interpolate.json",
+    # "debug_config_sleep_model_5min_no_interpolate.json",
+    # "issue_data.json"
 ]
 
 def execute_data_process(config_path):
@@ -41,7 +41,7 @@ def execute_data_process(config_path):
         is_activity_category=False,
         query_day=config['query_day'],
         is_interpolate=True,
-        interval_time=1
+        interval_time=5
     )
     return result
 
@@ -66,7 +66,9 @@ def main():
         result["detail"]["time"] = [t.strftime("%Y-%m-%d %H:%M:%S%z") for t in result["detail"]["time"]]
         result_df = pd.DataFrame(result["detail"])
         result_df.to_csv(f"resources/result/csv/debug_output_{config_path}.csv", index=False)
-        print(result["daily_info"])
+        daily_data = result["daily_info"]
+        with open(f"resources/result/csv/debug_output_{config_path}.json", 'w') as f:
+            json.dump(daily_data, f, cls=NumpyEncoder, indent=4)
     print("done")
 
 
