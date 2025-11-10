@@ -284,6 +284,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
+        SPO2_features_output = []
         nap_data = [{
                                 "nap_time": 0,
                                 "nap_start_time": np.nan,

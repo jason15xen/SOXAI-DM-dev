@@ -132,7 +132,10 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_not_sleep = TimeFilterFeatures('day')
-    process = FeaturesProcess(is_interpolate=is_interpolate, interval_time=interval_time)
+    process = FeaturesProcess(
+                        is_interpolate=is_interpolate,
+                        **({"interval_time": interval_time} if process_type != "sleep" else {})
+                        )
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
