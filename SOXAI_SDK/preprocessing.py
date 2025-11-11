@@ -98,7 +98,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             time = [pd.to_datetime(k) for k in time0]
         else:
             time = time0
-
+        fw_version = features_ring_dict['FW_version'][0]
+        generation_code = int((fw_version/1000)%10)
         hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
@@ -162,7 +163,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         # calculate spo2
         spo2 = {}
         for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
-            spo2[label] = get_Spo2(r)
+            spo2[label] = get_Spo2(r, generation_code)
         if self.is_interpolate:
             for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
                 spo2[label] = self.interpolate_apo2(spo2[label])
@@ -317,14 +318,15 @@ def get_valid_ahi(ppg_config_0):
 spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
             100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
-def spo2_r(r):
-    spo2 = spo2_cal(r)
-    return float(spo2)
-
-
-def get_Spo2(array_r):
-    return [spo2_r(k) for k in array_r]
-
+def get_Spo2(array_r, generation_code = 1):
+    
+    if generation_code == 2:
+        spo2 = [float(max(0, min(100, r * 100 / 5 + 60))) for r in array_r]
+    else:
+        spo2 = [float(spo2_cal(r)) for r in array_r]
+        
+    return spo2
+        
 def create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, interval_time=5):
     """
     Create act_mlc list from act_mlc list by devide each act_mlc every minutes.
