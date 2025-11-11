@@ -98,7 +98,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             time = [pd.to_datetime(k) for k in time0]
         else:
             time = time0
-        fw_version = features_ring_dict['FW_version'][0]
+        fw_version = features_ring_dict.get('FW_version', [1000])[0]
         generation_code = int((fw_version/1000)%10)
         hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
