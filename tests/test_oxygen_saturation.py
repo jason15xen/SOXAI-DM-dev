@@ -84,6 +84,7 @@ def test_oxygen_saturation(test_case_file):
     test_case = load_json(test_case_file)
     description = test_case["description"]
     lower_lim = test_case['lower_lim']
+    model_name = test_case["model"]
     expected_results = {'SpO2' : test_case["expected_results"],
                       'MAE': test_case['MAE'],
                       'RMSE':  test_case['RMSE']}
@@ -99,7 +100,6 @@ def test_oxygen_saturation(test_case_file):
     
     # Apply ML model
     actual_results = {}
-    model_name = 'mlp' # 'lin
     actual_results['SpO2'] = apply_ML_SpO2(df_acdc, lower_lim, model_name, normalization)
     actual_results['MAE'] = mean_absolute_error(actual_results['SpO2'], y_truth)
     actual_results['RMSE'] = np.sqrt(mean_squared_error(actual_results['SpO2'], y_truth))
