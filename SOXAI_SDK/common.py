@@ -77,6 +77,7 @@ take_nonzero_mean = lambda x: 0 if np.all(np.array(x) == 0) else np.mean(np.arra
 take_nanmax = lambda x: 0 if np.all(pd.isna(x)) else int(np.nanmax(x))
 take_nonzero_nanmean_float = lambda x: 0.0 if np.all(np.equal(x, 0) | pd.isna(x)) else np.nanmean(np.array(x)[np.nonzero(x)], dtype=float)
 take_nonzero_min = lambda x: 0 if np.all(np.array(x) == 0) else int(min([i for i in x if i > 0]))
+take_nonzero_max = lambda x: 0 if np.all(np.array(x) == 0) else int(max([i for i in x if i > 0]))
 
 
 def linear_score_model(value, p1=(2000, 10), p2=(10000, 100)):
@@ -113,7 +114,7 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
     return {key: input_dict.get(key, None) for key in output_keys}
 
 
-def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None):
+def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, query_day: str = None, is_interpolate = True, interval_time = 5):
     """interface for processing the ring raw data,
 
     Args:
@@ -131,12 +132,12 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_not_sleep = TimeFilterFeatures('day')
-    process = FeaturesProcess()
+    process = FeaturesProcess(is_interpolate=is_interpolate, interval_time=interval_time)
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
         time_inverval_converter = SleepTimeIntervalConverter()
-        if user_info is not None and user_info['sleep_time_shift'] is not None:
+        if user_info is not None and user_info.get('sleep_time_shift') is not None:
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
             print('obtained user input sleep_time_shift', user_info['sleep_time_shift'])
@@ -164,10 +165,10 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
                 'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
             }
 
-        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_sleep_time_include_latency", "REM_time", "n1_time", "n2_time", "n3_time",
-                     "sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", "respiration_rate", "ahi_max",
-                     "sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", "light_time", "deep_time", "efficiency_include_latency",
-                     "spo2_mean", "spo2_min", "spo2_max" ]
+        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_time_include_latency", 
+                      "REM_time", "n1_time", "n2_time", "n3_time","sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", 
+                      "respiration_rate", "ahi_max","sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", 
+                      "light_time", "deep_time", "efficiency_include_latency","spo2_mean", "spo2_min", "spo2_max"]
         daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
@@ -176,7 +177,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         features = feature_pipeline.fit_transform(ring_data_dict)
     elif process_type == 'activity':
         # calculate daily info based on features
-        activity = ActivityModel(user_info)
+        activity = ActivityModel(user_info, interval_time=interval_time)
         activity_pipeline = Pipeline(
             [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
         features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)

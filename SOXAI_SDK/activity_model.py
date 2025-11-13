@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import numpy as np
 from scipy import interpolate
 from sklearn.base import BaseEstimator, RegressorMixin
@@ -7,73 +8,138 @@ import datetime
 
 
 class ActivityModel(BaseEstimator, RegressorMixin):
-    def __init__(self, user_info=None):
+    def __init__(self, user_info=None, interval_time=5):
         self.user_info = user_info
         self.features = None
         self.daily_info = None
         self.categories = None
-    
+        self.interval_time = interval_time
+
     def fit(self, features, y=None):
-        target_step = 10000
-        user_weight = 60
-        user_height = 165
-        age = 30
-        gender = 0.5 # 1 for male, 0 for female
-
-
-        def get_user_info(key, convert_func, default_value):
-            try:
-                return convert_func(self.user_info[key])
-            except:
-                return default_value
-           
-
-        if self.user_info is not None:
-            target_step = get_user_info('step_goal', int, target_step)
-            user_weight = get_user_info('weight', float, user_weight)
-            user_height = get_user_info('height', float, user_height)
-
-            # Get gender
-            gender_converter = lambda x: 1 if x == 'male' or str(x).isdigit() and int(x) == 1 else 0
-            gender = get_user_info('gender', gender_converter, gender)
-
-            # Filter age
-            birth_year = get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
-            age = datetime.datetime.now().year - birth_year
-            age = 30 if age < 0 or age > 120 else age
-           
-            
-        target_step = 10000  # fix target step doesn't change with user's setting
-
-        filt_step_by_amount = lambda x: 0 if x < 20 else x
-        features['steps'] = list(map(filt_step_by_amount, features['steps']))
-        total_steps = np.sum(features['steps'])
-        calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
-        features['calorie'] = list(map(calorie_conv, np.array(features['steps'])))
-        total_calories = np.sum(features['calorie'])
-        daily_info = {}
-        actvity_socore = cal_activity_score_by_step(total_steps, target_step)
-        daily_info['activity_score'] = actvity_socore
-        daily_info['activity_steps'] = total_steps
-        daily_info['activity_calories'] = total_calories
-        daily_info['activity_ree_calories'] = cal_ree_calorie(gender, user_weight, user_height, age)
-        if self.user_info is not None and 'activity_time_window' in self.user_info.keys():
-            activity_time_window = filter_to_5_10_15min(self.user_info['activity_time_window'])
-        else:
-            activity_time_window = 15
-        act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
-        act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
-        act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
-        self.features = filter_valid(features)
-        categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
-        categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
-        self.categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
+        # calculate DailyDetail
+        daily_detail_dict = self.calc_daily_detail(features)
+        # print('daily_detail_dict keys:', daily_detail_dict['time'][0:10])
+        self.features = daily_detail_dict['daily_detail']
+        # calculate DailyData
+        daily_info = self.calc_daily(daily_detail_dict.get("daily_detail_with_invalid"))
         self.daily_info = daily_info
+        # create activity categories
+        raw_daily_detail = daily_detail_dict.get("daily_detail_with_invalid")
+        workouts_feature_keys = ['time', 'act_mlc', 'steps']
+        workouts_feature = {key: raw_daily_detail[key] for key in workouts_feature_keys}
+        workouts = self.create_categories(workouts_feature)
+        # print('activity categories sample:', workouts[0:3])
+        self.categories = workouts
         return self
-    
+
     def transform(self, features, y=None):
         return self.features, self.daily_info, self.categories
 
+    def get_user_info(self, key, convert_func, default_value):
+        try:
+            return convert_func(self.user_info[key])
+        except:
+            return default_value
+
+    def calc_daily_detail(self, features):
+        """
+        Calculate the daily detail information from the input features.
+        Args:
+            features: dict, the input features dict
+        Returns:
+            result_dict: dict, the output daily detail information including filtered features and features with invalid data
+        """
+        result_dict = {}
+        # obtain user info
+        user_weight = self.get_user_info("weight", float, 60.0)
+        target_step = self.get_user_info('step_goal', int, 10000)
+        # TODO : fixed value?
+        target_step = 10000
+        # calculate calories and steps
+        filt_step_by_amount = lambda x: 0 if x < 20 else x
+        features['steps'] = list(map(filt_step_by_amount, features['steps']))
+        calorie_conv = lambda x: int(steps_to_kcal(x, user_weight) if x > 5 else 0)
+        features['calorie'] = list(map(calorie_conv, np.array(features['steps'])))
+        result_dict["daily_detail_with_invalid"] = features
+        # extract valid data
+        features = filter_valid(features)
+        result_dict["daily_detail"] = features
+        return result_dict
+
+    def calc_daily(self, features):
+        """
+        Calculate the daily summary information from the input features.
+        Args:
+            features: dict, the calculated daily detail features dict with invalid data
+        Returns:
+            daily_info: dict, the output daily summary information
+        """
+        # obtain user info
+        target_step = self.get_user_info('step_goal', int, 10000)
+        # TODO : fixed value?
+        target_step = 10000
+        user_weight = self.get_user_info("weight", float, 60.0)
+        user_height = self.get_user_info("height", float, 165.0)
+        gender_converter = lambda x: 1 if x == 'male' or str(x).isdigit() and int(x) == 1 else 0
+        gender = self.get_user_info('gender', gender_converter, 0)
+        birth_year = self.get_user_info('date_of_birth', lambda x: int(x.split('-')[0]), 1990)
+        age = datetime.datetime.now().year - birth_year
+        age = 30 if age < 0 or age > 120 else age
+        # calculate total steps and calories
+        total_steps = int(np.sum(features['steps']))
+        total_calories = int(np.sum(features['calorie']))
+        # calculate activity score
+        daily_info = {}
+        activity_score = cal_activity_score_by_step(total_steps, target_step)
+        # calculate each data of DailyData
+        daily_info['activity_score'] = int(activity_score)
+        daily_info['activity_steps'] = total_steps
+        daily_info['activity_calories'] = total_calories
+        daily_info['activity_ree_calories'] = float(cal_ree_calorie(gender, user_weight, user_height, age))
+        return daily_info
+    
+    def create_categories(self, filterd_features):
+        """
+        Create activity categories from the input features.
+        Args:
+            features: dict, the calculated daily detail features dict with invalid data
+        Returns:
+            categories: list, the output activity categories list
+        """
+        # obtain user info
+        # For 5min interval data, features['act_mlc'] is :  [['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00'], ['00', '00', '00', '00', '00']]
+        # For 1min interval data, features['act_mlc'] is :  [['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01'], ['01']]
+
+        # Need to convert different interval data to same 5min interval data.
+        # save features to json
+
+        # For debug:
+        # import json
+        # # Convert Timestamp objects to strings for JSON serialization
+        # features_for_json = features.copy()
+        # if 'time' in features_for_json:
+        #     features_for_json['time'] = [t.isoformat() if hasattr(t, 'isoformat') else str(t) for t in features_for_json['time']]
+        
+        # with open('workout_features.json', 'w') as f:
+        #     json.dump(features_for_json, f, indent=2)
+        features = aggregate_to_5min_interval(filterd_features)
+
+        user_weight = self.get_user_info("weight", float, 60.0)
+        activity_time_window = filter_to_5_10_15min(self.get_user_info("activity_time_window", int, 15))
+       
+        # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
+        act_mlc = create_by_5min_activity_type_list(features['act_mlc'], activity_time_window)
+        # Get swimming activity from “act_mlc” list which exclude noise.
+        act_mlc_swimming = correct_swimming_noise(features['act_mlc'])
+        # Get the most frequent activity and the second frequent activity from “act_mlc” list each specific mins
+        act_mlc_swimming = create_by_5min_activity_type_list(act_mlc_swimming, activity_time_window)
+        # Create activity cluster which is related to “walk”, “run”, “bicycle” using the data list from “act_mlc”
+        categories_except_swimming = create_activity_cluster(act_mlc, features['time'], features['steps'], activity_time_window, ['walk', 'run', 'bicycle'], user_weight, features['act_mlc'])
+        # Create activity cluster which is related to “swimming” using the data list from “act_mlc”
+        categories_swimming = create_activity_cluster(act_mlc_swimming, features['time'], features['steps'], activity_time_window, ['swimming'], user_weight, features['act_mlc'])
+        # Combine above data list. (Prioritize swimming data)
+        categories = remove_time_duplicate_categories(categories_except_swimming, categories_swimming)
+        return categories
 
 def cal_ree_calorie(sex, weight, height, age):
     # refer https://www.sciencedirect.com/science/article/abs/pii/S0002916523166986
@@ -174,6 +240,76 @@ def convert_act_mlc_to_activity_category(act_mlc_list):
     return act_category_list
 
 
+
+def aggregate_to_5min_interval(data, target_length=5):
+    # Support feature input like: {
+    # 'time': ['2024-09-19T03:03:00+09:00', '2024-09-19T03:04:00+09:00', '2024-09-19T03:05:00+09:00', ...],
+    #  'act_mlc':  [['01'], ['09'], ['01'], ['01'], ['01'], ['01'], ['01'], ['06'], ['01'], ['01']...], 
+    #  'steps': [11,22,33,...]}
+
+    # Output feature format like: {
+    # 'time': ['2024-09-19T03:00:00+09:00', '2024-09-19T03:05:00+09:00', ...],
+    #  'act_mlc':  [['01', '09', '01', '01', '01'], ['01', '06', '01', '01', '01'], ...], 
+    #  'steps': [11+22+33+44+55,...]}
+
+    # We want to convert data to the format based on 5-min interval, so we need to aggregate the data based on 5-min interval
+
+    df = pd.DataFrame(data)
+    df['time'] = pd.to_datetime(df['time'])
+    df.set_index('time', inplace=True)
+    # Custom aggregation function for act_mlc
+    def aggregate_act_mlc(x):
+        # Check if the group is empty
+        if len(x) == 0 or len(x.index) == 0:
+            return ['00'] * target_length
+            
+        # Get the time window information
+        group_start_time = x.index[0]
+        group_end_time = x.index[-1]
+        interval_start = group_start_time.floor('5T')  # 5-minute interval start
+        interval_end = interval_start + pd.Timedelta(minutes=5)  # 5-minute interval end
+        
+        # Collect all act_mlc values in this 5-minute window
+        combined_act_mlc = []
+        for item in x:
+            if item and len(item) > 0:  # Check if item is not empty
+                combined_act_mlc.extend(item)  # Add all elements from the list
+        
+        # If we have collected values, pad with "00" to reach target_length
+        if combined_act_mlc:
+            # If we have more than target_length elements, keep the first target_length
+            if len(combined_act_mlc) > target_length:
+                combined_act_mlc = combined_act_mlc[:target_length]
+            # If we have fewer than target_length elements, pad based on time position
+            elif len(combined_act_mlc) < target_length:
+                missing_count = target_length - len(combined_act_mlc)
+                
+                # Calculate where the data is positioned within the 5-minute interval
+                data_center_time = group_start_time + (group_end_time - group_start_time) / 2
+                interval_center_time = interval_start + pd.Timedelta(minutes=2.5)
+                
+                # If data is closer to the start of interval, pad right (append "00")
+                # If data is closer to the end of interval, pad left (prepend "00")
+                if data_center_time <= interval_center_time:
+                    # Data is in first half, pad right
+                    combined_act_mlc.extend(['00'] * missing_count)
+                else:
+                    # Data is in second half, pad left
+                    combined_act_mlc = ['00'] * missing_count + combined_act_mlc
+                    
+            return combined_act_mlc
+        else:
+            # If no valid act_mlc found, return array filled with "00"
+            return ['00'] * target_length
+    
+    # Resample to 5-minute intervals, aggregating steps by sum and act_mlc by combining
+    df_5min = df.resample('5T').agg({
+        'steps': 'sum',
+        'act_mlc': aggregate_act_mlc
+    }).reset_index()
+    
+    return df_5min.to_dict(orient='list')
+
 def create_activity_cluster(act_mlc_list: list, time_list: list, steps_list: list, activity_time_window, detect_activity_list, weight, act_list):
     act_category_list = convert_act_mlc_to_activity_category(act_mlc_list)
     activity_min_length = int(activity_time_window / 5)
@@ -234,9 +370,9 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
     cluster_dict = {
         "start_time": start_time.isoformat(),
         "end_time": end_time.isoformat(),
-        "duration": duration,
+        "duration": float(duration),
         "type": act_category_store,
-        "calories": calories,
+        "calories": float(calories),
         "calories_per_minute": limit_2dig_float(calories / duration), 
         "distance": 0
     }
@@ -247,8 +383,8 @@ def add_activity_cluster(start_time, end_time, activity_cluster, steps_store, ac
             cluster_dict["type"] = "walk"
         else:
             cluster_dict["type"] = "run"
-        cluster_dict["walk_count"] = walk_count
-        cluster_dict["run_count"] = run_count
+        cluster_dict["walk_count"] = int(walk_count)
+        cluster_dict["run_count"] = int(run_count)
     act_mlc_cluster_mean = calculate_cluster_mean(act_mlc_list, start_index, end_index)
     cluster_dict["mean"] = act_mlc_cluster_mean
     if cluster_dict["type"] == "walk" and act_mlc_cluster_mean <= 7:
