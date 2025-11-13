@@ -178,9 +178,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             sequence_sleep.append(initial_sleep_seq.loc[mask, "sleep"].tolist())
             sequence_zc.append(initial_sleep_seq.loc[mask, "zc"].tolist())
             
-        if sleep_seq is None:    
+        if sleep_seq is None and any(len(sublist) > 1 for sublist in sequence_sleep):    
             sleep_seq = [sum(bit << i for i, bit in enumerate(seq)) for seq in sequence_sleep]
-        
+  
         # Use another dict to save the features after process
         self.features_processed_dict = {
             'time': time,
@@ -205,12 +205,13 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'act_mlc': act_mlc,
             'ahi': ahi,
             'respirate_rate': respirate_rate,
-            'sleep_seq': sleep_seq,
             'zc_seq': sequence_zc
         }
         
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
+        if sleep_seq is not None:
+            self.features_processed_dict['sleep_seq'] = sleep_seq
         return self
 
     def interpolate_apo2(self, apo2_list):

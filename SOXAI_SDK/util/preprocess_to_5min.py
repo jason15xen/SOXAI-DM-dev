@@ -60,10 +60,11 @@ def process_time(dict_features:dict, interval_time=5):
 
     # Avoid sampling over gaps in data
     t_orig = df.index.to_numpy()
+    t_resample = df_resample['time'].to_numpy()
+    idx_resample_pos = np.searchsorted(t_resample, t_orig)
+    idx_resample_pos = np.clip(idx_resample_pos, 0, len(t_resample) - 1)
     gaps_min = df.index.to_series().diff().dt.total_seconds().to_numpy() / 60.0
-    idx_resample_pos = df_resample['time'].searchsorted(t_orig)
     max_fill_gap = np.nanmin([np.nanmin(gaps_min), 5]) # maximum allowable data gap (fallback of 5 min)
-    
     allowed = np.zeros(len(df_resample), dtype=bool)
     allowed[idx_resample_pos] = True  # always keep original bins
     for i in range(1, len(t_orig)):
