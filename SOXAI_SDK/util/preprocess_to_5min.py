@@ -49,16 +49,32 @@ def process_time(dict_features:dict, interval_time=5):
         if len(dict_features[k])<len_list:
             dict_features[k] = dict_features[k] + [dict_features[k][-1]] * (len_list-len(dict_features[k]))
     if len(dict_features['time'])==0:
-        return dict_features
+        return dict_features  
     df = pd.DataFrame(dict_features)
     df['time'] = df['time'].apply(lambda x: pd.to_datetime(x))
-    df['exists'] = df['time'].apply(lambda x: 1)
     # set 'timestamp' as index
     df.set_index('time', inplace=True)
     # make the data into interval-time window
     df_resample = df.resample(f"{interval_time}min", origin='epoch').apply(process_each_feature)
     df_resample = df_resample.reset_index()
-    df_resample = df_resample.drop(df_resample[df_resample['exists']==0].index).reset_index()
+
+    # Avoid sampling over gaps in data
+    t_orig = df.index.to_numpy()
+    gaps_min = df.index.to_series().diff().dt.total_seconds().to_numpy() / 60.0
+    idx_resample_pos = df_resample['time'].searchsorted(t_orig)
+    max_fill_gap = np.nanmin([np.nanmin(gaps_min), 5]) # maximum allowable data gap (fallback of 5 min)
+    
+    allowed = np.zeros(len(df_resample), dtype=bool)
+    allowed[idx_resample_pos] = True  # always keep original bins
+    for i in range(1, len(t_orig)):
+        if not np.isnan(gaps_min[i]) and gaps_min[i] <= max_fill_gap:
+            start, end = idx_resample_pos[i-1], idx_resample_pos[i]
+            allowed[start:end+1] = True
+
+    # Mask for disallowed (too-long gaps) 
+    mask_disallowed = ~allowed
+    df_resample = df_resample[~mask_disallowed].reset_index(drop=True)
+    
     dict_features_out = df_resample.to_dict(orient='list')
     return dict_features_out
 
