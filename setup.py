@@ -1,9 +1,16 @@
 import setuptools
 
 def _requires_from_file(filename):
-    return open(filename).read().splitlines()
+    requires = []
+    with open(filename) as f:
+        for line in f:
+            line = line.strip()
+            # 跳过空行、注释、pip 选项行
+            if not line or line.startswith("#") or line.startswith("--"):
+                continue
+            requires.append(line)
+    return requires
 
-# you should update version.
 setuptools.setup(
     name="SOXAI_SDK",
     version="0.4.0",
