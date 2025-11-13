@@ -170,6 +170,27 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
 
+        # Maintain sleep and zc sequences for sleep model
+        initial_sleep_seq = pd.DataFrame({"time": pd.to_datetime(features_ring_dict0["time"]),
+                                          "sleep": features_ring_dict0["sleep_f"], 
+                                          "zc": features_ring_dict0['zc']})
+        sequence_sleep, sequence_zc = [], []
+
+        for i in range(len(time)):
+            start_time = time[i]
+            
+            if i < len(time) - 1:
+                end_time = time[i + 1]
+                mask = (initial_sleep_seq["time"] >= start_time) & (initial_sleep_seq["time"] < end_time)
+            else:
+                mask = (initial_sleep_seq["time"] >= start_time) 
+            
+            sequence_sleep.append(initial_sleep_seq.loc[mask, "sleep"].tolist())
+            sequence_zc.append(initial_sleep_seq.loc[mask, "zc"].tolist())
+            
+        if sleep_seq is None:    
+            sleep_seq = [sum(bit << i for i, bit in enumerate(seq)) for seq in sequence_sleep]
+        
         # Use another dict to save the features after process
         self.features_processed_dict = {
             'time': time,
@@ -193,10 +214,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'dc': dc,
             'act_mlc': act_mlc,
             'ahi': ahi,
-            'respirate_rate': respirate_rate
+            'respirate_rate': respirate_rate,
+            'sleep_seq': sleep_seq,
+            'zc_seq': sequence_zc
         }
-        if sleep_seq is not None:
-            self.features_processed_dict['sleep_seq'] = sleep_seq
+        
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
         return self
