@@ -1,4 +1,4 @@
---extra-index-url https://download.pytorch.org/whl/cpu
+-f https://download.pytorch.org/whl/cpu
 
 scikit-learn>=1.1.0,<1.2.0
 pandas>=2.0.0,<2.1.0
