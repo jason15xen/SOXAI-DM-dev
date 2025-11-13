@@ -119,6 +119,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         ppg_config_0 = features_ring_dict['ppg_config_0']
         
         # Get the valid check tag
+        wear = get_valid_wear(time, wear, hr, hrv, temperature, zc)
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
         ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
         # if ppg_7 == 0 means ahi feature not open. so ahi = -1,
@@ -255,7 +256,38 @@ def smooth(time, data, window_time=10, is_interpolate=True):
 
     return data_mean, data_max, data_min
 
+def get_valid_wear(time, wear, hr, hrv, temperature, zc):
+    
+    df = pd.DataFrame({"time": time,
+                       "hr": hr, "hrv": hrv,
+                       "temperature": temperature,
+                       "zc": zc})
+    conditions = {
+                    "hr": lambda x: (x > 10) & x.notna(),
+                    "hrv": lambda x: (x > 0) & x.notna(),
+                    "temperature": lambda x: (x > 30) & x.notna(),
+                    "zc": lambda x: (x > 50) & x.notna()
+                    }
+    
+    mask = pd.DataFrame({col: cond(df[col]) for col, cond in conditions.items()})
+    valid_rows = mask.any(axis=1)
+    
+    if not valid_rows.any():
+        wear = [0] * len(wear)
+        return wear
+    
+    min_time = 60 * 60  # 1 hour
+    wear = np.array(wear, dtype=int)
+    groups = (valid_rows != valid_rows.shift()).cumsum()
+    for _, group in df.groupby(groups):
+        idxs = group.index
+        if not valid_rows.loc[idxs[0]]:  
+            duration = (df.loc[idxs[-1], "time"] - df.loc[idxs[0], "time"]).total_seconds()
+            if duration > min_time:
+                wear[df.index.get_indexer(idxs)] = 0
 
+    return wear.tolist()
+    
 def get_valid(time, wear, chg, dc, valid_latency):
     valid = [0 for i in wear]
     # valid[0] = wear[0] > 0 and chg[0] == 0
