@@ -193,7 +193,7 @@ def test_sleep_staging(test_case_folder):
     actual_results = {}
     
     # Get FeaturesProcess results
-    process = FeaturesProcess()
+    process = FeaturesProcess(is_interpolate=True, interval_time = 5)
     processed_dict =  process.fit_transform(ring_data_dict)
     actual_results['FeaturesProcess'] = processed_dict
     
