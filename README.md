@@ -1,5 +1,7 @@
 # Setup method for ML model testing
 
+We are using py310 as default python version.
+
 install packages:
 ```bash
 pip install -r requirments.txt
