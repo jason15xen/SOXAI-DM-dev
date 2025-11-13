@@ -132,6 +132,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         dc = remove_invalid(dc)
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
+        act_mlc = remove_invalid(act_mlc)
         ahi = remove_invalid(ahi)
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
@@ -142,20 +143,9 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         hr = [hr_filter(k) for k in hr]
         temperature = [temp_filter(k) for k in temperature]
 
-        # process act_mlc
-        original_time = features_ring_dict0['time']
-        if not isinstance(original_time[0], datetime):
-            original_time = [pd.to_datetime(k) for k in original_time]
-        original_act_mlc = features_ring_dict0['act_mlc']
-        # calculate the actual interval time
-        actual_interval_min = calculate_actual_interval_time(original_time)
-        # aggregate act_mic per interval_time
-        act_mlc_list_per_interval = process_activity_codes(original_time, original_act_mlc, actual_interval_min, self.interval_time)
-        act_mlc_list_per_interval = remove_invalid(act_mlc_list_per_interval)
-        # create act_mlc list
-        act_mlc = create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, self.interval_time)
-
         # 1. First stage process, getting features from the raw ring-data, processed
+        act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
+
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
         r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
@@ -347,165 +337,63 @@ def spo2_r(r):
 def get_Spo2(array_r):
     return [spo2_r(k) for k in array_r]
 
-def create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, interval_time=5):
+def create_act_mlc_list(act_mic, interval_time=5):
     """
-    Create act_mlc list from act_mlc list by devide each act_mlc every minutes.
-    args:
-        act_mlc_list_per_interval: list of str
-        interval_time: int, interval time in minutes
-    returns:
-        act_mlc_list: list of list of str
-    examples:
-    >>> act_mlc_list_per_interval = ['01020304013']
-    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
-    [['01', '02', '03', '04', '13']]
-    >>> act_mlc_list_per_interval = ['0100030400']
-    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
-    [['01', '00', '03', '04', '00']]
-    """
-    # devide each act_mlc every minutes
-    act_mlc_list = []
-    for act_mlc in act_mlc_list_per_interval:
-        act_mlc_str = str(act_mlc)
-        # Pad with leading zeros if necessary
-        if actual_interval_min > interval_time:
-            total_length = actual_interval_min * 2
-        else:
-            total_length = interval_time * 2
-        act_mlc_str = str(act_mlc_str.zfill(total_length))
-        # Split into chunks of 2 characters
-        act_mlc_split = [act_mlc_str[i:i+2] for i in range(0, total_length, 2)]
-        act_mlc_list.append(act_mlc_split)
-    return act_mlc_list
-
-def process_activity_codes(time_list, act_mic_list, actual_interval_min=5, interval_time=None):
-    """
-    Process activity codes by aggregating per interval_time minutes.
-    args:
-        time_list: list of datetime
-        act_mic_list: list of int
-        interval_time: int, interval time in minutes
-    returns:
-        output: list of str
-    examples:
-    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:41:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:42:00+0900"), pd.Timestamp("2025-09-25 18:43:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:44:00+0900")]
-    >>> act_mic = [1, 2, 3, 4, 13]
-    >>> process_activity_codes(time, act_mic, interval_time=5)
-    ['01020304013']
-    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:42:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:43:00+0900")]
-    >>> act_mic = [1, 3, 4]
-    >>> process_activity_codes(time, act_mic, interval_time=5)
-    ['0100030400']
-    """
-    if not time_list or not act_mic_list:
-        return []
+    Processes a list of activity microcodes (act_mic) and splits each entry into a list of activity major location codes (act_mlc) based on the specified interval time.
     
-    # Convert a time string to a datetime object
-    time_objects = [pd.Timestamp(t) for t in time_list]
+    Each act_mic entry is expected to be a numeric code where every two digits represent an activity code for a time interval. The function pads entries with leading zeros if necessary to ensure the correct length, then splits them into two-digit codes.
     
-    if interval_time < actual_interval_min:
-        # if the interval_time is less than the common interval time,
-        # it is possible to devide the activity codes, 
-        # but it will make a diff in the output length with other data.
-        interval_time = actual_interval_min
+    Parameters
+    ----------
+    act_mic : list
+        A list of activity microcode entries. Each entry can be an integer or a string representing a sequence of activity codes.
+    interval_time : int, optional
+        The number of intervals to split each act_mic entry into. Default is 5.
+    Returns
+    -------
+    list of list of str
+        A list where each element is a list of two-digit strings representing activity codes for each interval.
+    Raises
+    ------
+    ValueError
+        If interval_time is not a positive integer.
+        If act_mic is not a list.
+    Examples
+    --------
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=5)
+    [['01', '01', '01', '01', '01'],
+     ['01', '01', '01', '01', '01'],
+     ['04', '01', '01', '01', '01']]
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=3)
+    [['01', '01', '01'], ['01', '01', '01'], ['01', '01', '01']]
+    >>> create_act_mlc_list([6900070000, 1, 14, 69, 7, 0], interval_time=1)
+    [['00'], ['01'], ['14'], ['69'], ['07'], ['00']]
+    """    
+    # Check interval_time is int and > 0
+    if not isinstance(interval_time, int) or interval_time <= 0:
+        raise ValueError("interval_time must be a positive integer")
 
-    # Adjust the start time to match the output interval
-    start_time = time_objects[0]
-    if interval_time != 1:
-        start_minutes = (start_time.minute // interval_time) * interval_time
-        start_time = start_time.replace(minute=start_minutes, second=0, microsecond=0)
+    # Check act_mic is a list
+    if not isinstance(act_mic, list):
+        raise ValueError("act_mic must be a list")
 
-    # Calculate the end time
-    end_time = time_objects[-1]
+    final_act = []
+    output_act = ["00"] * interval_time
+    for i in range(len(act_mic)):
+        if pd.isna(act_mic[i]):
+            act_mic[i] = output_act
+            continue
+        # extract valid value from act_mic[i], need pad zero to left to make sure length is even
+       
+        # Pad zeros to left to make sure length is 2*interval_time
+        desired_length = interval_time * 2
+        current_act = str(int(act_mic[i])).zfill(desired_length)
 
-    # Create a dictionary to map time to activity codes
-    time_activity_dict = {}
-    for t, act in zip(time_objects, act_mic_list):
-        # Convert activity code to a 2-digit string
-        act_code = str(int(act)).zfill(2)
-        time_activity_dict[t] = act_code
-
-    # Create the output list
-    output = []
-    current_time = start_time
-    
-    while current_time <= end_time:
-        interval_end_time = current_time + timedelta(minutes=interval_time)
-
-        # Collect activity codes within the current output interval
-        interval_codes = []
-
-        # Check in increments of common_interval_min
-        check_time = current_time
-        while check_time < interval_end_time:
-            if check_time in time_activity_dict:
-                interval_codes.append(time_activity_dict[check_time])
-            else:
-                # If data is missing, use the default value.
-                if actual_interval_min < interval_time:
-                    # If the common interval is less than the output interval,
-                    # we need to fill in missing data for each common interval.
-                    interval_codes.append("00")
-
-            check_time += timedelta(minutes=actual_interval_min)
-        # Combine or add individually based on output interval
-        if interval_time == actual_interval_min:
-            # If the intervals are the same, add individually
-            output.extend(interval_codes)
-        else:
-            # If the intervals are different, combine
-            combined_code = ''.join(interval_codes)
-            output.append(combined_code)
+        # seperate each 2 digit to a list
+        total_length = len(current_act)
+        valid_act_mlc =  current_act[total_length - desired_length : total_length]
+        output_act = [valid_act_mlc[j:j+2] for j in range(0, len(valid_act_mlc), 2)]
         
-        current_time = interval_end_time
-    
-    return output
-
-
-def calculate_actual_interval_time(time_list):
-    """
-    Calculate the most common interval time in minutes from a list of datetime objects.
-    args:
-        time_list: list of datetime
-    returns:
-        interval_time: int, interval time in minutes
-    examples:
-    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:41:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:42:00+0900"), pd.Timestamp("2025-09-25 18:43:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:44:00+0900")]
-    >>> calculate_interval_time(time)
-    1
-    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:42:00+0900"), 
-    ...         pd.Timestamp("2025-09-25 18:43:00+0900")]
-    >>> calculate_interval_time(time)
-    1
-    """
-    if not time_list or len(time_list) < 2:
-        # return default value
-        return 1
-    
-    # Check multiple differences and take the most frequent value
-    intervals = []
-    for i in range(min(10, len(time_list) - 1)):
-        diff = (time_list[i + 1] - time_list[i]).total_seconds() / 60
-        if diff > 0:
-            intervals.append(int(diff))
-    
-    if not intervals:
-        return 1
-    
-    # Return the mode (most common time interval)
-    from collections import Counter
-    # Obtain the mode
-    counter = Counter(intervals)
-    max_count = counter.most_common(1)[0][1]
-    # Get all values with the maximum count
-    most_common_values = [value for value, count in counter.items() if count == max_count]
-    # Return the minimum value
-    most_common_interval = min(most_common_values)
-    
-    return most_common_interval
-
+        # save to output list
+        final_act.append(output_act)
+    return final_act
