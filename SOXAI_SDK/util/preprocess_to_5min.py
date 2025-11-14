@@ -108,6 +108,12 @@ def sum_of_all_value(values):
         return int(0)
     return np.sum(values)
 
+def conbine_act_mlc_value(values):
+    if len(values) == 0:
+        return ''
+    str_list = [f"{int(v):02d}" for v in values if pd.notna(v)]
+    conbine_str = "".join(str_list)
+    return int(conbine_str) if conbine_str != '' else 0
 
 
 def process_each_feature(df):
@@ -126,6 +132,8 @@ def process_each_feature(df):
         return min_value(df.values)
     if df.name in ('chg'):
         return max_value(df.values)
+    if df.name in ('act_mlc'):
+        return conbine_act_mlc_value(df.values)
     return first_value(df.values)
 
 
