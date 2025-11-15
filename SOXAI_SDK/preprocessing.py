@@ -100,6 +100,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             time = time0
         fw_version = features_ring_dict.get('FW_version', [1000])[0]
         generation_code = int((fw_version/1000)%10)
+        fw_data_version = int(fw_version%1000)
         hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
@@ -163,7 +164,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         # calculate spo2
         spo2 = {}
         for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
-            spo2[label] = get_Spo2(r, generation_code)
+            spo2[label] = get_Spo2(r, generation_code, fw_data_version)
         if self.is_interpolate:
             for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
                 spo2[label] = self.interpolate_apo2(spo2[label])
@@ -318,9 +319,9 @@ def get_valid_ahi(ppg_config_0):
 spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
             100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
-def get_Spo2(array_r, generation_code = 1):
+def get_Spo2(array_r, generation_code = 1, fw_data_version = 0):
     
-    if generation_code == 2:
+    if generation_code == 2 and fw_data_version>=52:
         spo2 = [float(max(0, min(100, r * 100 / 5 + 60))) for r in array_r]
     else:
         spo2 = [float(spo2_cal(r)) for r in array_r]
