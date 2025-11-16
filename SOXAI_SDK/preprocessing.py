@@ -101,7 +101,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         fw_version = features_ring_dict.get('FW_version', [1000])[0]
         generation_code = int((fw_version/1000)%10)
         fw_data_version = int(fw_version%1000)
-        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
+        if generation_code == 2:
+            hr = features_ring_dict['hr']
+        else:
+            hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
+
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
         dc = features_ring_dict['dc']
