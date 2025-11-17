@@ -103,8 +103,14 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             time = [pd.to_datetime(k) for k in time0]
         else:
             time = time0
+        fw_version = features_ring_dict.get('FW_version', [1000])[0]
+        generation_code = int((fw_version/1000)%10)
+        fw_data_version = int(fw_version%1000)
+        if generation_code == 2:
+            hr = features_ring_dict['hr']
+        else:
+            hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
 
-        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
         dc = features_ring_dict['dc']
@@ -124,6 +130,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         ppg_config_0 = features_ring_dict['ppg_config_0']
         
         # Get the valid check tag
+        wear = get_valid_wear(time, wear, hr, hrv, temperature, zc)
         valid = get_valid(time, wear, chg, dc, self.valid_latency)
         ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
         # if ppg_7 == 0 means ahi feature not open. so ahi = -1,
@@ -156,10 +163,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
         # calculate spo2
         spo2 = {}
-        # spo2 and r is inverse relation
-        # so spo2_min is calculted with r_max, and spo2_max is calculated with r_min
-        for r, label in zip([r_mean, r_min, r_max], ['spo2_mean', 'spo2_max', 'spo2_min']):
-            spo2[label] = get_Spo2(r)
+        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
+            spo2[label] = get_Spo2(r, generation_code, fw_data_version)
         if self.is_interpolate:
             for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
                 spo2[label] = self.interpolate_apo2(spo2[label])
@@ -308,7 +313,38 @@ def smooth(time, data, window_time=10, is_interpolate=True):
 
     return data_mean, data_max, data_min
 
+def get_valid_wear(time, wear, hr, hrv, temperature, zc):
+    
+    df = pd.DataFrame({"time": time,
+                       "hr": hr, "hrv": hrv,
+                       "temperature": temperature,
+                       "zc": zc})
+    conditions = {
+                    "hr": lambda x: (x > 10) & x.notna(),
+                    "hrv": lambda x: (x > 0) & x.notna(),
+                    "temperature": lambda x: (x > 30) & x.notna(),
+                    "zc": lambda x: (x > 50) & x.notna()
+                    }
+    
+    mask = pd.DataFrame({col: cond(df[col]) for col, cond in conditions.items()})
+    valid_rows = mask.any(axis=1)
+    
+    if not valid_rows.any():
+        wear = [0] * len(wear)
+        return wear
+    
+    min_time = 60 * 60  # 1 hour
+    wear = np.array(wear, dtype=int)
+    groups = (valid_rows != valid_rows.shift()).cumsum()
+    for _, group in df.groupby(groups):
+        idxs = group.index
+        if not valid_rows.loc[idxs[0]]:  
+            duration = (df.loc[idxs[-1], "time"] - df.loc[idxs[0], "time"]).total_seconds()
+            if duration > min_time:
+                wear[df.index.get_indexer(idxs)] = 0
 
+    return wear.tolist()
+    
 def get_valid(time, wear, chg, dc, valid_latency):
     valid = [0 for i in wear]
     # valid[0] = wear[0] > 0 and chg[0] == 0
@@ -370,15 +406,67 @@ def get_valid_ahi(ppg_config_0):
 spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
             100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
-def spo2_r(r):
-    spo2 = spo2_cal(r)
-    return float(spo2)
+def get_Spo2(array_r, generation_code = 1, fw_data_version = 0):
+    
+    if generation_code == 2 and fw_data_version>=52:
+        spo2 = [float(max(0, min(100, r * 100 / 5 + 60))) for r in array_r]
+    else:
+        spo2 = [float(spo2_cal(r)) for r in array_r]
+        
+    return spo2
+        
+def create_act_mlc_list(act_mlc_list_per_interval, actual_interval_min, interval_time=5):
+    """
+    Create act_mlc list from act_mlc list by devide each act_mlc every minutes.
+    args:
+        act_mlc_list_per_interval: list of str
+        interval_time: int, interval time in minutes
+    returns:
+        act_mlc_list: list of list of str
+    examples:
+    >>> act_mlc_list_per_interval = ['01020304013']
+    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
+    [['01', '02', '03', '04', '13']]
+    >>> act_mlc_list_per_interval = ['0100030400']
+    >>> create_act_mlc_list(act_mlc_list_per_interval, interval_time=5)
+    [['01', '00', '03', '04', '00']]
+    """
+    # devide each act_mlc every minutes
+    act_mlc_list = []
+    for act_mlc in act_mlc_list_per_interval:
+        act_mlc_str = str(act_mlc)
+        # Pad with leading zeros if necessary
+        if actual_interval_min > interval_time:
+            total_length = actual_interval_min * 2
+        else:
+            total_length = interval_time * 2
+        act_mlc_str = str(act_mlc_str.zfill(total_length))
+        # Split into chunks of 2 characters
+        act_mlc_split = [act_mlc_str[i:i+2] for i in range(0, total_length, 2)]
+        act_mlc_list.append(act_mlc_split)
+    return act_mlc_list
 
-
-def get_Spo2(array_r):
-    return [spo2_r(k) for k in array_r]
-
-def create_act_mlc_list(act_mic, interval_time=5):
+def process_activity_codes(time_list, act_mic_list, actual_interval_min=5, interval_time=None):
+    """
+    Process activity codes by aggregating per interval_time minutes.
+    args:
+        time_list: list of datetime
+        act_mic_list: list of int
+        interval_time: int, interval time in minutes
+    returns:
+        output: list of str
+    examples:
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:41:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:42:00+0900"), pd.Timestamp("2025-09-25 18:43:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:44:00+0900")]
+    >>> act_mic = [1, 2, 3, 4, 13]
+    >>> process_activity_codes(time, act_mic, interval_time=5)
+    ['01020304013']
+    >>> time = [pd.Timestamp("2025-09-25 18:40:00+0900"), pd.Timestamp("2025-09-25 18:42:00+0900"), 
+    ...         pd.Timestamp("2025-09-25 18:43:00+0900")]
+    >>> act_mic = [1, 3, 4]
+    >>> process_activity_codes(time, act_mic, interval_time=5)
+    ['0100030400']
     """
     Processes a list of activity microcodes (act_mic) and splits each entry into a list of activity major location codes (act_mlc) based on the specified interval time.
     
