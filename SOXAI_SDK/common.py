@@ -132,7 +132,7 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_not_sleep = TimeFilterFeatures('day')
-    process = FeaturesProcess(is_interpolate=is_interpolate, interval_time = interval_time)
+    
     if process_type == 'sleep':
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10)
@@ -153,9 +153,17 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
                 query_day=query_day,
             )
 
-        sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
         try:
+            # make pipeline
+            process = FeaturesProcess(is_interpolate=True, interval_time=interval_time)
+            sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
+            # run pipeline
             features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
+            # if interval_time is not 5, need re-calculate with 5 mins interval for daily info
+            if interval_time != 5:
+                process = FeaturesProcess(is_interpolate=True, interval_time=5)
+                sleep_pipeline_5min = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
+                _, daily_info = sleep_pipeline_5min.fit_transform(ring_data_dict)
         except Exception:
             features, daily_info = None, None
 
@@ -172,20 +180,43 @@ def data_process(ring_data_dict, process_type='sleep', user_info: dict = None, i
         daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
+        process = FeaturesProcess(is_interpolate=is_interpolate, interval_time=interval_time)
         daily_info = {}
         feature_pipeline = Pipeline([("process", process)])
         features = feature_pipeline.fit_transform(ring_data_dict)
     elif process_type == 'activity':
         # calculate daily info based on features
-        activity = ActivityModel(user_info, interval_time=interval_time)
-        activity_pipeline = Pipeline(
-            [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
-        features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)
+        try:
+            # make process and model
+            process = FeaturesProcess(is_interpolate=True, interval_time=interval_time)
+            activity = ActivityModel(user_info, interval_time=interval_time)
+            # make pipeline
+            activity_pipeline = Pipeline(
+                [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
+            # run pipeline
+            features, daily_info, activity_category = activity_pipeline.fit_transform(ring_data_dict)
+            # if interval_time is not 5, need re-calculate with 5 mins interval for daily info
+            if interval_time != 5:
+                process = FeaturesProcess(is_interpolate=True, interval_time=5)
+                activity_pipeline_5min = Pipeline(
+                    [("process", process), ("time_filter", time_filter_not_sleep), ("activity", activity)])
+                _, daily_info, activity_category = activity_pipeline_5min.fit_transform(ring_data_dict)
+        except Exception:
+            features, daily_info, activity_category = None, None, None
     elif process_type == 'health':
         # calculate daily info based on features
-        health = HealthModel()
-        health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", health)])
-        features, daily_info = health_pipeline.fit_transform(ring_data_dict)
+        try:
+            process = FeaturesProcess(is_interpolate=True, interval_time=interval_time)
+            health = HealthModel()
+            health_pipeline = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", health)])
+            features, daily_info = health_pipeline.fit_transform(ring_data_dict)
+            # if interval_time is not 5, need re-calculate with 5 mins interval for daily info
+            if interval_time != 5:
+                process = FeaturesProcess(is_interpolate=True, interval_time=5)
+                health_pipeline_5min = Pipeline([("process", process), ("time_filter", time_filter_not_sleep), ("health", health)])
+                _, daily_info = health_pipeline_5min.fit_transform(ring_data_dict)
+        except Exception:
+            features, daily_info = None, None
     else:
         return {'detail': {}, 'daily_info': {}}
 
