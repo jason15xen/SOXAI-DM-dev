@@ -163,6 +163,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         if self.is_interpolate:
             for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
                 spo2[label] = self.interpolate_apo2(spo2[label])
+        spo2['spo2_max'] = [spo2['spo2_max'][i] if spo2['spo2_max'][i]>= spo2['spo2_min'][i] else spo2['spo2_min'][i] for i in range(len(spo2['spo2_max']))] # temp solution from Jiabin
         # lf_hf_mean
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
