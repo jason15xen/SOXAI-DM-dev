@@ -680,7 +680,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             # If there is a wake, don't ignore it
             sleep_new = []
             for i in range(1, len(df_ds)):
-                group = list(daily_detail_df[(daily_detail_df['time'] >= df_ds['time'].iloc[i-1]) & (daily_detail_df['time'] < df_ds['time'].iloc[i])]['sleep'])
+                group = list(daily_detail_df[(daily_detail_df['time'] >= df_ds['time'].iloc[i-1]) & (daily_detail_df['time'] < df_ds['time'].iloc[i])]['sleep'])[:N]
                 if -1 in group:
                     df_ds['sleep'].iloc[i-1] = -1
                 if len(group) < N:
