@@ -5,7 +5,7 @@ from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 import pandas as pd
 import datetime
 from .util.sleep_v00_00_01_20250403 import run_LSTM, correct_light_wake
-
+from .preprocessing import recalculate_interval_time
 
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, interval_time=5, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
@@ -649,6 +649,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         Returns:
             result_dict: dict, the output daily detail information including 1min interval sleep stage
         """
+        
+        # recalculate interval_time based on the input data (from Shibata-san)
+        self.interval_time = recalculate_interval_time(
+                                                        input_time, 
+                                                        self.interval_time
+                                                        )
+
         # Define the result dict
         result_dict = {}
         detail_out_1min = daily_detail_dict.copy() # The original daily_detail is sampled at 1 min
