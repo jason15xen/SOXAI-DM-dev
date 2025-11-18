@@ -4,10 +4,11 @@ from sklearn.base import BaseEstimator, RegressorMixin
 
 
 class HealthModel(BaseEstimator, RegressorMixin):
-    def __init__(self, interval_time=5):
+    def __init__(self, interval_time=5, is_interpolate=True):
         self.features = None
         self.daily_info = None
         self.interval_time = interval_time
+        self.is_interpolate = is_interpolate
 
     def fit(self, features, y=None):
         # calculate daily detail
@@ -41,10 +42,12 @@ class HealthModel(BaseEstimator, RegressorMixin):
         # TODO : check if blood_pressure data is available
         features['blood_pressure'] = np.random.randint(85, 130, len(features['time']))
         # apply interpolation to relevant features
-        features['spo2_100'] = self._interp_zero(features['spo2_100'])
-        features['T'] = self._interp_zero(features['T'])
-        features['hr_mean'] = self._interp_zero(features['hr_mean'])
-        features['hrv_mean'] = self._interp_zero(features['hrv_mean'])
+        if self.is_interpolate:
+            # if value is 0, then interpolate
+            features['spo2_100'] = self._interp_zero(features['spo2_100'])
+            features['T'] = self._interp_zero(features['T'])
+            features['hr_mean'] = self._interp_zero(features['hr_mean'])
+            features['hrv_mean'] = self._interp_zero(features['hrv_mean'])
         # set result dict
         result_dict["daily_detail_with_invalid"] = features
         result_dict["daily_detail"] = filter_valid(features)
