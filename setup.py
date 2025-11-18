@@ -13,7 +13,7 @@ def _requires_from_file(filename):
 
 setuptools.setup(
     name="SOXAI_SDK",
-    version="0.4.0",
+    version="0.4.1",
     install_requires=_requires_from_file('requirements.txt'),
     packages=["SOXAI_SDK", "SOXAI_SDK.util"],
 )
