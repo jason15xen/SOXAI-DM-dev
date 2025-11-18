@@ -493,7 +493,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-        from .common import take_nonzero_nanmean_float, take_nonzero_min, take_nonzero_max
+        from .common import take_nonzero_nanmean_float, take_nonzero_nanmin, take_nonzero_nanmax
         # Define the calculation function
         take_nonzeronan_mean = lambda x: (
             0 if len(valid := np.array(x)[(np.array(x) != 0) & (~pd.isna(x))]) == 0 
@@ -554,14 +554,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "sleep_score": 0,
                     "nap_time": nap_total_time,
                     "hr_mean": take_nonzeronan_mean(daily_detail.get("hr_mean", [])),
-                    "hr_min": take_nonzero_min(daily_detail.get("hr_mean", [])),
+                    "hr_min": take_nonzero_nanmin(daily_detail.get("hr_mean", [])),
                     "hrv_mean": take_nonzeronan_mean(daily_detail.get("hrv_mean", [])),
                     "respiration_rate": take_nonzero_nanmean_float(daily_detail.get("respiration", [])),
                     "ahi_max": max_ahi,
                     "sleep_latency": latency,
                     "spo2_mean": take_nonzeronan_mean(spo2_data_list),
-                    "spo2_min": take_nonzero_min(spo2_data_list),
-                    "spo2_max": take_nonzero_max(spo2_data_list),
+                    "spo2_min": take_nonzero_nanmin(spo2_data_list),
+                    "spo2_max": take_nonzero_nanmax(spo2_data_list),
                 }
         else:
             daily_out = {
