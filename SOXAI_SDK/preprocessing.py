@@ -139,7 +139,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         dc = remove_invalid(dc)
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
-        ahi = remove_invalid(ahi)
+        ahi = [orig if orig == -1 else new for orig, new in zip(ahi, remove_invalid([0 if x == -1 else x for x in ahi]))] # don't overwrite -1
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
@@ -442,7 +442,10 @@ def process_activity_codes(time_list, act_mic_list, actual_interval_min=5, inter
     time_activity_dict = {}
     for t, act in zip(time_objects, act_mic_list):
         # Convert activity code to a 2-digit string
-        act_code = str(int(act)).zfill(2)
+        if isinstance(act, (int, float)) and not pd.isna(act): # error handling
+            act_code = str(int(act)).zfill(2)
+        else:
+            act_code = "00"
         time_activity_dict[t] = act_code
 
     # Create the output list
