@@ -281,6 +281,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 - max_ahi
         """
         result_dict = {}
+        SPO2_features_output = []
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
@@ -362,7 +363,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     else:
                         nap_end_time_trip = df_sleep['time'].iloc[nap_end_index]
 
-                    df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] <= nap_end_time_trip)]
+                    df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] < nap_end_time_trip)]
                     nap_total_time = sum(df_nap[sleep_column])
                     nap_data.append( {"nap_time": nap_total_time,
                                        "nap_start_time": nap_start_time_trip,
