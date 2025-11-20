@@ -1,0 +1,3 @@
+# MANIFEST.in
+
+include SOXAI_SDK/utils/1min_model_allfeatures.pth

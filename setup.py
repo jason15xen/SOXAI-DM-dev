@@ -16,4 +16,5 @@ setuptools.setup(
     version="0.4.2",
     install_requires=_requires_from_file('requirements.txt'),
     packages=["SOXAI_SDK", "SOXAI_SDK.util"],
+    include_package_data=True,
 )
