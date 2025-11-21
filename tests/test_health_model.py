@@ -16,7 +16,6 @@ import os
 import numpy as np
 import pandas as pd
 from SOXAI_SDK.health_model import HealthModel
-from SOXAI_SDK.health_model_bk import HealthModel as HealthModelBk
 
 
 # HealthModelの出力キー定義（モジュールレベル定数）
