@@ -1,3 +1,2 @@
-# MANIFEST.in
-
-include SOXAI_SDK/utils/1min_model_allfeatures.pth
+recursive-include SOXAI_SDK/util *.pth
+include requirements.txt
