@@ -731,6 +731,8 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             daily_out = sleep_model_daily_data
             daily_out["light_time"] = daily_out["n1_time"] + daily_out["n2_time"]
             daily_out["deep_time"] = daily_out["n3_time"]
+            daily_out["sleep_total_time_exclude_awake"] = daily_out["total_sleep_time"] - daily_out["awake_time"]
+            daily_out["total_time_include_latency"] = daily_out["total_sleep_time"] + daily_out["sleep_latency"]
             return daily_out
         
         # calculate daily summary
