@@ -5,7 +5,7 @@ from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 import pandas as pd
 import datetime
 from .util.sleep_v00_00_01_20250403 import run_LSTM, correct_light_wake
-
+from .preprocessing import recalculate_interval_time
 
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, interval_time=5, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
@@ -27,12 +27,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
         # calculate daily summary
         daily_info = self.calc_daily(daily_detail_dict)
         self.daily_out = daily_info
+        self.input_time = features_input_dict["time"]
         return self
 
     def transform(self, features_input_dict, y=None):
         return {
             "detail_out": self.detail_out,
-            "daily_out": self.daily_out
+            "daily_out": self.daily_out,
+            "input_time": self.input_time
         }
     
     def group_sleep_clusters(self, sleep_stage_features_out: np.ndarray, sample_interval: int) -> list[list]:
@@ -91,7 +93,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 start, end = idx_full_pos[i-1], idx_full_pos[i]
                 allowed[start:end+1] = True  # allow ffill in this region
         
-        df_ffill = df_full.copy()
+        # If trimmed by processing, restore missing times
+        last_time = df_full.index.max()
+        extra_intervals = len(df_full['zc_seq'].iloc[-1]) - 1
+        interval = pd.Timedelta(minutes=sample_interval_RNN)
+        extra_times = [last_time + interval * (i + 1) for i in range(extra_intervals)]
+        extra_df = pd.DataFrame(index=extra_times, columns=df_full.columns)
+
+        df_ffill = pd.concat([df_full, extra_df])
         
         # Case 1: Interpolated features
         interpolated_features = ['hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'T', 'respirate_rate', 'lf_hf']
@@ -106,10 +115,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_ffill[feat] = df_ffill[feat].ffill()
         
         # Case 3: Split features evenly across timestamps
-        dividable_features = ['actigraph', 'pim', 'calorie', 'steps']
-        for feat in dividable_features:
-            if feat in df_ffill.columns: 
-                df_ffill[feat] = self.fill_nan_blocks(df_ffill[feat].to_numpy(dtype=float), self.even_split_fill).astype(int)
+        if 'zc_seq' in df_ffill.columns:
+            df_ffill['actigraph'] = self.list_fill(df_ffill['zc_seq'])
+        elif 'actigraph' in df_ffill.columns:
+            df_ffill['actigraph'] = self.fill_nan_blocks(df_ffill['actigraph'].to_numpy(dtype=float), self.even_split_fill).astype(int)
 
         # Case 4: Fill missing timestamps with 0
         if 'ahi' in df_ffill.columns:
@@ -129,8 +138,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
             
         # (4) Restore NaN for disallowed interpolated rows
         is_original = df_ffill.index.isin(t_orig)
-        mask_disallowed = (~allowed) & (~is_original)
-        df_ffill.loc[mask_disallowed] = np.nan
+        mask_disallowed = (~allowed) & (~is_original[:len(allowed)])
+        df_ffill.iloc[:len(allowed)][mask_disallowed] = np.nan
             
         features_input_df_resampled = df_ffill.reset_index().rename(columns={"index": "time"})
         
@@ -239,6 +248,22 @@ class SleepModel(BaseEstimator, RegressorMixin):
         
         return fill
     
+    def list_fill(self, col: pd.Series) -> pd.Series:
+        '''
+        Forward-fill a pandas Series where each cell is a list.
+        Empty cells (NaN) are filled with the last non-empty list.
+        '''
+        expanded, buffer = [], []
+        
+        for val in col:
+            if isinstance(val, list) and val:  
+                buffer = val.copy()  
+            if buffer:
+                expanded.append(buffer.pop(0))  
+            else:
+                expanded.append(None)  
+        return pd.Series(expanded, index=col.index)
+    
     def remove_min_sleep_seq(self, sleep_stage_features_out: np.ndarray, sample_interval_RNN: int = 1) -> np.ndarray:
         '''
         Removes sleep stages less than the minimum sleep time required (changing them to wake)
@@ -285,6 +310,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
+        SPO2_features_output = []
         nap_data = [{
                                 "nap_time": 0,
                                 "nap_start_time": np.nan,
@@ -434,7 +460,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     cut_idx = invalid_idx[-1] + 1
                 df_latency = df_latency.loc[cut_idx: , :]
                 
-                if sleep_start -1 in df_latency.index: 
+                if len(df_latency) == 0 :
+                    latency = 0
+                elif sleep_start -1 in df_latency.index: 
                     latency = sample_interval_RNN - df_latency[sleep_column].loc[sleep_start - 1] + (len(df_latency) -1) * sample_interval_RNN
                 else:
                     latency = sample_interval_RNN - df_output[sleep_column].loc[sleep_start - 1] + (len(df_latency)) * sample_interval_RNN
@@ -465,8 +493,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_output.loc[df_output['stages'] == -1, ['hr_mean', 'hrv_mean']] = np.nan # Do not output a HR or HRV in wake state
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
                                        "respiration", "ahi", "sleep", "sleep_time"]
-                df_output[['ahi', 'respiration', 'sleep', 'sleep_time']] = df_output[['ahi', 'respiration', 'sleep', 'sleep_time']].round().astype("Int64")
-                detail_out = df_output.to_dict(orient='list')
                 
                 if -1 in list(df_output["ahi"]):
                     # contain invalid AHI (switch off) data during sleep
@@ -476,6 +502,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     total_sleep_time_exclude_awake = len(df_sleep_only) * sample_interval_RNN
                     ahi_ratio = np.nansum(df_sleep_only["ahi"]) * 10 / (total_sleep_time_exclude_awake * 60)
                     ahi_max = ratio_ahi_converter(ahi_ratio)
+                
+                df_output[['ahi', 'respiration', 'sleep', 'sleep_time']] = df_output[['ahi', 'respiration', 'sleep', 'sleep_time']].round().astype("Int64")
+                detail_out = df_output.to_dict(orient='list')
         
         result_dict["daily_detail"] = detail_out
         result_dict["sleep_cluster"] = sleep_cluster_sorted
@@ -601,9 +630,9 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         self.interval_time = interval_time
 
     def fit(self, sleep_dict,  y=None):
-        sleep_detail_out, sleep_daily_out = sleep_dict["detail_out"], sleep_dict["daily_out"]
+        sleep_detail_out, sleep_daily_out, input_time = sleep_dict["detail_out"], sleep_dict["daily_out"], sleep_dict["input_time"]
         # calculate daily detail
-        daily_detail_dict = self.calc_daily_detail(sleep_detail_out)
+        daily_detail_dict = self.calc_daily_detail(sleep_detail_out, input_time)
         self.detail_out = daily_detail_dict.get("daily_detail")
         # calculate daily summary
         daily_info = self.calc_daily(sleep_daily_out, daily_detail_dict.get("detail_out_1min"))
@@ -613,14 +642,22 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
     def transform(self, sleep_dict, y=None):
         return self.detail_out, self.daily_out
     
-    def calc_daily_detail(self, daily_detail_dict: dict):
+    def calc_daily_detail(self, daily_detail_dict: dict, input_time: list):
         """
         Calculate the daily detail information from the input features.
         Args:
             daily_detail_dict: dict, the input features dict
+            input_time: list, the times for InfluxDB that match the other models
         Returns:
             result_dict: dict, the output daily detail information including 1min interval sleep stage
         """
+        
+        # recalculate interval_time based on the input data (from Shibata-san)
+        self.interval_time = recalculate_interval_time(
+                                                        input_time, 
+                                                        self.interval_time
+                                                        )
+
         # Define the result dict
         result_dict = {}
         detail_out_1min = daily_detail_dict.copy() # The original daily_detail is sampled at 1 min
@@ -638,61 +675,29 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                         }
             
         else:
-        
+            
             # The output of the RNN is 1min
             # Resampling to larger interval (e.g. 1min → 5min)
             sample_interval_RNN = 1
             sampling_interval = self.interval_time
             N = int(sampling_interval/sample_interval_RNN)
             
-            # Use 5-min timestamps for nice output
+            # The final sampling should match the other models
             daily_detail_df = pd.DataFrame(daily_detail_dict)
-
-            freq = '5T'
-            timezone = daily_detail_df['time'].iloc[0].tz
-            start = daily_detail_df['time'].iloc[0]
-            end = daily_detail_df['time'].iloc[-1]
-            start_5min = start.floor(freq)
-            end_5min = end.ceil(freq)
-
-            full_range = pd.date_range(start=start_5min, end=end_5min, freq='1T', tz=timezone)
-            df_full = daily_detail_df.set_index('time').reindex(full_range)
-            df_full.index.name = 'time'
-
-            # Forward + backward fill
-            cols = df_full.columns
-            first_vals = daily_detail_df.iloc[0][cols]
-            last_vals = daily_detail_df.iloc[-1][cols]
-
-            mask_before = df_full.index < start
-            mask_after = df_full.index > end
-
-            df_full.loc[mask_before, cols] = first_vals.values
-            df_full.loc[mask_after, cols] = last_vals.values
-
-            df_formatted = df_full.reset_index()
+            df_ds = daily_detail_df[daily_detail_df['time'].isin(input_time)].reset_index(drop = True)
             
-            # Downsample from 1 to N min
-            # Keep the first of every N elements
-            df_ds = df_formatted.iloc[::N].reset_index(drop = True)
-        
             # If there is a wake, don't ignore it
-            sleep_stages_ds = []
-            for i in range(0, len(df_formatted), N):
-                stages = list(df_formatted['sleep'].iloc[i:i+N])
-                if -1 in stages:
-                    sleep_stages_ds.append(-1) # Wake
-                else:
-                    sleep_stages_ds.append(stages[0]) # First element
-            df_ds['sleep'] = sleep_stages_ds
-        
             sleep_new = []
-            for i in range(0, len(df_formatted['sleep']), N):
-                group = list(df_formatted['sleep'].iloc[i:i+N])
+            for i in range(1, len(df_ds)):
+                group = list(daily_detail_df[(daily_detail_df['time'] >= df_ds['time'].iloc[i-1]) & (daily_detail_df['time'] < df_ds['time'].iloc[i])]['sleep'])[:N]
+                if -1 in group:
+                    df_ds['sleep'].iloc[i-1] = -1
                 if len(group) < N:
                     group += [-1] * (N - len(group))  
                 group = (pd.Series(group).apply(pd.to_numeric, errors="coerce").fillna(-1).astype(int).tolist())
                 sleep_new.append(group)
+            sleep_new +=  [[-1] * N]
+            
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
             df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
             df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
@@ -709,8 +714,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                         }
         
         result_dict["daily_detail"] = detail_out
-        result_dict["detail_out_1min"] = detail_out_1min
-        
+        result_dict["detail_out_1min"] = detail_out_1min            
         return result_dict
     
     def calc_daily(self, sleep_model_daily_data: dict, detail_out_1min: dict):
@@ -722,7 +726,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-
+   
+        if all(len(v) == 0 for v in detail_out_1min.values()): # No data
+            daily_out = sleep_model_daily_data
+            daily_out["light_time"] = daily_out["n1_time"] + daily_out["n2_time"]
+            daily_out["deep_time"] = daily_out["n3_time"]
+            return daily_out
+        
         # calculate daily summary
         daily_out_1min = get_sleep_daily_info_from_one_min_interval_data(detail_out_1min)
         
