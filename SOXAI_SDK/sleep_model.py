@@ -726,7 +726,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-
+   
+        if all(len(v) == 0 for v in detail_out_1min.values()): # No data
+            daily_out = sleep_model_daily_data
+            daily_out["light_time"] = daily_out["n1_time"] + daily_out["n2_time"]
+            daily_out["deep_time"] = daily_out["n3_time"]
+            return daily_out
+        
         # calculate daily summary
         daily_out_1min = get_sleep_daily_info_from_one_min_interval_data(detail_out_1min)
         
