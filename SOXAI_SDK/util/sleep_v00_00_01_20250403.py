@@ -8,6 +8,7 @@ from BaselineRemoval import BaselineRemoval
 import skfuzzy as fuzz
 import torch
 from torch import nn
+from importlib import resources
 
 def next_cycle_fn(last_REM_idx, y_length, trip_length, sample_interval = 5):
     '''Find the farthest possible end index of the current cycle.
@@ -445,8 +446,9 @@ def run_LSTM(df_cluster: pd.DataFrame) -> list:
                                hidden_size=256,
                                num_classes=4).to(device)
 
-    model.load_state_dict(torch.load('SOXAI_SDK/util/1min_model_allfeatures.pth', 
-                                     map_location=device))
+    weights_path = resources.files("SOXAI_SDK.util") / "1min_model_allfeatures.pth"
+    model.load_state_dict(torch.load(weights_path, map_location=device))
+    
     model.eval()  
     
     # Apply model
