@@ -74,7 +74,7 @@ def load_test_data(filename):
     return data
 
 
-def run_health_model_only(preprocessed_data, model_class, interval_time=5):
+def run_health_model_only(preprocessed_data, model_class):
     """
     前処理済みデータから直接HealthModelを実行（単体テスト用）
     Run HealthModel directly from preprocessed data (for unit tests)
@@ -82,12 +82,11 @@ def run_health_model_only(preprocessed_data, model_class, interval_time=5):
     Args:
         preprocessed_data: 前処理済みデータ辞書 / Preprocessed data dictionary
         model_class: HealthModelクラス / HealthModel class
-        interval_time: データ間隔（分） / Data interval in minutes
 
     Returns:
         tuple: (features, daily_info) HealthModelからの出力 / Output from HealthModel
     """
-    health = model_class(interval_time=interval_time)
+    health = model_class()
 
     # 前処理済みデータを直接HealthModelに渡す
     # Pass preprocessed data directly to HealthModel
@@ -350,11 +349,11 @@ class TestHealthModelParameters:
     Verifies that HealthModel works correctly with different parameter settings.
     """
 
-    @pytest.mark.parametrize("data_file, interval_time", [
-        ("preprocessed_data_1min_interval_interpolated.json", 1),
-        ("preprocessed_data_4_interpolated.json", 5),
+    @pytest.mark.parametrize("data_file", [
+        "preprocessed_data_1min_interval_interpolated.json",
+        "preprocessed_data_4_interpolated.json",
     ])
-    def test_interval_time_parameter(self, data_file, interval_time):
+    def test_interval_time_parameter(self, data_file):
         """
         interval_timeパラメータが正しく機能することを確認
         Verify that the interval_time parameter works correctly
@@ -369,7 +368,7 @@ class TestHealthModelParameters:
 
         # 指定されたinterval_timeでHealthModelを実行
         # Execute HealthModel with specified interval_time
-        features, daily_info = run_health_model_only(test_data, HealthModel, interval_time=interval_time)
+        features, daily_info = run_health_model_only(test_data, HealthModel)
 
         # 出力が正常に生成されることを確認
         # Verify that output is generated successfully
@@ -401,8 +400,7 @@ class TestHealthModelParameters:
         # カスタムパラメータでHealthModelを実行
         # Execute HealthModel with custom parameters
         features, daily_info = run_health_model_only(
-            test_data, HealthModel,
-            interval_time=1
+            test_data, HealthModel
         )
 
         # 出力が正常に生成されることを確認
@@ -567,10 +565,10 @@ class TestHealthModel1MinuteData:
     Verifies that 1-minute interval data is processed correctly and all data points are output.
     """
 
-    @pytest.mark.parametrize("data_file, interval_time", [
-        ("preprocessed_data_1min_interval_interpolated.json", 1),
+    @pytest.mark.parametrize("data_file", [
+        ("preprocessed_data_1min_interval_interpolated.json"),
     ])
-    def test_1min_data_all_points_preserved(self, data_file, interval_time):
+    def test_1min_data_all_points_preserved(self, data_file):
         """
         1分データの全ポイントが保持されることを確認
         Verify that all data points are preserved for 1-minute data
@@ -583,7 +581,6 @@ class TestHealthModel1MinuteData:
 
         Args:
             data_file: テストデータファイル名 / Test data filename
-            interval_time: データ間隔（分） / Data interval in minutes
         """
         # 前処理済みテストデータを読み込む
         # Load preprocessed test data
@@ -592,7 +589,7 @@ class TestHealthModel1MinuteData:
 
         # HealthModelを実行
         # Execute HealthModel
-        features, _ = run_health_model_only(test_data, HealthModel, interval_time=interval_time)
+        features, _ = run_health_model_only(test_data, HealthModel)
 
         # 出力データポイント数が入力と一致することを確認
         # Verify output data points match input

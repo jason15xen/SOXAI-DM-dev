@@ -138,6 +138,8 @@ def test_daily_info_data():
     # Normal data.
     # Confirm each model outputs necessary detail keys.
     assert list(data_process(json_data_1, 'feature')['detail'].keys()) == detail_keys['feature']
+    print(f"json_data_1 : {json_data_1}")
+    print(f"result : {data_process(json_data_1, 'activity', user_info)}")
     assert list(data_process(json_data_1, 'activity', user_info)['detail'].keys()) == detail_keys['activity']
     assert list(data_process(json_data_1, 'sleep')['detail'].keys()) == detail_keys['sleep']
 

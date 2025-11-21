@@ -4,6 +4,11 @@ Test code for FeaturesProcess class
 
 このファイルはSOXAI_SDK/preprocessing.py::FeaturesProcessクラスの動作を検証します。
 This file validates the behavior of the FeaturesProcess class in SOXAI_SDK/preprocessing.py.
+
+!!!!!!!!!!!!!!!!!!!
+仕様変更により、is_interpolateパラメータは廃止されました。
+Deleted is_interpolate parameter due to specification changes.
+!!!!!!!!!!!!!!!!!!!
 """
 
 import sys
@@ -264,11 +269,11 @@ class TestFeaturesProcessParameters:
                 assert len(mlc) == 5, \
                     f"act_mlc[{i}] length should be 5, got {len(mlc)}: {mlc}"
 
-    @pytest.mark.parametrize("data_file, is_interpolate, expected_invalid_points", [
-        ("data_interpolate_test.json", True, 3),   # 最初の3ポイント(0-2)が充電中 / First 3 points (0-2) are charging
-        ("data_interpolate_test.json", False, 3),  # 最初の3ポイント(0-2)が充電中 / First 3 points (0-2) are charging
+    @pytest.mark.parametrize("data_file, expected_invalid_points", [
+        ("data_interpolate_test.json", 3),   # 最初の3ポイント(0-2)が充電中 / First 3 points (0-2) are charging
+        ("data_interpolate_test.json", 3),  # 最初の3ポイント(0-2)が充電中 / First 3 points (0-2) are charging
     ])
-    def test_interpolate_parameter(self, data_file, is_interpolate, expected_invalid_points):
+    def test_interpolate_parameter(self, data_file, expected_invalid_points):
         """
         is_interpolateパラメータが正しく機能することを確認
         Verify that the is_interpolate parameter works correctly
@@ -404,7 +409,7 @@ class TestFeaturesProcessParameters:
 
         # 指定されたis_interpolateでFeaturesProcessを実行
         # Execute FeaturesProcess with specified is_interpolate
-        processor = FeaturesProcess(is_interpolate=is_interpolate)
+        processor = FeaturesProcess()
         result = processor.fit_transform(test_data)
 
         # 検証対象のキー（補間対象）
@@ -432,9 +437,9 @@ class TestFeaturesProcessParameters:
         # Verify with/without interpolation behavior
         # 入力データのパターン: hr=[0, 60, 0, 65, 0, 70, 0, 75, 0, 80, 0, 85, 0, 90, 0]
         # Input data pattern: hr=[0, 60, 0, 65, 0, 70, 0, 75, 0, 80, 0, 85, 0, 90, 0]
-        self._verify_interpolation_behavior(test_data, result, is_interpolate, expected_invalid_points)
+        self._verify_interpolation_behavior(test_data, result, expected_invalid_points)
 
-    def _verify_interpolation_behavior(self, test_data, result, is_interpolate, expected_invalid_points):
+    def _verify_interpolation_behavior(self, test_data, result, expected_invalid_points):
         """
         補間の有無による動作の違いを検証するヘルパーメソッド
         Helper method to verify behavior differences with/without interpolation
@@ -442,7 +447,6 @@ class TestFeaturesProcessParameters:
         Args:
             test_data: 入力テストデータ / Input test data
             result: FeaturesProcessの出力 / FeaturesProcess output
-            is_interpolate: 補間フラグ / Interpolation flag
             expected_invalid_points: 期待される無効データポイント数 / Expected number of invalid data points
         """
         # hrの元データ（valid_latency後の有効範囲のみ）
@@ -455,53 +459,34 @@ class TestFeaturesProcessParameters:
         input_zeros = sum(1 for v in input_hr_valid if v == 0)
         assert input_zeros > 0, "Input data should contain zeros for interpolation test"
 
-        if is_interpolate:
-            # 補間ありの場合: 欠損値(0)が補間により埋められることを確認
-            # With interpolation: verify that missing values (0) are filled by interpolation
-            # 出力に0以外の値が連続して現れる（補間により埋まった証拠）
-            # Output should have consecutive non-zero values (evidence of interpolation)
-            output_zeros = sum(1 for v in output_hr_valid if v == 0)
-            assert output_zeros < input_zeros, \
-                f"With interpolation, output should have fewer zeros than input. " \
-                f"Input zeros: {input_zeros}, Output zeros: {output_zeros}"
+        # 補間ありの場合: 欠損値(0)が補間により埋められることを確認
+        # With interpolation: verify that missing values (0) are filled by interpolation
+        # 出力に0以外の値が連続して現れる（補間により埋まった証拠）
+        # Output should have consecutive non-zero values (evidence of interpolation)
+        output_zeros = sum(1 for v in output_hr_valid if v == 0)
+        assert output_zeros < input_zeros, \
+            f"With interpolation, output should have fewer zeros than input. " \
+            f"Input zeros: {input_zeros}, Output zeros: {output_zeros}"
 
-            # 補間により値が滑らかに変化する（連続する値の差が小さい）
-            # With interpolation, values change smoothly (small differences between consecutive values)
-            non_zero_values = [v for v in output_hr_valid if v != 0]
-            if len(non_zero_values) > 1:
-                differences = [abs(non_zero_values[i+1] - non_zero_values[i])
-                             for i in range(len(non_zero_values)-1)]
-                max_diff = max(differences)
-                # 補間により値が滑らかに変化するため、最大差分が小さくなることを期待
-                # このテストデータ（data_interpolate_test.json）では、hrが5分ごとに5ずつ増加
-                # (60, 65, 70, 75, 80, 85, 90)のパターンなので、補間後は差分が10未満になる
-                # 注：この閾値はテストデータの特性に依存しており、補間の直接的な検証ではない
-                #
-                # Expect small maximum difference due to smooth interpolation
-                # In this test data (data_interpolate_test.json), hr increases by 5 every 5 minutes
-                # (60, 65, 70, 75, 80, 85, 90) pattern, so after interpolation differences should be < 10
-                # Note: This threshold depends on test data characteristics and is not a direct verification of interpolation
-                assert max_diff < 10.0, \
-                    f"With interpolation, max consecutive difference should be small, got {max_diff}"
-        else:
-            # 補間なしの場合: smooth関数のウィンドウ処理により0が残る
-            # Without interpolation: zeros remain due to smooth function window processing
-            # ただし、ウィンドウ内の有効値が取得されるため、一部の0は埋まる可能性がある
-            # However, some zeros may be filled as valid values in window are retrieved
-
-            # 補間なしでも、smooth関数により同じ値が続く箇所があることを確認
-            # Without interpolation, verify that some consecutive identical values exist due to smooth function
-            non_zero_values = [v for v in output_hr_valid if v != 0]
-            if len(non_zero_values) > 1:
-                # 連続する同じ値のペアを探す
-                # Find pairs of consecutive identical values
-                same_value_pairs = sum(1 for i in range(len(non_zero_values)-1)
-                                     if abs(non_zero_values[i+1] - non_zero_values[i]) < 0.001)
-                # 補間なしの場合、smooth関数により同じ値が続く箇所がある
-                # Without interpolation, smooth function causes some consecutive identical values
-                assert same_value_pairs > 0, \
-                    f"Without interpolation, should have some repeated values, got {same_value_pairs} pairs"
-
+        # 補間により値が滑らかに変化する（連続する値の差が小さい）
+        # With interpolation, values change smoothly (small differences between consecutive values)
+        non_zero_values = [v for v in output_hr_valid if v != 0]
+        if len(non_zero_values) > 1:
+            differences = [abs(non_zero_values[i+1] - non_zero_values[i])
+                            for i in range(len(non_zero_values)-1)]
+            max_diff = max(differences)
+            # 補間により値が滑らかに変化するため、最大差分が小さくなることを期待
+            # このテストデータ（data_interpolate_test.json）では、hrが5分ごとに5ずつ増加
+            # (60, 65, 70, 75, 80, 85, 90)のパターンなので、補間後は差分が10未満になる
+            # 注：この閾値はテストデータの特性に依存しており、補間の直接的な検証ではない
+            #
+            # Expect small maximum difference due to smooth interpolation
+            # In this test data (data_interpolate_test.json), hr increases by 5 every 5 minutes
+            # (60, 65, 70, 75, 80, 85, 90) pattern, so after interpolation differences should be < 10
+            # Note: This threshold depends on test data characteristics and is not a direct verification of interpolation
+            assert max_diff < 10.0, \
+                f"With interpolation, max consecutive difference should be small, got {max_diff}"
+        
     @pytest.mark.parametrize("data_file", [
         "data_1.json",
     ])
@@ -529,7 +514,6 @@ class TestFeaturesProcessParameters:
             smooth_window=5,
             valid_latency=20,
             HR_calibration=1.0,
-            is_interpolate=False,
             interval_time=1
         )
         result = processor.fit_transform(test_data)

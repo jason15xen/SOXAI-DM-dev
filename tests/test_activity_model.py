@@ -52,7 +52,7 @@ def load_test_data(filename):
 
     return data
 
-def run_activity_model_only(preprocessed_data, user_info=None, interval_time=5):
+def run_activity_model_only(preprocessed_data, user_info=None):
     """
     前処理済みデータから直接ActivityModelを実行（単体テスト用）
     Run ActivityModel directly from preprocessed data (for unit tests)
@@ -60,12 +60,11 @@ def run_activity_model_only(preprocessed_data, user_info=None, interval_time=5):
     Args:
         preprocessed_data: 前処理済みデータ辞書 / Preprocessed data dictionary
         user_info: ユーザー情報 / User info dict
-        interval_time: データ間隔（分） / Data interval in minutes
 
     Returns:
         tuple: (features, daily_info, categories) ActivityModelからの出力 / Output from ActivityModel
     """
-    model = ActivityModel(user_info=user_info, interval_time=interval_time)
+    model = ActivityModel(user_info=user_info)
     model.fit(preprocessed_data)
     features, daily_info, categories = model.transform(preprocessed_data)
     return features, daily_info, categories
@@ -148,13 +147,13 @@ class TestActivityModelParameters:
     Verifies that ActivityModel works correctly with different parameter settings.
     """
 
-    @pytest.mark.parametrize("data_file, interval_time", [
-        ("preprocessed_activity_data_1.json", 5),
-        ("preprocessed_activity_data_2.json", 1),
+    @pytest.mark.parametrize("data_file", [
+        ("preprocessed_activity_data_1.json"),
+        ("preprocessed_activity_data_2.json"),
     ])
-    def test_interval_time_parameter(self, data_file, interval_time):
+    def test_interval_time_parameter(self, data_file):
         test_data = load_test_data(data_file)
-        features, daily_info, categories = run_activity_model_only(test_data, interval_time=interval_time)
+        features, daily_info, categories = run_activity_model_only(test_data)
         assert features is not None
         assert daily_info is not None
         assert categories is not None

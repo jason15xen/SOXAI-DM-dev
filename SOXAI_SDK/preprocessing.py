@@ -81,12 +81,11 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, is_interpolate=True, interval_time=5):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, interval_time=5):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
         self.HR_calibration = HR_calibration
         self.features_processed_dict = None
-        self.is_interpolate = is_interpolate
         self.interval_time = interval_time
 
     def fit(self, features_ring_dict0):
@@ -158,16 +157,13 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         # 1. First stage process, getting features from the raw ring-data, processed
         act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
 
-        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window, self.is_interpolate)
-        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window, self.is_interpolate)
-        r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
+        hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
+        hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
+        r_mean, r_max, r_min = smooth(time, r, self.smooth_window)
         # calculate spo2
         spo2 = {}
         for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_min', 'spo2_max']):
-            spo2[label] = get_Spo2(r, generation_code, fw_data_version)
-        if self.is_interpolate:
-            for label in ['spo2_mean', 'spo2_max', 'spo2_min']:
-                spo2[label] = self.interpolate_apo2(spo2[label])
+            spo2[label] = self.interpolate_apo2(get_Spo2(r, generation_code, fw_data_version))
         spo2['spo2_max'] = [spo2['spo2_max'][i] if spo2['spo2_max'][i]>= spo2['spo2_min'][i] else spo2['spo2_min'][i] for i in range(len(spo2['spo2_max']))] # temp solution from Jiabin
         # lf_hf_mean
         if "lf_hf" in features_ring_dict.keys():
@@ -268,17 +264,14 @@ def recalculate_interval_time(time_data, interval_time):
 
 
 # this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
-def smooth(time, data, window_time=10, is_interpolate=True):
+def smooth(time, data, window_time=10):
     data_mean = []
     data_max = []
     data_min = []
     
     data_df = pd.DataFrame({'time':time, 'data': data})
-    if is_interpolate:
-        data_df['data'] = data_df['data'].replace(0, np.nan)
-        data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
-    else:
-        data_df['data'] = data_df['data'].replace(np.nan, 0)
+    data_df['data'] = data_df['data'].replace(0, np.nan)
+    data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
 
     data = data_df['data'].tolist()
 
