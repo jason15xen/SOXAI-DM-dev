@@ -465,7 +465,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_output.loc[df_output['stages'] == -1, ['hr_mean', 'hrv_mean']] = np.nan # Do not output a HR or HRV in wake state
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
                                        "respiration", "ahi", "sleep", "sleep_time"]
-                
+                df_output[['ahi', 'respiration', 'sleep', 'sleep_time']] = df_output[['ahi', 'respiration', 'sleep', 'sleep_time']].round().astype("Int64")
                 detail_out = df_output.to_dict(orient='list')
                 
                 if -1 in list(df_output["ahi"]):
@@ -691,8 +691,12 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                 group = list(df_formatted['sleep'].iloc[i:i+N])
                 if len(group) < N:
                     group += [-1] * (N - len(group))  
+                group = (pd.Series(group).apply(pd.to_numeric, errors="coerce").fillna(-1).astype(int).tolist())
                 sleep_new.append(group)
-        
+            df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
+            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
+            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
+            
             detail_out_N = df_ds.to_dict(orient='list')
             detail_out = {
                             "time": detail_out_N["time"],
