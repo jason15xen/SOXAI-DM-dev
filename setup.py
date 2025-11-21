@@ -13,7 +13,12 @@ def _requires_from_file(filename):
 
 setuptools.setup(
     name="SOXAI_SDK",
-    version="0.4.0",
+    version="0.4.3",
     install_requires=_requires_from_file('requirements.txt'),
     packages=["SOXAI_SDK", "SOXAI_SDK.util"],
+    include_package_data=True,                 # 继续保留
+    package_data={
+        # Package data files to include
+        "SOXAI_SDK.util": ["*.pth"],
+    },
 )

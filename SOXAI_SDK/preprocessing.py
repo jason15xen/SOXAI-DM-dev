@@ -145,7 +145,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
         act_mlc = remove_invalid(act_mlc)
-        ahi = remove_invalid(ahi)
+        ahi = [orig if orig == -1 else new for orig, new in zip(ahi, remove_invalid([0 if x == -1 else x for x in ahi]))] # don't overwrite -1
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
@@ -163,7 +163,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         r_mean, r_max, r_min = smooth(time, r, self.smooth_window, self.is_interpolate)
         # calculate spo2
         spo2 = {}
-        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_max', 'spo2_min']):
+        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_min', 'spo2_max']):
             spo2[label] = get_Spo2(r, generation_code, fw_data_version)
         if self.is_interpolate:
             for label in ['spo2_mean', 'spo2_max', 'spo2_min']:

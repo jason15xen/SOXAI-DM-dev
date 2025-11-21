@@ -306,6 +306,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 - max_ahi
         """
         result_dict = {}
+        SPO2_features_output = []
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
@@ -388,7 +389,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     else:
                         nap_end_time_trip = df_sleep['time'].iloc[nap_end_index]
 
-                    df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] <= nap_end_time_trip)]
+                    df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] < nap_end_time_trip)]
                     nap_total_time = sum(df_nap[sleep_column])
                     nap_data.append( {"nap_time": nap_total_time,
                                        "nap_start_time": nap_start_time_trip,
@@ -475,14 +476,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 # For user plot: add wake if no wake data at start:
                 if df_output['stages'].iloc[0] != -1:
-                   add_df = df_output.iloc[:1, :].reset_index(drop = True)
-                   add_df['time'].iloc[0] -= pd.to_timedelta(sample_interval_RNN, 'min')
-                   add_df['stages'].iloc[0] = -1
-                   add_df['sleep'].iloc[0] = 0
-                   if 'sleep_seq' in add_df.columns:
-                       add_df['sleep_seq'].iloc[0] = 0
-                   add_df['actigraph'].iloc[0] = latency_zc_th * 3
-                   df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
+                    add_df = df_output.iloc[:1, :].reset_index(drop = True)
+                    add_df['time'].iloc[0] -= pd.to_timedelta(sample_interval_RNN, 'min')
+                    add_df['stages'].iloc[0] = -1
+                    add_df['sleep'].iloc[0] = 0
+                    if 'sleep_seq' in add_df.columns:
+                        add_df['sleep_seq'].iloc[0] = 0
+                    add_df['actigraph'].iloc[0] = latency_zc_th * 3
+                    df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
 
                 # (C) Prepare output
                 SPO2_features_output = list(df_output['spo2_mean'])
@@ -493,8 +494,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
                                        "respiration", "ahi", "sleep", "sleep_time"]
                 
-                detail_out = df_output.to_dict(orient='list')
-                
                 if -1 in list(df_output["ahi"]):
                     # contain invalid AHI (switch off) data during sleep
                     ahi_max = -1
@@ -503,6 +502,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     total_sleep_time_exclude_awake = len(df_sleep_only) * sample_interval_RNN
                     ahi_ratio = np.nansum(df_sleep_only["ahi"]) * 10 / (total_sleep_time_exclude_awake * 60)
                     ahi_max = ratio_ahi_converter(ahi_ratio)
+                
+                df_output[['ahi', 'respiration', 'sleep', 'sleep_time']] = df_output[['ahi', 'respiration', 'sleep', 'sleep_time']].round().astype("Int64")
+                detail_out = df_output.to_dict(orient='list')
         
         result_dict["daily_detail"] = detail_out
         result_dict["sleep_cluster"] = sleep_cluster_sorted
@@ -521,7 +523,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         Returns:
             daily_out: dict, the output daily summary information
         """
-        from .common import take_nonzero_nanmean_float, take_nonzero_min, take_nonzero_max
+        from .common import take_nonzero_nanmean_float, take_nonzero_nanmin, take_nonzero_nanmax
         # Define the calculation function
         take_nonzeronan_mean = lambda x: (
             0 if len(valid := np.array(x)[(np.array(x) != 0) & (~pd.isna(x))]) == 0 
@@ -582,14 +584,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "sleep_score": 0,
                     "nap_time": nap_total_time,
                     "hr_mean": take_nonzeronan_mean(daily_detail.get("hr_mean", [])),
-                    "hr_min": take_nonzero_min(daily_detail.get("hr_mean", [])),
+                    "hr_min": take_nonzero_nanmin(daily_detail.get("hr_mean", [])),
                     "hrv_mean": take_nonzeronan_mean(daily_detail.get("hrv_mean", [])),
                     "respiration_rate": take_nonzero_nanmean_float(daily_detail.get("respiration", [])),
                     "ahi_max": max_ahi,
                     "sleep_latency": latency,
                     "spo2_mean": take_nonzeronan_mean(spo2_data_list),
-                    "spo2_min": take_nonzero_min(spo2_data_list),
-                    "spo2_max": take_nonzero_max(spo2_data_list),
+                    "spo2_min": take_nonzero_nanmin(spo2_data_list),
+                    "spo2_max": take_nonzero_nanmax(spo2_data_list),
                 }
         else:
             daily_out = {
@@ -692,8 +694,13 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                     df_ds['sleep'].iloc[i-1] = -1
                 if len(group) < N:
                     group += [-1] * (N - len(group))  
+                group = (pd.Series(group).apply(pd.to_numeric, errors="coerce").fillna(-1).astype(int).tolist())
                 sleep_new.append(group)
             sleep_new +=  [[-1] * N]
+            
+            df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
+            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
+            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
             
             detail_out_N = df_ds.to_dict(orient='list')
             detail_out = {

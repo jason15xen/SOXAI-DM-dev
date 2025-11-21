@@ -181,9 +181,9 @@ def test_readiness_score(test_case_file):
         today = daily_df_today['_time'].iloc[row]
         
         # (1) RHR contributor
-        RHR_avg = daily_df_30days['weighted_mean_sleep_hr_mean'].iloc[row]
-        RHR_std = daily_df_30days['weighted_std_sleep_hr_mean'].iloc[row]
-        RHR_last = daily_df_today['sleep_hr_mean'].iloc[row]
+        RHR_avg = daily_df_30days['weighted_mean_sleep_hr_min'].iloc[row]
+        RHR_std = daily_df_30days['weighted_std_sleep_hr_min'].iloc[row]
+        RHR_last = daily_df_today['sleep_hr_min'].iloc[row]
         RHR_score = RHR_score_fn(RHR_avg, RHR_last, RHR_std)
 
         # (2) HRV Balance Contributor
@@ -263,7 +263,7 @@ def test_readiness_score(test_case_file):
         for record in final_scores
     ]
     
-    print(actual_results)
+    #print(actual_results)
     # Compare the results
     print(f"Running: {description}")
     compare_results(expected_results, actual_results)
