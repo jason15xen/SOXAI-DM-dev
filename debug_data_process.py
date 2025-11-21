@@ -26,7 +26,8 @@ INPUT_CONFIG_FILE = [
     # "debug_config_feature_model_5min_no_interpolate.json",
     # "debug_config_health_model_5min_no_interpolate.json",
     # "debug_config_sleep_model_5min_no_interpolate.json",
-    "issue_data.json"
+    # "issue_data.json",
+    "test_1.json"
 ]
 
 input_interval_time = 5
@@ -35,6 +36,13 @@ process_type = 'sleep'
 def execute_data_process(config_path):
     with open(config_path, 'r') as f:
         config = json.load(f)
+
+    # ring_data_dict内の "nan" 文字列を np.nan に置換
+    for key, value_list in config['ring_data_dict'].items():
+        # リスト内の各要素をチェックし、"nan" であれば np.nan に、そうでなければ元の値を使用
+        new_list = [np.nan if item == "nan" else item for item in value_list]
+        config['ring_data_dict'][key] = new_list
+
     result = common.data_process(
         ring_data_dict=config['ring_data_dict'],
         process_type=process_type,
