@@ -448,14 +448,14 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 # For user plot: add wake if no wake data at start:
                 if df_output['stages'].iloc[0] != -1:
-                   add_df = df_output.iloc[:1, :].reset_index(drop = True)
-                   add_df['time'].iloc[0] -= pd.to_timedelta(sample_interval_RNN, 'min')
-                   add_df['stages'].iloc[0] = -1
-                   add_df['sleep'].iloc[0] = 0
-                   if 'sleep_seq' in add_df.columns:
-                       add_df['sleep_seq'].iloc[0] = 0
-                   add_df['actigraph'].iloc[0] = latency_zc_th * 3
-                   df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
+                    add_df = df_output.iloc[:1, :].reset_index(drop = True)
+                    add_df['time'].iloc[0] -= pd.to_timedelta(sample_interval_RNN, 'min')
+                    add_df['stages'].iloc[0] = -1
+                    add_df['sleep'].iloc[0] = 0
+                    if 'sleep_seq' in add_df.columns:
+                        add_df['sleep_seq'].iloc[0] = 0
+                    add_df['actigraph'].iloc[0] = latency_zc_th * 3
+                    df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
 
                 # (C) Prepare output
                 SPO2_features_output = list(df_output['spo2_mean'])
