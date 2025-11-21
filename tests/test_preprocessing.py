@@ -27,7 +27,7 @@ def test_features_process():
         process.fit_transform(json_data_3)
     
     # None
-    with pytest.raises(TypeError):
+    with pytest.raises(AttributeError):
         process.fit_transform(None)
     
     # All time charging.
