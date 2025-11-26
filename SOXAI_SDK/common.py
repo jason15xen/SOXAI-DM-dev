@@ -6,6 +6,80 @@ from sklearn.pipeline import Pipeline
 from sklearn import set_config
 from sklearn.utils import estimator_html_repr
 
+# InfluxDBのカラム名とPython内部で使用するカラム名のマッピング定数
+# Constants for mapping between InfluxDB column names and Python internal column names
+INFLUX_DB_FEATURES = [
+    "_time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+]
+
+PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+]
+
+# Firestore/非InfluxDB用のカラム名マッピング
+# Column name mapping for Firestore/non-InfluxDB
+FIRESTORE_DB_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+]
+
+FIRESTORE_PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+]
+
 detail_keys_dict = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max',
                 'spo2_min',
@@ -261,17 +335,14 @@ def rename_df_column(df, select_features, output_feature_names):
     )
 
 
-def convert_to_ML_feature(db_features, influx_db=False):
-    ring_raw_data = pd.DataFrame(db_features)
+def convert_to_ML_feature(db_features_dict, influx_db=False):
+    ring_raw_data = pd.DataFrame(db_features_dict)
     if influx_db:
-        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
+        db_features = INFLUX_DB_FEATURES
+        python_features = PYTHON_FEATURES
     else:
-        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
+        db_features = FIRESTORE_DB_FEATURES
+        python_features = FIRESTORE_PYTHON_FEATURES
     ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
     return ring_raw_data.to_dict('list')
 
