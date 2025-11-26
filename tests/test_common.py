@@ -5,10 +5,10 @@ from SOXAI_SDK import convert_to_ML_feature, rename_df_column
 
 
 class TestConvertToMLFeature:
-    """convert_to_ML_featureのテスト"""
+    """Test for convert_to_ML_feature / convert_to_ML_featureのテスト"""
 
     def get_sample_influx_data_complete(self):
-        """全カラムが揃っているサンプルデータ"""
+        """Sample data with all columns / 全カラムが揃っているサンプルデータ"""
         return {
             "_time": [1704067200, 1704067260, 1704067320],
             "hr": [70, 72, 75],
@@ -30,29 +30,29 @@ class TestConvertToMLFeature:
         }
 
     def test_convert_to_ml_feature_influx_complete_data(self):
-        """influx_db=True: 全カラムが揃っている場合"""
+        """influx_db=True: When all columns are present / 全カラムが揃っている場合"""
         input_data = self.get_sample_influx_data_complete()
         result = convert_to_ML_feature(input_data, influx_db=True)
 
-        # 期待されるカラム
+        # Expected columns / 期待されるカラム
         expected_columns = [
             "time", "hr", "hrv", "r", "dc", "zc", "steps", "actI",
             "T", "sleep_f", "wearing", "chg", "lf_hf",
             "act_mlc", "respirate_rate", "ahi", "ppg_config_0",
         ]
 
-        # 全カラムが存在する
+        # All columns exist / 全カラムが存在する
         for col in expected_columns:
             assert col in result, f"Column {col} not found in result"
 
-        # 値が正しく変換されている
+        # Values are correctly converted / 値が正しく変換されている
         assert result["time"] == input_data["_time"]
         assert result["actI"] == input_data["acti"]
         assert result["T"] == input_data["temperature"]
         assert result["wearing"] == input_data["wearing_f"]
 
     def test_convert_to_ml_feature_non_influx_complete_data(self):
-        """influx_db=False: 全カラムが揃っている場合"""
+        """influx_db=False: When all columns are present / 全カラムが揃っている場合"""
         input_data = {
             "time": [1704067200, 1704067260, 1704067320],
             "hr": [70, 72, 75],
@@ -69,27 +69,29 @@ class TestConvertToMLFeature:
         }
         result = convert_to_ML_feature(input_data, influx_db=False)
 
-        # 期待されるカラム
+        # Expected columns / 期待されるカラム
         expected_columns = [
             "time", "hr", "hrv", "r", "dc", "zc", "steps", "actI",
             "T", "sleep_f", "wearing", "chg",
         ]
 
-        # 全カラムが存在する
+        # All columns exist / 全カラムが存在する
         for col in expected_columns:
             assert col in result, f"Column {col} not found in result"
 
-        # 値が正しく変換されている
+        # Values are correctly converted / 値が正しく変換されている
         assert result["actI"] == input_data["acti"]
         assert result["T"] == input_data["temperature"]
         assert result["wearing"] == input_data["wearing_f"]
 
 
 class TestRenameDfColumn:
-    """rename_df_columnのテスト（リファクタリング後に追加される関数）"""
+    """Test for rename_df_column (function added after refactoring)
+    rename_df_columnのテスト（リファクタリング後に追加される関数）
+    """
 
     def test_rename_df_column_basic(self):
-        """基本的なカラム名変換"""
+        """Basic column name conversion / 基本的なカラム名変換"""
         df = pd.DataFrame({
             "_time": [1, 2, 3],
             "hr": [60, 70, 80],
@@ -105,7 +107,7 @@ class TestRenameDfColumn:
         assert result["heart_rate"].tolist() == [60, 70, 80]
 
     def test_rename_df_column_with_missing_columns(self):
-        """欠けているカラムがある場合、NaNで埋める"""
+        """Fill missing columns with NaN / 欠けているカラムがある場合、NaNで埋める"""
         df = pd.DataFrame({
             "_time": [1, 2, 3],
             "hr": [60, 70, 80],
@@ -122,7 +124,7 @@ class TestRenameDfColumn:
         assert all(pd.isna(result["heart_rate_variability"]))
 
     def test_rename_df_column_batch_processing_features(self):
-        """batch_processingで使用される実際のカラム変換"""
+        """Actual column conversion used in batch_processing / batch_processingで使用される実際のカラム変換"""
         db_features = [
             "_time", "hr", "hrv", "r", "dc", "zc", "steps", "acti",
             "temperature", "sleep_f", "wearing_f", "chg", "lf_hf",
@@ -162,7 +164,7 @@ class TestRenameDfColumn:
         assert result["wearing"].tolist() == [1]
 
     def test_rename_df_column_with_missing_influx_columns(self):
-        """InfluxDBから一部カラムが欠けている場合"""
+        """When some columns are missing from InfluxDB / InfluxDBから一部カラムが欠けている場合"""
         db_features = [
             "_time", "hr", "hrv", "r", "dc", "zc", "steps", "acti",
             "temperature", "sleep_f", "wearing_f", "chg", "lf_hf",
@@ -174,7 +176,7 @@ class TestRenameDfColumn:
             "act_mlc", "ahi", "respirate_rate", "ppg_config_0",
         ]
 
-        # 一部カラムが欠けているデータ
+        # Data with some columns missing / 一部カラムが欠けているデータ
         df = pd.DataFrame({
             "_time": [1704067200],
             "hr": [70],
@@ -202,10 +204,12 @@ class TestRenameDfColumn:
 
 
 class TestConvertToMLFeatureWithMissingColumns:
-    """convert_to_ML_featureの欠けているカラム対応テスト（リファクタリング後）"""
+    """Test for convert_to_ML_feature with missing columns (after refactoring)
+    convert_to_ML_featureの欠けているカラム対応テスト（リファクタリング後）
+    """
 
     def test_convert_to_ml_feature_influx_missing_columns(self):
-        """influx_db=True: 一部カラムが欠けている場合もエラーにならない"""
+        """influx_db=True: No error even when some columns are missing / 一部カラムが欠けている場合もエラーにならない"""
         input_data = {
             "_time": [1704067200, 1704067260, 1704067320],
             "hr": [70, 72, 75],
@@ -225,7 +229,7 @@ class TestConvertToMLFeatureWithMissingColumns:
         }
         result = convert_to_ML_feature(input_data, influx_db=True)
 
-        # 欠けていたカラムがNaNで埋められている
+        # Missing columns are filled with NaN / 欠けていたカラムがNaNで埋められている
         assert "ahi" in result
         assert "respirate_rate" in result
         assert "ppg_config_0" in result
@@ -233,12 +237,12 @@ class TestConvertToMLFeatureWithMissingColumns:
         assert all(pd.isna(result["respirate_rate"]))
         assert all(pd.isna(result["ppg_config_0"]))
 
-        # 他のカラムは正しく変換されている
+        # Other columns are correctly converted / 他のカラムは正しく変換されている
         assert result["actI"] == input_data["acti"]
         assert result["T"] == input_data["temperature"]
 
     def test_convert_to_ml_feature_non_influx_missing_columns(self):
-        """influx_db=False: 一部カラムが欠けている場合もエラーにならない"""
+        """influx_db=False: No error even when some columns are missing / 一部カラムが欠けている場合もエラーにならない"""
         input_data = {
             "time": [1704067200, 1704067260, 1704067320],
             "hr": [70, 72, 75],
@@ -255,11 +259,11 @@ class TestConvertToMLFeatureWithMissingColumns:
         }
         result = convert_to_ML_feature(input_data, influx_db=False)
 
-        # 欠けていたカラムがNaNで埋められている
+        # Missing columns are filled with NaN / 欠けていたカラムがNaNで埋められている
         assert "zc" in result
         assert all(pd.isna(result["zc"]))
 
-        # 他のカラムは正しく変換されている
+        # Other columns are correctly converted / 他のカラムは正しく変換されている
         assert result["time"] == input_data["time"]
         assert result["actI"] == input_data["acti"]
         assert result["T"] == input_data["temperature"]
