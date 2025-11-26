@@ -240,6 +240,27 @@ def data_process(
         return return_dict
 
 
+def rename_df_column(df, select_features, output_feature_names):
+    """DataFrameのカラム名を変換する。欠けているカラムはNaNで埋める。
+    Rename DataFrame columns. Missing columns are filled with NaN.
+
+    Args:
+        df: pandas DataFrame
+        select_features: 選択するカラム名のリスト / List of column names to select
+        output_feature_names: 変換後のカラム名のリスト / List of output column names
+
+    Returns:
+        カラム名が変換されたDataFrame / DataFrame with renamed columns
+    """
+    working_df = df.copy()
+    for feature in select_features:
+        if feature not in working_df.columns:
+            working_df[feature] = np.nan
+    return working_df[select_features].rename(
+        columns=dict(zip(select_features, output_feature_names))
+    )
+
+
 def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
@@ -251,8 +272,6 @@ def convert_to_ML_feature(db_features, influx_db=False):
         db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
                        'chg']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
-    rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
-        columns=dict(zip(select_features, output_feature_names)))
     ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
     return ring_raw_data.to_dict('list')
 
