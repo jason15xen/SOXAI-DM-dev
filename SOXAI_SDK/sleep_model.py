@@ -117,6 +117,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         # Case 3: Split features evenly across timestamps
         if 'zc_seq' in df_ffill.columns:
             df_ffill['actigraph'] = self.list_fill(df_ffill['zc_seq'])
+            df_ffill['actigraph'] = self.fill_nan_blocks(df_ffill['actigraph'].to_numpy(dtype=float), self.even_split_fill).astype(int)
         elif 'actigraph' in df_ffill.columns:
             df_ffill['actigraph'] = self.fill_nan_blocks(df_ffill['actigraph'].to_numpy(dtype=float), self.even_split_fill).astype(int)
 
@@ -425,7 +426,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
                 # (A) Format end of sleep trip
                 # Trim data until the end of sleep trip
-                sleep_end = min(sleep_out_trip[1] + 2, len(df_output))
+                sleep_end = min(sleep_out_trip[1] + 1 + max_sample_interval, len(df_output))
                 df_output = df_output.iloc[0:sleep_end, :]
                 
                 # For user plot: add wake if no wake data at end:
@@ -442,7 +443,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 # Trim wake if excess wake data at end (max 30 min)
                 if len(df_output[df_output['stages'] != -1]): # There is sleep
                     last_sleep_idx = df_output[df_output['stages'] != -1].index[-1] # Last sleep
-                    while len(df_output) - last_sleep_idx > 5/sample_interval_RNN:
+                    while len(df_output) - last_sleep_idx > (max_sample_interval+1)/sample_interval_RNN:
                         df_output = df_output.iloc[:-1, :] 
                         
                 # (B) Format start of sleep trip
@@ -472,6 +473,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 # Round lights off for the user plot
                 # Trim start according to latency
                 lights_off = df_output['time'].iloc[sleep_start] - pd.to_timedelta(math.ceil(latency/sample_interval_RNN)*sample_interval_RNN, 'min')
+                lights_off = lights_off.floor(f"{max_sample_interval}min")
                 df_output = df_output[df_output['time'] >= lights_off].reset_index(drop = True)
 
                 # For user plot: add wake if no wake data at start:
@@ -696,7 +698,14 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                     group += [-1] * (N - len(group))  
                 group = (pd.Series(group).apply(pd.to_numeric, errors="coerce").fillna(-1).astype(int).tolist())
                 sleep_new.append(group)
-            sleep_new +=  [[-1] * N]
+            # In case sleep is last group:
+            start = df_ds['time'].iloc[-1]
+            last_group = daily_detail_df.loc[daily_detail_df['time'] >= start, 'sleep'].tolist()[:N]
+            if -1 in last_group:
+                df_ds.loc[len(df_ds)-1, 'sleep'] = -1
+            if len(last_group) < N:
+                last_group += [-1] * (N - len(last_group))
+            sleep_new.append(last_group)
             
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
             df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})

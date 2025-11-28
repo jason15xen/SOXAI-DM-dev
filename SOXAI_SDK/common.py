@@ -244,9 +244,9 @@ def convert_to_ML_feature(db_features, influx_db=False):
     ring_raw_data = pd.DataFrame(db_features)
     if influx_db:
         db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
+                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
         python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0']
+                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
     else:
         db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
                        'chg']

@@ -117,7 +117,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
-        sleep_seq = features_ring_dict.get('sleep_seq', None)
+        sleep_seq = None if fw_data_version < 29 else features_ring_dict.get('sleep_seq', None)
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
