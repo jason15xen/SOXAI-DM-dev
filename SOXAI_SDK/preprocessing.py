@@ -102,7 +102,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             time = [pd.to_datetime(k) for k in time0]
         else:
             time = time0
-        fw_version = features_ring_dict.get('FW_version', [1000])[0]
+        fw_version_raw = features_ring_dict.get('FW_version', [1000])[0]
+        fw_version = fw_version_raw if isinstance(fw_version_raw, (int, float)) and pd.notna(fw_version_raw) else 1000
         generation_code = int((fw_version/1000)%10)
         fw_data_version = int(fw_version%1000)
         if generation_code == 2:
@@ -117,7 +118,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
-        sleep_seq = features_ring_dict.get('sleep_seq', None)
+        sleep_seq = None if fw_data_version < 29 else features_ring_dict.get('sleep_seq', None)
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
