@@ -26,6 +26,8 @@ INFLUX_DB_FEATURES = [
     "respirate_rate",
     "ahi",
     "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
 ]
 
 PYTHON_FEATURES = [
@@ -46,6 +48,8 @@ PYTHON_FEATURES = [
     "respirate_rate",
     "ahi",
     "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
 ]
 
 # Firestore/非InfluxDB用のカラム名マッピング
