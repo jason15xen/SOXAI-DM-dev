@@ -445,7 +445,7 @@ def run_LSTM(df_cluster: pd.DataFrame) -> list:
     model = LSTMSequenceTagger(input_size=len(chosen_features),
                                hidden_size=256,
                                num_classes=4).to(device)
-
+    
     weights_path = resources.files("SOXAI_SDK.util") / "1min_model_allfeatures.pth"
     model.load_state_dict(torch.load(weights_path, map_location=device))
     
@@ -478,11 +478,12 @@ def correct_light_wake(whole_night_stages: np.ndarray, df_cluster: pd.DataFrame,
     label_wake = -1
     label_light = 1
     
-    # Overwrite to match Yamamoto-sensei's model (sleep/wake)
     sleep_column = "sleep_seq" if "sleep_seq" in df_cluster.columns else "sleep"
-    light_idx = np.where(whole_night_stages == label_wake) [0]
-    whole_night_stages[light_idx] = label_light # light
-    wake_idx = np.where(np.array(df_cluster[sleep_column]) != sample_interval_RNN) [0]
+    wake_RNN = np.where(whole_night_stages == label_wake)
+    wake_CK = np.where(np.array(df_cluster[sleep_column]) != sample_interval_RNN) [0]
+    wake_idx = np.intersect1d(wake_RNN, wake_CK) # true wake
+    
+    whole_night_stages[wake_RNN] = label_light # light
     whole_night_stages[wake_idx] = label_wake # wake
     
     # No sleep staging for sleep sequences < 30 min:
@@ -492,7 +493,7 @@ def correct_light_wake(whole_night_stages: np.ndarray, df_cluster: pd.DataFrame,
     for seq in sleep_seq:
         whole_night_stages[seq] = label_light
         
-    return whole_night_stages
+    return whole_night_stages      
 
 def find_sleep_sequences(whole_night_stages, label_wake):
     sleep_seq = []
