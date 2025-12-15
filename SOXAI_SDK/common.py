@@ -6,6 +6,84 @@ from sklearn.pipeline import Pipeline
 from sklearn import set_config
 from sklearn.utils import estimator_html_repr
 
+# InfluxDBのカラム名とPython内部で使用するカラム名のマッピング定数
+# Constants for mapping between InfluxDB column names and Python internal column names
+INFLUX_DB_FEATURES = [
+    "_time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
+]
+
+PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
+]
+
+# Firestore/非InfluxDB用のカラム名マッピング
+# Column name mapping for Firestore/non-InfluxDB
+FIRESTORE_DB_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+]
+
+FIRESTORE_PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+]
+
 detail_keys_dict = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max',
                 'spo2_min',
@@ -240,19 +318,35 @@ def data_process(
         return return_dict
 
 
-def convert_to_ML_feature(db_features, influx_db=False):
-    ring_raw_data = pd.DataFrame(db_features)
+def rename_df_column(df, select_features, output_feature_names):
+    """DataFrameのカラム名を変換する。欠けているカラムはNaNで埋める。
+    Rename DataFrame columns. Missing columns are filled with NaN.
+
+    Args:
+        df: pandas DataFrame
+        select_features: 選択するカラム名のリスト / List of column names to select
+        output_feature_names: 変換後のカラム名のリスト / List of output column names
+
+    Returns:
+        カラム名が変換されたDataFrame / DataFrame with renamed columns
+    """
+    working_df = df.copy()
+    for feature in select_features:
+        if feature not in working_df.columns:
+            working_df[feature] = np.nan
+    return working_df[select_features].rename(
+        columns=dict(zip(select_features, output_feature_names))
+    )
+
+
+def convert_to_ML_feature(db_features_dict, influx_db=False):
+    ring_raw_data = pd.DataFrame(db_features_dict)
     if influx_db:
-        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
+        db_features = INFLUX_DB_FEATURES
+        python_features = PYTHON_FEATURES
     else:
-        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
-    rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
-        columns=dict(zip(select_features, output_feature_names)))
+        db_features = FIRESTORE_DB_FEATURES
+        python_features = FIRESTORE_PYTHON_FEATURES
     ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
     return ring_raw_data.to_dict('list')
 
