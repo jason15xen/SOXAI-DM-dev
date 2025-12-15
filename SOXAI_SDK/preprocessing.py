@@ -131,7 +131,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         
         # Get the valid check tag
         wear = get_valid_wear(time, wear, hr, hrv, temperature, zc)
-        valid = get_valid(time, wear, chg, dc, self.valid_latency)
+        valid = get_valid(time, wear, chg, dc, self.valid_latency, generation_code, fw_data_version)
         ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
         # if ppg_7 == 0 means ahi feature not open. so ahi = -1,
         # if ppg_7 == 1 means ahi feature open. but ppg_5 ==0 means green led is on, so ahi = 0
@@ -339,7 +339,7 @@ def get_valid_wear(time, wear, hr, hrv, temperature, zc):
 
     return wear.tolist()
     
-def get_valid(time, wear, chg, dc, valid_latency):
+def get_valid(time, wear, chg, dc, valid_latency, generation_code=0, fw_data_version=0):
     valid = [0 for i in wear]
     # valid[0] = wear[0] > 0 and chg[0] == 0
     valid_count = 0
@@ -353,7 +353,10 @@ def get_valid(time, wear, chg, dc, valid_latency):
     if len(wear) > 1:
         for i in range(0, len(wear)):
             time_current = time[i]
-            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
+            if generation_code == 2 and fw_data_version >=60:
+                valid_current = wear[i] > 0 and chg[i] == 0
+            else:
+                valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
             if valid_current:
                 if valid_last:
                     valid_count += (time_current - time_last).total_seconds() / 60
