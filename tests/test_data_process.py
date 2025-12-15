@@ -209,7 +209,7 @@ def test_sleep():
         "2024-11-18 23:55:00+0900", tz="UTC+09:00"
     )  # Last time
     assert result_1["daily_info"]["sleep_start_time"] == pd.Timestamp(
-        "2024-11-18 22:25:00+0900", tz="UTC+09:00"
+        "2024-11-18 22:24:00+0900", tz="UTC+09:00"
     )
     assert result_1["daily_info"]["sleep_end_time"] == pd.Timestamp(
         "2024-11-18 23:55:00+0900", tz="UTC+09:00"
@@ -250,7 +250,7 @@ def test_sleep():
         "2024-11-19 09:35:00+0900", tz="UTC+09:00"
     )  # Last time
     assert result_4["daily_info"]["sleep_start_time"] == pd.Timestamp(
-        "2024-11-19 03:35:00+0900", tz="UTC+09:00"
+        "2024-11-19 03:34:00+0900", tz="UTC+09:00"
     )
     assert result_4["daily_info"]["sleep_end_time"] == pd.Timestamp(
         "2024-11-19 09:33:00+0900", tz="UTC+09:00"

@@ -360,3 +360,62 @@ def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
     return df_list
 
     # features = df_list['2023-01-31'].to_dict('list')
+
+def post_processing(sleep_data: dict, act_data: dict, health_data: dict) -> tuple[dict, dict, dict]:
+    '''
+    A function for post processing of sleep, activity, and health data.
+    
+    Args:
+        sleep_data (dict): Output data of the sleep model.
+        act_data (dict): Output data of the activity model.
+        health_data (dict): Output data of the health model.
+    
+    Returns:
+        sleep_data (dict): Post-processed data of the sleep model.
+        act_data (dict): Post-processed data of the activity model.
+        health_data (dict): Post-processed data of the health model.
+    '''
+    
+    act_data = remove_steps_cals_during_sleep(sleep_data, act_data)
+    
+    return sleep_data, act_data, health_data
+
+def remove_steps_cals_during_sleep(sleep_data: dict, act_data: dict) -> dict:
+    '''
+    Removes steps and activity cals detected during sleep using sleep-wake detection.
+    
+    Args:
+        sleep_data (dict): Output data of the sleep model.
+        act_data (dict): Output data of the activity model.
+    
+    Returns:
+        act_data (dict): Post-processed data of the activity model with steps and active calories during sleep removed.
+    '''
+    
+    wake_label = -1
+    
+    sleep_idx = np.where(np.array(sleep_data['detail']['sleep']) != wake_label)[0]
+    if sleep_idx.size == 0: # No sleep detected
+        return act_data
+    sleep_times = np.array(sleep_data['detail']['time'])[sleep_idx]
+    
+    sleep_idx_act = np.where(np.isin(np.array(act_data['detail']['time']), sleep_times))[0]
+    if sleep_idx_act.size == 0: # No overlap between sleep and activity data
+        return act_data
+    
+    steps = np.array(act_data['detail']['steps'])
+    cals = np.array(act_data['detail']['calorie'])
+    sleep_steps_count = np.nansum(steps[sleep_idx_act])
+    sleep_cal_count = np.nansum(cals[sleep_idx_act])
+    
+    # Replace false steps and active cals with 0 at sleep indices
+    steps[sleep_idx_act] = 0
+    cals[sleep_idx_act] = 0
+    act_data['detail']['steps'] = steps.tolist()
+    act_data['detail']['calorie'] = cals.tolist()
+    
+    # Remove false steps and active cals from total
+    act_data['daily_info']['activity_steps'] -= int(sleep_steps_count)
+    act_data['daily_info']['activity_calories'] -= int(sleep_cal_count)
+    
+    return act_data
