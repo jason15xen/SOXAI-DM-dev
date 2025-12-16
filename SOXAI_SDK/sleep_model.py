@@ -541,6 +541,16 @@ class SleepModel(BaseEstimator, RegressorMixin):
         nap_total_time = sum([dic["nap_time"] for dic in nap_data]) 
         max_ahi = daily_detail_dict.get("max_ahi")
         
+        # Format nap_data for output (convert timestamps to ISO format strings)
+        formatted_nap_data = []
+        for nap in nap_data:
+            formatted_nap = {
+                "nap_time": nap["nap_time"],
+                "nap_start_time": nap["nap_start_time"].isoformat() if pd.notna(nap["nap_start_time"]) else None,
+                "nap_end_time": nap["nap_end_time"].isoformat() if pd.notna(nap["nap_end_time"]) else None
+            }
+            formatted_nap_data.append(formatted_nap)
+        
         # If sleep data exist
         if len(daily_detail.get("time")) > 0:
 
@@ -562,6 +572,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "sleep_score": 0,
                     "efficiency": 0,
                     "nap_time": nap_total_time,
+                    "nap_data": formatted_nap_data,
                     "hr_mean": 0,
                     "hr_min": 0,
                     "hrv_mean": 0,
@@ -585,6 +596,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     "efficiency": 0,
                     "sleep_score": 0,
                     "nap_time": nap_total_time,
+                    "nap_data": formatted_nap_data,
                     "hr_mean": take_nonzeronan_mean(daily_detail.get("hr_mean", [])),
                     "hr_min": take_nonzero_nanmin(daily_detail.get("hr_mean", [])),
                     "hrv_mean": take_nonzeronan_mean(daily_detail.get("hrv_mean", [])),
@@ -610,6 +622,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "efficiency": 0,
                 "efficiency_include_latency": 0,
                 "nap_time": 0,
+                "nap_data": formatted_nap_data,
                 "hr_mean": 0,
                 "hr_min": 0,
                 "hrv_mean": 0,

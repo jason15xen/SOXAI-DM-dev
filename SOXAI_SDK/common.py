@@ -132,6 +132,7 @@ daily_keys_dict = {
         "sleep_n3_time",
         "sleep_score",
         "sleep_nap_time",
+        "sleep_nap_data",
         "sleep_hr_mean",
         "sleep_hr_min",
         "sleep_hrv_mean",
@@ -256,7 +257,7 @@ def data_process(
             }
 
         model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_time_include_latency", 
-                      "REM_time", "n1_time", "n2_time", "n3_time","sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", 
+                      "REM_time", "n1_time", "n2_time", "n3_time","sleep_score", "nap_time", "nap_data", "hr_mean", "hr_min", "hrv_mean", 
                       "respiration_rate", "ahi_max","sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", 
                       "light_time", "deep_time", "efficiency_include_latency","spo2_mean", "spo2_min", "spo2_max"]
         daily_keys = daily_keys_dict["sleep"]
