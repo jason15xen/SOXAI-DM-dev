@@ -53,6 +53,7 @@ daily_info_keys = {
         "sleep_n3_time",
         "sleep_score",
         "sleep_nap_time",
+        "sleep_nap_data",
         "sleep_hr_mean",
         "sleep_hr_min",
         "sleep_hrv_mean",
