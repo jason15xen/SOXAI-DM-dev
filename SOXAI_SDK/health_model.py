@@ -27,7 +27,7 @@ class HealthModel(BaseEstimator, RegressorMixin):
         # define the filters
         # filters to remove unrealistic values
         temp_filter = lambda x: x if 30 < x < 50 else 0
-        hr_filter = lambda x: x if 40 < x < 150 else 0
+        hr_filter = lambda x: x if 30 < x < 150 else 0
 
         result_dict = {}
         # calculate stress_score
