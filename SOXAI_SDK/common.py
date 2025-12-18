@@ -253,7 +253,7 @@ def data_process(
         if not features or not daily_info:
             return {
                 'detail': {key: [] for key in detail_keys},
-                'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
+                'daily_info': {key: [] if key == 'sleep_nap_data' else (0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None) for key in daily_keys}
             }
 
         model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_time_include_latency", 
