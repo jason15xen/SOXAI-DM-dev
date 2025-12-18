@@ -622,7 +622,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 "efficiency": 0,
                 "efficiency_include_latency": 0,
                 "nap_time": 0,
-                "nap_data": formatted_nap_data,
+                "nap_data": [],
                 "hr_mean": 0,
                 "hr_min": 0,
                 "hrv_mean": 0,
