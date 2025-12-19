@@ -90,6 +90,7 @@ class TestFeaturesProcessBackwardCompatibility:
         new_keys = set(result_new.keys())
         new_keys.remove("pim")
         new_keys.remove("zc_seq")
+        new_keys.remove("sleep_seq")
 
         # すべてのキーが一致することを確認
         # Verify all keys match
@@ -152,7 +153,7 @@ class TestFeaturesProcessOutputKeys:
         'spo2_mean', 'spo2_max', 'spo2_min',
         'actigraph', 'sleep', 'calorie', 'steps',
         'T', 'wear', 'valid', 'dc',
-        'act_mlc', 'ahi', 'respirate_rate', 'zc_seq', 'pim'
+        'act_mlc', 'ahi', 'respirate_rate', 'zc_seq', 'pim', 'sleep_seq'
     ]
 
     # オプショナルキー
