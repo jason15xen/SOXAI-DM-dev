@@ -57,26 +57,11 @@ def process_time(dict_features:dict, interval_time=5):
     # make the data into interval-time window
     df_resample = df.resample(f"{interval_time}min", origin='epoch').apply(process_each_feature)
     df_resample = df_resample.reset_index()
-
-    # Avoid sampling over gaps in data
-    t_orig = df.index.to_numpy()
-    t_resample = df_resample['time'].to_numpy()
-    idx_resample_pos = np.searchsorted(t_resample, t_orig)
-    idx_resample_pos = np.clip(idx_resample_pos, 0, len(t_resample) - 1)
-    gaps_min = df.index.to_series().diff().dt.total_seconds().to_numpy() / 60.0
-    max_fill_gap = np.nanmin([np.nanmin(gaps_min), 5]) # maximum allowable data gap (fallback of 5 min)
-    allowed = np.zeros(len(df_resample), dtype=bool)
-    allowed[idx_resample_pos] = True  # always keep original bins
-    for i in range(1, len(t_orig)):
-        if not np.isnan(gaps_min[i]) and gaps_min[i] <= max_fill_gap:
-            start, end = idx_resample_pos[i-1], idx_resample_pos[i]
-            allowed[start:end+1] = True
-
-    # Mask for disallowed (too-long gaps) 
-    mask_disallowed = ~allowed
-    df_resample = df_resample[~mask_disallowed].reset_index(drop=True)
     
+    df_resample = df_resample[df_resample['time'].isin(df.index)].reset_index(drop=True)
+    df_resample['sleep_f'] = df_resample['sleep_f'].clip(upper=interval_time)
     dict_features_out = df_resample.to_dict(orient='list')
+    
     return dict_features_out
 
 
@@ -136,5 +121,93 @@ def process_each_feature(df):
         return conbine_act_mlc_value(df.values)
     return first_value(df.values)
 
+sum_bits = lambda sleep_seq_window: min(sum(bit << i for i, bit in enumerate(sleep_seq_window)), 31)
 
+def get_sleep_seq_FW28(features_ring_dict0: dict, time: list):
+    '''
+    Defines sleep_seq from sleep_f
+    and zc sequences for sleep model.
+    '''
 
+    # Maintain sleep and zc sequences for sleep model
+    initial_sleep_seq = pd.DataFrame({
+                                        "time": pd.to_datetime(features_ring_dict0["time"]),
+                                        'sleep_f': features_ring_dict0['sleep_f'],
+                                        "zc": features_ring_dict0['zc']
+                                        })
+    
+    sleep_seq, sequence_zc = [], []
+    for i in range(len(time)):
+        start_time = time[i]
+        if i < len(time) - 1:
+            end_time = time[i + 1]
+            df_mask = initial_sleep_seq[(initial_sleep_seq['time']>= start_time) & (initial_sleep_seq['time']<= end_time)].reset_index(drop = True)
+            intervals_in_minutes = df_mask['time'].diff().dt.total_seconds().to_numpy() / 60.0
+            time_window = np.nanmax(intervals_in_minutes) if np.nanmax(intervals_in_minutes) <= 1 else 5
+            sleep_seq_window = list(df_mask["sleep_f"].iloc[:-1])
+            zc_window = list(df_mask["zc"].iloc[:-1])
+        else:
+            df_mask = initial_sleep_seq[(initial_sleep_seq['time']>= start_time)].reset_index(drop = True)
+            sleep_seq_window = list(df_mask["sleep_f"])
+            zc_window = list(df_mask["zc"])
+        
+        if len(sleep_seq_window) == 0:
+            sequence_zc.append([0])
+            sleep_seq.append(0)
+            continue
+        
+        if time_window <= 1:
+            sequence_zc.append(zc_window)
+            sleep_seq.append(sum_bits(sleep_seq_window))
+        else:
+            sequence_zc.append([sum(zc_window)])
+            seq = [1] * sleep_seq_window[0] + [0] * (time_window - sleep_seq_window[0])
+            sleep_seq.append(sum_bits(seq))
+                
+    return sleep_seq, sequence_zc
+
+def get_sleep_seq_FW29(features_ring_dict0: dict, time: list):
+    '''
+    Defines sleep_seq and zc sequences for sleep model, needed when resampling
+    when resampling or mixed data.
+    '''
+    
+    if "sleep_seq" not in features_ring_dict0:
+        return get_sleep_seq_FW28(features_ring_dict0, time)
+
+    initial_sleep_seq = pd.DataFrame({
+                                        "time": pd.to_datetime(features_ring_dict0["time"]),
+                                        "sleep_seq": features_ring_dict0["sleep_seq"],
+                                        "zc": features_ring_dict0['zc']
+                                      })
+    
+    sleep_seq, sequence_zc = [], []
+    for i in range(len(time)):
+        start_time = time[i]
+        if i < len(time) - 1:
+            end_time = time[i + 1]
+            df_mask = initial_sleep_seq[(initial_sleep_seq['time']>= start_time) & (initial_sleep_seq['time']<= end_time)].reset_index(drop = True)
+            intervals_in_minutes = df_mask['time'].diff().dt.total_seconds().to_numpy() / 60.0
+            time_window = np.nanmax(intervals_in_minutes) if np.nanmax(intervals_in_minutes) <= 1 else 5
+            sleep_seq_window = list(df_mask["sleep_seq"].iloc[:-1])
+            zc_window = list(df_mask["zc"].iloc[:-1])
+            
+        else:
+            df_mask = initial_sleep_seq[(initial_sleep_seq['time']>= start_time)].reset_index(drop = True)
+            sleep_seq_window = list(df_mask["sleep_seq"])
+            zc_window = list(df_mask["zc"])
+        
+        if len(sleep_seq_window) == 0:
+            sequence_zc.append([0])
+            sleep_seq.append(0)
+            continue
+        
+        if time_window <= 1:
+            sequence_zc.append(zc_window)
+            sleep_seq.append(sum_bits(sleep_seq_window))
+
+        else:
+            sequence_zc.append([sum(zc_window)])
+            sleep_seq.append(sleep_seq_window[0])
+            
+    return sleep_seq, sequence_zc
