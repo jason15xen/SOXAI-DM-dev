@@ -136,6 +136,7 @@ def get_sleep_seq_FW28(features_ring_dict0: dict, time: list):
                                         "zc": features_ring_dict0['zc']
                                         })
     
+    time_window = 5 # default, fallback
     sleep_seq, sequence_zc = [], []
     for i in range(len(time)):
         start_time = time[i]
@@ -181,6 +182,7 @@ def get_sleep_seq_FW29(features_ring_dict0: dict, time: list):
                                         "zc": features_ring_dict0['zc']
                                       })
     
+    time_window = 5 # default, fallback
     sleep_seq, sequence_zc = [], []
     for i in range(len(time)):
         start_time = time[i]
