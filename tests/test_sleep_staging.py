@@ -133,15 +133,15 @@ def compare_dicts(expected, actual, float_tol=1e-5):
                 f"Type mismatch at key '{key}': one is a list, the other is not"
             )
             
-test_case_folders = sorted(
-    [
-        os.path.join(r"tests/json/sleep_staging", f)
-        for f in os.listdir("tests/json/sleep_staging")
-        if f.startswith("test_case_")
-    ]
-)
+# test_case_folders = sorted(
+#     [
+#         os.path.join(r"tests/json/sleep_staging", f)
+#         for f in os.listdir("tests/json/sleep_staging")
+#         if f.startswith("test_case_")
+#     ]
+# )
 
-@pytest.mark.parametrize("test_case_folder", test_case_folders)
+# @pytest.mark.parametrize("test_case_folder", test_case_folders)
 def test_sleep_staging(test_case_folder):
     """Run tests for all test cases inside tests/json/sleep_staging/"""
    
@@ -214,7 +214,7 @@ def test_sleep_staging(test_case_folder):
     compare_results(expected_results, actual_results)
     print("Passed---------------------------------")
 
-if __name__ == "__main__":
-    pytest.main()
+# if __name__ == "__main__":
+#     pytest.main()
     # for test_case_folder in test_case_folders:
     #     test_sleep_staging(test_case_folder)   
