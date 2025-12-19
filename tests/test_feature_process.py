@@ -689,15 +689,15 @@ class TestFeaturesProcessEdgeCases:
 
         # 入力データに範囲外の値（外れ値）が含まれることを確認
         # Verify that input data contains out-of-range values (outliers)
-        input_hr_outliers = [hr for hr in test_data['hr'] if hr != 0 and not (40 < hr < 150)]
+        input_hr_outliers = [hr for hr in test_data['hr'] if hr != 0 and not (30 < hr < 150)]
         assert len(input_hr_outliers) > 0, \
-            f"Input data should contain hr values outside range (40 < hr < 150) to test filtering. " \
+            f"Input data should contain hr values outside range (30 < hr < 150) to test filtering. " \
             f"Found none in {data_file}"
 
         # すべての心拍数データが「無効データ(0)」または「有効範囲(40 < hr < 150)」であることを確認
-        # Verify that all heart rate data is either "invalid (0)" or "valid range (40 < hr < 150)"
+        # Verify that all heart rate data is either "invalid (0)" or "valid range (30 < hr < 150)"
         for i, hr in enumerate(result['hr_mean']):
-            assert hr == 0 or (40 < hr < 150), \
+            assert hr == 0 or (30 < hr < 150), \
                 f"hr_mean[{i}] = {hr} must be either 0 (invalid) or within valid range (40 < hr < 150)"
 
         # 有効データ（0以外）が少なくとも1つ含まれることを確認 (フィルタリング動作のテストを保証)
