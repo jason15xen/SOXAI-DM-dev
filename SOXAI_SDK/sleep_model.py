@@ -308,6 +308,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         """
         result_dict = {}
         SPO2_features_output = []
+        input_time = features_input_dict["time"]
         
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
@@ -488,6 +489,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
 
                 # (C) Prepare output
+                cols_to_nan = ['spo2_mean', 'hr_mean', 'hrv_mean', 'respirate_rate', 'ahi']
+                df_output.loc[~df_output['time'].isin(input_time), cols_to_nan] = np.nan
                 SPO2_features_output = list(df_output['spo2_mean'])
                 df_output = df_output[["time", "hr_mean", "hrv_mean",
                                        "respirate_rate", "ahi",
