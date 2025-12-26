@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from .util.preprocess_to_5min import process_time
+from .util.preprocess_to_5min import process_time, get_sleep_seq_FW28, get_sleep_seq_FW29
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -118,7 +118,12 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
-        sleep_seq = None if fw_data_version < 29 else features_ring_dict.get('sleep_seq', None)
+        sleep_seq = None # Default, fallback
+        if fw_data_version < 29 : # Use "sleep" parameter
+            sleep_seq, sequence_zc = get_sleep_seq_FW28(features_ring_dict0, time)
+        else: # Use "sleep_seq" parameter
+            sleep_seq, sequence_zc = get_sleep_seq_FW29(features_ring_dict0, time)
+    
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
@@ -170,27 +175,6 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
 
-        # Maintain sleep and zc sequences for sleep model
-        initial_sleep_seq = pd.DataFrame({"time": pd.to_datetime(features_ring_dict0["time"]),
-                                          "sleep": features_ring_dict0["sleep_f"], 
-                                          "zc": features_ring_dict0['zc']})
-        sequence_sleep, sequence_zc = [], []
-
-        for i in range(len(time)):
-            start_time = time[i]
-            
-            if i < len(time) - 1:
-                end_time = time[i + 1]
-                mask = (initial_sleep_seq["time"] >= start_time) & (initial_sleep_seq["time"] < end_time)
-            else:
-                mask = (initial_sleep_seq["time"] >= start_time) 
-            
-            sequence_sleep.append(initial_sleep_seq.loc[mask, "sleep"].tolist())
-            sequence_zc.append(initial_sleep_seq.loc[mask, "zc"].tolist())
-            
-        if sleep_seq is None and any(len(sublist) > 1 for sublist in sequence_sleep):    
-            sleep_seq = [sum(bit << i for i, bit in enumerate(seq)) for seq in sequence_sleep]
-  
         # Use another dict to save the features after process
         self.features_processed_dict = {
             'time': time,
@@ -255,7 +239,8 @@ def recalculate_interval_time(time_data, interval_time):
     intervals_in_minutes = time_series.diff().dt.total_seconds() / 60
 
     # 3. Determine the mode (most common value) of these time differences
-    most_common_interval = intervals_in_minutes.mode()[0]
+    max_sample_interval = 5 # min
+    most_common_interval = intervals_in_minutes[intervals_in_minutes <= max_sample_interval].max()
 
     if interval_time < most_common_interval:
         # 4. Update interval_time to the mode if it's less than the mode
