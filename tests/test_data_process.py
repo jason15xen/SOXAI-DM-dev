@@ -53,6 +53,7 @@ daily_info_keys = {
         "sleep_n3_time",
         "sleep_score",
         "sleep_nap_time",
+        "sleep_nap_data",
         "sleep_hr_mean",
         "sleep_hr_min",
         "sleep_hrv_mean",
@@ -220,7 +221,7 @@ def test_sleep():
     result_2 = data_process(json_sleep_2, "sleep", query_day="2024-11-19")
     assert result_2["detail"] == {key: [] for key in detail_keys["sleep"]}
     assert result_2["daily_info"] == {
-        key: 0 if key not in timestamp_keys else None
+        key: [] if key == "sleep_nap_data" else (0 if key not in timestamp_keys else None)
         for key in daily_info_keys["sleep"]
     }
 

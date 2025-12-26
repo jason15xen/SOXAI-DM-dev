@@ -6,6 +6,84 @@ from sklearn.pipeline import Pipeline
 from sklearn import set_config
 from sklearn.utils import estimator_html_repr
 
+# InfluxDBのカラム名とPython内部で使用するカラム名のマッピング定数
+# Constants for mapping between InfluxDB column names and Python internal column names
+INFLUX_DB_FEATURES = [
+    "_time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
+]
+
+PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+    "lf_hf",
+    "act_mlc",
+    "respirate_rate",
+    "ahi",
+    "ppg_config_0",
+    "sleep_seq",
+    "FW_version"
+]
+
+# Firestore/非InfluxDB用のカラム名マッピング
+# Column name mapping for Firestore/non-InfluxDB
+FIRESTORE_DB_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "acti",
+    "temperature",
+    "sleep_f",
+    "wearing_f",
+    "chg",
+]
+
+FIRESTORE_PYTHON_FEATURES = [
+    "time",
+    "hr",
+    "hrv",
+    "r",
+    "dc",
+    "zc",
+    "steps",
+    "actI",
+    "T",
+    "sleep_f",
+    "wearing",
+    "chg",
+]
+
 detail_keys_dict = {
     'feature': ['time', 'hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max',
                 'spo2_min',
@@ -54,6 +132,7 @@ daily_keys_dict = {
         "sleep_n3_time",
         "sleep_score",
         "sleep_nap_time",
+        "sleep_nap_data",
         "sleep_hr_mean",
         "sleep_hr_min",
         "sleep_hrv_mean",
@@ -129,7 +208,7 @@ def data_process(
         dict: include 'detail' and 'daily_info' keys, detail include extracted features include time series,
                       'daily_info' include summarized data,
     """
-    from .sleep_model import SleepModel, SleepTimeIntervalConverter
+    from .sleep_model import SleepModel
     from .activity_model import ActivityModel
     from .health_model import HealthModel
 
@@ -139,8 +218,7 @@ def data_process(
     
     if process_type == 'sleep':
         # calculate daily info based on
-        sleep = SleepModel(sleep_latency=10)
-        time_inverval_converter = SleepTimeIntervalConverter(interval_time=interval_time)
+        sleep = SleepModel(sleep_latency=10, interval_time=interval_time)
         if user_info is not None and user_info.get('sleep_time_shift') is not None:
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
@@ -160,13 +238,13 @@ def data_process(
         try:
             # make pipeline
             process = FeaturesProcess(interval_time=interval_time)
-            sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
+            sleep_pipeline = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
             # run pipeline
             features, daily_info = sleep_pipeline.fit_transform(ring_data_dict)
             # if interval_time is not 5, need re-calculate with 5 mins interval for daily info
             if interval_time != 5:
                 process = FeaturesProcess(interval_time=5)
-                sleep_pipeline_5min = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep), ("time_interval_converter", time_inverval_converter)])
+                sleep_pipeline_5min = Pipeline([("process", process), ("time_filter", time_filter_sleep), ("sleep", sleep)])
                 _, daily_info = sleep_pipeline_5min.fit_transform(ring_data_dict)
         except Exception:
             features, daily_info = None, None
@@ -174,13 +252,13 @@ def data_process(
         if not features or not daily_info:
             return {
                 'detail': {key: [] for key in detail_keys},
-                'daily_info': {key: 0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None for key in daily_keys}
+                'daily_info': {key: [] if key == 'sleep_nap_data' else (0 if key not in ['sleep_start_time' ,'sleep_end_time' ,"sleep_start_time_include_latency"] else None) for key in daily_keys}
             }
 
-        model_keys = ["start_time","start_time_include_latency", "end_time", "total_sleep_time", "total_time_include_latency", 
-                      "REM_time", "n1_time", "n2_time", "n3_time","sleep_score", "nap_time", "hr_mean", "hr_min", "hrv_mean", 
-                      "respiration_rate", "ahi_max","sleep_latency", "awake_time","awake_time_include_latency", "total_sleep_time_exclude_awake", 
-                      "light_time", "deep_time", "efficiency_include_latency","spo2_mean", "spo2_min", "spo2_max"]
+        model_keys = ['sleep_start_time', 'sleep_start_time_include_latency', 'sleep_end_time','sleep_total_time','sleep_total_time_include_latency',
+                      'sleep_rem_time', 'sleep_n1_time', 'sleep_n2_time', 'sleep_n3_time', 'sleep_score', 'sleep_nap_time','sleep_nap_data', 'sleep_hr_mean', 'sleep_hr_min', 'sleep_hrv_mean',
+                      'sleep_respiration_rate', 'sleep_ahi_max', 'sleep_latency', 'sleep_awake_time','sleep_awake_time_include_latency', 'sleep_total_time_exclude_awake',
+                      'sleep_light_time','sleep_deep_time', 'sleep_efficiency_include_latency', 'sleep_spo2_mean', 'sleep_spo2_min', 'sleep_spo2_max']
         daily_keys = daily_keys_dict["sleep"]
         daily_info = inplace_dict_keys(daily_info, model_keys, daily_keys)
     elif process_type == 'feature':
@@ -240,19 +318,35 @@ def data_process(
         return return_dict
 
 
-def convert_to_ML_feature(db_features, influx_db=False):
-    ring_raw_data = pd.DataFrame(db_features)
+def rename_df_column(df, select_features, output_feature_names):
+    """DataFrameのカラム名を変換する。欠けているカラムはNaNで埋める。
+    Rename DataFrame columns. Missing columns are filled with NaN.
+
+    Args:
+        df: pandas DataFrame
+        select_features: 選択するカラム名のリスト / List of column names to select
+        output_feature_names: 変換後のカラム名のリスト / List of output column names
+
+    Returns:
+        カラム名が変換されたDataFrame / DataFrame with renamed columns
+    """
+    working_df = df.copy()
+    for feature in select_features:
+        if feature not in working_df.columns:
+            working_df[feature] = np.nan
+    return working_df[select_features].rename(
+        columns=dict(zip(select_features, output_feature_names))
+    )
+
+
+def convert_to_ML_feature(db_features_dict, influx_db=False):
+    ring_raw_data = pd.DataFrame(db_features_dict)
     if influx_db:
-        db_features = ['_time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg', 'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg',
-                           'lf_hf', 'act_mlc', 'respirate_rate', 'ahi', 'ppg_config_0', 'sleep_seq', 'FW_version']
+        db_features = INFLUX_DB_FEATURES
+        python_features = PYTHON_FEATURES
     else:
-        db_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'acti', 'temperature', 'sleep_f', 'wearing_f',
-                       'chg']
-        python_features = ['time', 'hr', 'hrv', 'r', 'dc', 'zc', 'steps', 'actI', 'T', 'sleep_f', 'wearing', 'chg']
-    rename_df_column = lambda df, select_features, output_feature_names: df[select_features].rename(
-        columns=dict(zip(select_features, output_feature_names)))
+        db_features = FIRESTORE_DB_FEATURES
+        python_features = FIRESTORE_PYTHON_FEATURES
     ring_raw_data = rename_df_column(ring_raw_data, db_features, python_features).copy()
     return ring_raw_data.to_dict('list')
 
@@ -266,3 +360,62 @@ def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
     return df_list
 
     # features = df_list['2023-01-31'].to_dict('list')
+
+def post_processing(sleep_data: dict, act_data: dict, health_data: dict) -> tuple[dict, dict, dict]:
+    '''
+    A function for post processing of sleep, activity, and health data.
+    
+    Args:
+        sleep_data (dict): Output data of the sleep model.
+        act_data (dict): Output data of the activity model.
+        health_data (dict): Output data of the health model.
+    
+    Returns:
+        sleep_data (dict): Post-processed data of the sleep model.
+        act_data (dict): Post-processed data of the activity model.
+        health_data (dict): Post-processed data of the health model.
+    '''
+    
+    act_data = remove_steps_cals_during_sleep(sleep_data, act_data)
+    
+    return sleep_data, act_data, health_data
+
+def remove_steps_cals_during_sleep(sleep_data: dict, act_data: dict) -> dict:
+    '''
+    Removes steps and activity cals detected during sleep using sleep-wake detection.
+    
+    Args:
+        sleep_data (dict): Output data of the sleep model.
+        act_data (dict): Output data of the activity model.
+    
+    Returns:
+        act_data (dict): Post-processed data of the activity model with steps and active calories during sleep removed.
+    '''
+    
+    wake_label = -1
+    
+    sleep_idx = np.where(np.array(sleep_data['detail']['sleep']) != wake_label)[0]
+    if sleep_idx.size == 0: # No sleep detected
+        return act_data
+    sleep_times = np.array(sleep_data['detail']['time'])[sleep_idx]
+    
+    sleep_idx_act = np.where(np.isin(np.array(act_data['detail']['time']), sleep_times))[0]
+    if sleep_idx_act.size == 0: # No overlap between sleep and activity data
+        return act_data
+    
+    steps = np.array(act_data['detail']['steps'])
+    cals = np.array(act_data['detail']['calorie'])
+    sleep_steps_count = np.nansum(steps[sleep_idx_act])
+    sleep_cal_count = np.nansum(cals[sleep_idx_act])
+    
+    # Replace false steps and active cals with 0 at sleep indices
+    steps[sleep_idx_act] = 0
+    cals[sleep_idx_act] = 0
+    act_data['detail']['steps'] = steps.tolist()
+    act_data['detail']['calorie'] = cals.tolist()
+    
+    # Remove false steps and active cals from total
+    act_data['daily_info']['activity_steps'] -= int(sleep_steps_count)
+    act_data['daily_info']['activity_calories'] -= int(sleep_cal_count)
+    
+    return act_data

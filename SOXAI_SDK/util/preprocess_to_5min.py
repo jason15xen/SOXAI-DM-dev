@@ -95,7 +95,7 @@ def sum_of_all_value(values):
 
 def conbine_act_mlc_value(values):
     if len(values) == 0:
-        return ''
+        return 0
     str_list = [f"{int(v):02d}" for v in values if pd.notna(v)]
     conbine_str = "".join(str_list)
     return int(conbine_str) if conbine_str != '' else 0

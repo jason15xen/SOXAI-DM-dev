@@ -8,34 +8,28 @@ from .util.sleep_v00_00_01_20250403 import run_LSTM, correct_light_wake
 from .preprocessing import recalculate_interval_time
 
 class SleepModel(BaseEstimator, RegressorMixin):
-    def __init__(self, sleep_latency, interval_time=5, n_class=4, classify_features=['hrv_mean', 'hr_mean'],
+    def __init__(self, sleep_latency, interval_time=5,
                  cluster_interval=3,
                  minimum_sleep_time=15):
         self.sleep_latency = sleep_latency
         self.interval_time = interval_time
-        self.n_class = n_class
-        self.classify_features = classify_features
         self.cluster_interval = cluster_interval
         self.minimum_sleep_time = minimum_sleep_time
         self.daily_out = None
         self.detail_out = None
 
     def fit(self, features_input_dict, y=None):
-        # calculate daily detail
-        daily_detail_dict = self.calc_daily_detail(features_input_dict)
-        self.detail_out = daily_detail_dict.get("daily_detail")
-        # calculate daily summary
-        daily_info = self.calc_daily(daily_detail_dict)
+        daily_detail_dict, daily_info = self.get_daily_and_detail(features_input_dict)
+        self.detail_out = daily_detail_dict
         self.daily_out = daily_info
-        self.input_time = features_input_dict["time"]
+        
         return self
 
     def transform(self, features_input_dict, y=None):
-        return {
-            "detail_out": self.detail_out,
-            "daily_out": self.daily_out,
-            "input_time": self.input_time
-        }
+        return [
+             self.detail_out,
+             self.daily_out 
+        ]
     
     def group_sleep_clusters(self, sleep_stage_features_out: np.ndarray, sample_interval: int) -> list[list]:
         ''' 
@@ -106,7 +100,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
         interpolated_features = ['hr_mean', 'hr_max', 'hr_min', 'hrv_mean', 'hrv_max', 'hrv_min', 'spo2_mean', 'spo2_max', 'spo2_min', 'T', 'respirate_rate', 'lf_hf']
         for feat in interpolated_features:
             if feat in df_ffill.columns:
+                zero_indices = (df_ffill[feat].copy().ffill()  == 0) 
+                df_ffill[feat] = df_ffill[feat].replace(0, np.nan)
                 df_ffill[feat] = df_ffill[feat].interpolate(method='linear')
+                df_ffill[feat][zero_indices] = 0
                 
         # Case 2: Forward fill features
         ff_fill_features = ['wear', 'valid', 'dc', 'act_mlc']
@@ -292,6 +289,22 @@ class SleepModel(BaseEstimator, RegressorMixin):
 
         return wake_sleep_stages
     
+    def get_daily_and_detail(self, features_input_dict):
+        """
+        Formats Daily and Detail Data for nice output (same output of SleepTimeIntervalConverter)
+        Args:
+            features_input_dict: dict, the input features dict
+        Returns:
+            detail_out: Formatted detail output.
+            daily_out: Formatted daily output.
+        """
+        
+        result_dict = self.calc_daily_detail(features_input_dict)
+        daily_out = self.calc_daily(result_dict)
+        detail_out = result_dict["daily_detail"]
+        
+        return detail_out, daily_out
+    
     def calc_daily_detail(self, features_input_dict):
         """
         Calculate the daily detail information from input data.
@@ -315,8 +328,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
         SPO2_features_output = []
         nap_data = [{
                                 "nap_time": 0,
-                                "nap_start_time": np.nan,
-                                "nap_end_time": np.nan
+                                "nap_start_time": None,
+                                "nap_end_time": None
                             }]
         detail_out = {
                         "time": [],
@@ -324,8 +337,18 @@ class SleepModel(BaseEstimator, RegressorMixin):
                         "hrv_mean": [],
                         "respiration": [],
                         "ahi": [],
-                        "sleep": []
+                        "sleep": [],
+                        "sleep_1min": []
                     }
+        detail_out_1min = {
+                            "time": [],
+                            "hr_mean": [],
+                            "hrv_mean": [],
+                            "respiration": [],
+                            "ahi": [],
+                            "sleep": [],
+                            "sleep_time": []
+                            }
         sleep_cluster_sorted = [[]] # Doesn't exist if no sleep
         
         # RNN parameters
@@ -394,8 +417,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     df_nap = df_sleep[(df_sleep['time'] >= nap_start_time_trip) & (df_sleep['time'] < nap_end_time_trip)]
                     nap_total_time = sum(df_nap[sleep_column])
                     nap_data.append( {"nap_time": nap_total_time,
-                                       "nap_start_time": nap_start_time_trip,
-                                       "nap_end_time": nap_end_time_trip})
+                                       "nap_start_time": nap_start_time_trip.isoformat() if pd.notna(nap_start_time_trip) else None,
+                                       "nap_end_time": nap_end_time_trip.isoformat() if pd.notna(nap_end_time_trip) else None})
                     
             # Only naps, no long sleep cluster exists
             if not nap_start: 
@@ -494,10 +517,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 SPO2_features_output = list(df_output['spo2_mean'])
                 df_output = df_output[["time", "hr_mean", "hrv_mean",
                                        "respirate_rate", "ahi",
-                                       "stages", "sleep"]]
+                                       "stages", "sleep", "spo2_mean"]]
                 df_output.loc[df_output['stages'] == -1, ['hr_mean', 'hrv_mean']] = np.nan # Do not output a HR or HRV in wake state
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
-                                       "respiration", "ahi", "sleep", "sleep_time"]
+                                       "respiration", "ahi", "sleep", "sleep_time", "spo2_data_list"]
                 
                 if -1 in list(df_output["ahi"]):
                     # contain invalid AHI (switch off) data during sleep
@@ -509,9 +532,11 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     ahi_max = ratio_ahi_converter(ahi_ratio)
                 
                 df_output[['ahi', 'respiration', 'sleep', 'sleep_time']] = df_output[['ahi', 'respiration', 'sleep', 'sleep_time']].round().astype("Int64")
-                detail_out = df_output.to_dict(orient='list')
-        
+                daily_detail_dict = df_output.to_dict(orient='list')
+                detail_out, detail_out_1min, SPO2_features_output = self.calc_daily_detail_TimeConverted(daily_detail_dict, input_time) # Added TimeConverter directly
+                
         result_dict["daily_detail"] = detail_out
+        result_dict["detail_out_1min"] = detail_out_1min
         result_dict["sleep_cluster"] = sleep_cluster_sorted
         result_dict["latency"] = latency
         result_dict["spo2_data_list"] = SPO2_features_output
@@ -520,11 +545,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
         
         return result_dict
 
-    def calc_daily(self, daily_detail_dict: dict):
+    def calc_daily(self, result_dict: dict) -> dict:
         """
+        Previously SleepTimeIntervalConverter.calc_daily()
+        
         Calculate the daily sleep summary information from the data calculated by calc_daily_detail.
         Args:
-            daily_detail_dict: dict, the input features dict
+            result_dict: dict, the input features dict
         Returns:
             daily_out: dict, the output daily summary information
         """
@@ -536,123 +563,99 @@ class SleepModel(BaseEstimator, RegressorMixin):
         )
 
         # Extract the features
-        daily_detail = daily_detail_dict.get("daily_detail")
-        sleep_cluster = daily_detail_dict.get("sleep_cluster")
-        latency = daily_detail_dict.get("latency")
-        spo2_data_list = daily_detail_dict.get("spo2_data_list")
-        nap_data = daily_detail_dict.get("nap_data") # Modified
-        nap_total_time = sum([dic["nap_time"] for dic in nap_data]) 
-        max_ahi = daily_detail_dict.get("max_ahi")
+        health_detail = result_dict.get("daily_detail")
+        nap_data = result_dict.get("nap_data")
         
+        # Default
+        daily_out = {
+                        "sleep_start_time": None,
+                        "sleep_start_time_include_latency": None,
+                        "sleep_end_time": None,
+                        "sleep_total_time": 0,
+                        "sleep_total_time_include_latency": 0,
+                        "sleep_rem_time": 0,
+                        "sleep_n1_time": 0,
+                        "sleep_n2_time": 0,
+                        "sleep_n3_time": 0,
+                        "sleep_light_time": 0, 
+                        "sleep_deep_time": 0,
+                        "sleep_score": 0,
+                        "sleep_efficiency": 0,
+                        "sleep_efficiency_include_latency": 0,
+                        "sleep_nap_time": 0,
+                        "sleep_nap_data": nap_data,
+                        "sleep_hr_mean": 0,
+                        "sleep_hr_min": 0,
+                        "sleep_hrv_mean": 0,
+                        "sleep_respiration_rate": 0,
+                        "sleep_ahi_max": 0,
+                        "sleep_latency": 0,
+                        "sleep_awake_time": 0,
+                        "sleep_awake_time_include_latency": 0,
+                        "sleep_spo2_mean": 0,
+                        "sleep_spo2_min": 0,
+                        "sleep_spo2_max": 0,
+                        "sleep_total_time_exclude_awake": 0
+                    }
+                             
         # If sleep data exist
-        if len(daily_detail.get("time")) > 0:
-
+        if len(health_detail.get("time")) > 0:
+            
+            sleep_cluster = result_dict.get("sleep_cluster")
+            latency = result_dict.get("latency")
+            spo2_data_list = result_dict.get("spo2_data_list")
+            daily_out["sleep_nap_time"] = sum([dic["nap_time"] for dic in nap_data]) 
+            daily_out["sleep_ahi_max"] = result_dict.get("max_ahi")
+            
             # Only output the longest sleep
             sleep_out_trip = sleep_cluster[0]
+            
+            # If the longest sleep time is more than 30 minutes, then it is classified as sleep (less is classified as a nap)
+            if sleep_out_trip[2] > 30: 
+                
+                daily_out["sleep_latency"] = int(latency)
+                
+                # Health data
+                daily_out["sleep_hr_mean"] = take_nonzeronan_mean(health_detail.get("hr_mean", []))
+                daily_out["sleep_hr_min"] = take_nonzero_nanmin(health_detail.get("hr_mean", []))
+                daily_out["sleep_hrv_mean"] = take_nonzeronan_mean(health_detail.get("hrv_mean", []))
+                daily_out["sleep_respiration_rate"] = take_nonzero_nanmean_float(health_detail.get("respiration", []))
+                daily_out["sleep_spo2_mean"] = take_nonzeronan_mean(spo2_data_list)
+                daily_out["sleep_spo2_min"] = take_nonzero_nanmin(spo2_data_list)
+                daily_out["sleep_spo2_max"] = take_nonzero_nanmax(spo2_data_list)
+                
+                # Sleep data
+                sleep_detail = result_dict.get("detail_out_1min")
+                daily_out_1min = get_sleep_daily_info_from_one_min_interval_data(sleep_detail)
+                daily_out["sleep_start_time"] = daily_out_1min["start_time"]
+                daily_out["sleep_end_time"] = daily_out_1min["end_time"]
+                daily_out["sleep_total_time"] = daily_out_1min["total_sleep_time"]
+                daily_out["sleep_total_time_exclude_awake"] = daily_out_1min["total_sleep_time"] - daily_out_1min["awake_time"]
+                daily_out["sleep_awake_time"] = daily_out_1min["awake_time"]
+                daily_out["sleep_rem_time"] = daily_out_1min["REM_time"]
+                daily_out["sleep_n1_time"] = daily_out_1min["n1_time"]
+                daily_out["sleep_n2_time"] = daily_out_1min["n2_time"]
+                daily_out["sleep_n3_time"] = daily_out_1min["n3_time"]
+                daily_out["sleep_light_time"] = daily_out_1min["n1_time"] + daily_out_1min["n2_time"]
+                daily_out["sleep_deep_time"] = daily_out_1min["n3_time"]
+                daily_out["sleep_efficiency"] = daily_out_1min["efficiency"]
+                daily_out["sleep_score"] = daily_out_1min["sleep_score"]
+                daily_out["sleep_start_time_include_latency"] = daily_out_1min["start_time"] - pd.to_timedelta(daily_out["sleep_latency"], 'minutes')
+                daily_out["sleep_total_time_include_latency"] = daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"]
+                daily_out["sleep_awake_time_include_latency"] = daily_out_1min["awake_time"] + daily_out["sleep_latency"]
+                daily_out["sleep_efficiency_include_latency"] = daily_out["sleep_total_time_exclude_awake"]/(daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"])
 
-            # If the longest sleep time is less than 6*5=30 minutes, then it is classified as nap, only output the nap time, not output sleep
-            if sleep_out_trip[2] <= 30:
-                daily_out = {
-                    "start_time": None,
-                    "start_time_include_latency": None,
-                    "end_time": None,
-                    "total_sleep_time": 0,
-                    "total_sleep_time_include_latency": 0,
-                    "REM_time": 0,
-                    "n1_time": 0,
-                    "n2_time": 0,
-                    "n3_time": 0,
-                    "sleep_score": 0,
-                    "efficiency": 0,
-                    "nap_time": nap_total_time,
-                    "hr_mean": 0,
-                    "hr_min": 0,
-                    "hrv_mean": 0,
-                    "respiration_rate": 0,
-                    "ahi_max": max_ahi,
-                    "sleep_latency": 0,
-                    "spo2_mean": 0,
-                    "spo2_min": 0,
-                    "spo2_max": 0,
-                }
-            else:
-                daily_out = {
-                    "start_time": None,
-                    "end_time": None,
-                    "total_sleep_time": 0,
-                    "REM_time": 0,
-                    "n1_time": 0,
-                    "n2_time": 0,
-                    "n3_time": 0,
-                    "sleep_score": 0,
-                    "efficiency": 0,
-                    "sleep_score": 0,
-                    "nap_time": nap_total_time,
-                    "hr_mean": take_nonzeronan_mean(daily_detail.get("hr_mean", [])),
-                    "hr_min": take_nonzero_nanmin(daily_detail.get("hr_mean", [])),
-                    "hrv_mean": take_nonzeronan_mean(daily_detail.get("hrv_mean", [])),
-                    "respiration_rate": take_nonzero_nanmean_float(daily_detail.get("respiration", [])),
-                    "ahi_max": max_ahi,
-                    "sleep_latency": latency,
-                    "spo2_mean": take_nonzeronan_mean(spo2_data_list),
-                    "spo2_min": take_nonzero_nanmin(spo2_data_list),
-                    "spo2_max": take_nonzero_nanmax(spo2_data_list),
-                }
-        else:
-            daily_out = {
-                "start_time": None,
-                "start_time_include_latency": None,
-                "end_time": None,
-                "total_sleep_time": 0,
-                "total_sleep_time_include_latency": 0,
-                "REM_time": 0,
-                "n1_time": 0,
-                "n2_time": 0,
-                "n3_time": 0,
-                "sleep_score": 0,
-                "efficiency": 0,
-                "efficiency_include_latency": 0,
-                "nap_time": 0,
-                "hr_mean": 0,
-                "hr_min": 0,
-                "hrv_mean": 0,
-                "respiration_rate": 0,
-                "ahi_max": 0,
-                "sleep_latency": 0,
-                "awake_time": 0,
-                "awake_time_include_latency": 0,
-                "spo2_mean": 0,
-                "spo2_min": 0,
-                "spo2_max": 0,
-            }
         return daily_out
-
-# detail_out["sleep"] time interval 5min → 1min.
-class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
-    def __init__(self, interval_time=5):
-        self.daily_out = None
-        self.detail_out = None
-        self.interval_time = interval_time
-
-    def fit(self, sleep_dict,  y=None):
-        sleep_detail_out, sleep_daily_out, input_time = sleep_dict["detail_out"], sleep_dict["daily_out"], sleep_dict["input_time"]
-        # calculate daily detail
-        daily_detail_dict = self.calc_daily_detail(sleep_detail_out, input_time)
-        self.detail_out = daily_detail_dict.get("daily_detail")
-        # calculate daily summary
-        daily_info = self.calc_daily(sleep_daily_out, daily_detail_dict.get("detail_out_1min"))
-        self.daily_out = daily_info
-        return self
     
-    def transform(self, sleep_dict, y=None):
-        return self.detail_out, self.daily_out
-    
-    def calc_daily_detail(self, daily_detail_dict: dict, input_time: list):
+    def calc_daily_detail_TimeConverted(self, daily_detail_dict: dict, input_time: list) -> dict:
         """
-        Calculate the daily detail information from the input features.
+        Previously SleepTimeIntervalConverter.calc_daily_detail()
+        
+        For the chosen interval, calculate the daily detail information from the input features.
+        
         Args:
-            daily_detail_dict: dict, the input features dict
-            input_time: list, the times for InfluxDB that match the other models
+            daily_detail_dict: dict, the input features dict sampled at 1min
+            input_time (list): List of original input timestamps.
         Returns:
             result_dict: dict, the output daily detail information including 1min interval sleep stage
         """
@@ -663,9 +666,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                                                         self.interval_time
                                                         )
 
-        # Define the result dict
-        result_dict = {}
-        detail_out_1min = daily_detail_dict.copy() # The original daily_detail is sampled at 1 min
+        detail_out_1min = {k: v for k, v in daily_detail_dict.items() if k != 'spo2_data_list'} # The original daily_detail is sampled at 1 min
         
         # If no sleep data, add empty sleep_1min
         if len(daily_detail_dict["time"]) == 0:
@@ -678,6 +679,7 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                             "sleep": [],
                             "sleep_1min": [],
                         }
+            SPO2_features_output = []
             
         else:
             
@@ -711,8 +713,9 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
             sleep_new.append(last_group)
             
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
-            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
-            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
+            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None, 0: None})
+            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None, 0: None})
+            df_ds['respiration'] = df_ds['respiration'].replace({np.nan: None, 0: None})
             
             detail_out_N = df_ds.to_dict(orient='list')
             detail_out = {
@@ -724,56 +727,9 @@ class SleepTimeIntervalConverter(BaseEstimator, TransformerMixin):
                             "sleep": detail_out_N["sleep"],
                             "sleep_1min": sleep_new,
                         }
+            SPO2_features_output = detail_out_N['spo2_data_list']
         
-        result_dict["daily_detail"] = detail_out
-        result_dict["detail_out_1min"] = detail_out_1min            
-        return result_dict
-    
-    def calc_daily(self, sleep_model_daily_data: dict, detail_out_1min: dict):
-        """
-        Calculate the daily summary information from the input features.
-        Args:
-            sleep_model_daily_data: dict, the input features dict
-            detail_out_1min: dict, the 1min interval sleep stage dict
-        Returns:
-            daily_out: dict, the output daily summary information
-        """
-   
-        if all(len(v) == 0 for v in detail_out_1min.values()): # No data
-            daily_out = sleep_model_daily_data
-            daily_out["light_time"] = daily_out["n1_time"] + daily_out["n2_time"]
-            daily_out["deep_time"] = daily_out["n3_time"]
-            daily_out["sleep_total_time_exclude_awake"] = daily_out["total_sleep_time"] - daily_out["awake_time"]
-            daily_out["total_time_include_latency"] = daily_out["total_sleep_time"] + daily_out["sleep_latency"]
-            return daily_out
-        
-        # calculate daily summary
-        daily_out_1min = get_sleep_daily_info_from_one_min_interval_data(detail_out_1min)
-        
-        # replace daily_info by new detail_sleep.
-        daily_out = sleep_model_daily_data
-        daily_out["start_time"] = daily_out_1min["start_time"]
-        daily_out["end_time"] = daily_out_1min["end_time"]
-        daily_out["total_sleep_time"] = daily_out_1min["total_sleep_time"]
-        daily_out["sleep_total_time_exclude_awake"] = daily_out_1min["total_sleep_time"] - daily_out_1min["awake_time"]
-        daily_out["awake_time"] = daily_out_1min["awake_time"]
-        daily_out["REM_time"] = daily_out_1min["REM_time"]
-        daily_out["n1_time"] = daily_out_1min["n1_time"]
-        daily_out["n2_time"] = daily_out_1min["n2_time"]
-        daily_out["n3_time"] = daily_out_1min["n3_time"]
-        daily_out["light_time"] = daily_out_1min["n1_time"] + daily_out_1min["n2_time"]
-        daily_out["deep_time"] = daily_out_1min["n3_time"]
-        daily_out["efficiency"] = daily_out_1min["efficiency"]
-        daily_out["sleep_score"] = daily_out_1min["sleep_score"]
-        
-        # New features
-        daily_out["start_time_include_latency"] = daily_out_1min["start_time"] - pd.to_timedelta(daily_out["sleep_latency"], 'minutes')
-        daily_out["total_time_include_latency"] = daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"]
-        daily_out["awake_time_include_latency"] = daily_out_1min["awake_time"] + daily_out["sleep_latency"]
-        daily_out["efficiency_include_latency"] = daily_out["sleep_total_time_exclude_awake"]/(daily_out_1min["total_sleep_time"] + daily_out["sleep_latency"])
-
-        return daily_out
-        
+        return detail_out, detail_out_1min, SPO2_features_output
 
 def choronotype_process(sleep_info_df):
     is_valid_sleep_data, sleep_info_df = extract_valid_sleep_total_time(sleep_info_df)

@@ -203,7 +203,7 @@ def test_sleep_staging(test_case_folder):
     actual_results['TimeFilterFeatures'] = filtered_dict
     
     # Get sleep results
-    sleep = SleepModel(sleep_latency=10)
+    sleep = SleepModel(sleep_latency=10, interval_time=5)
     result_dict = sleep.calc_daily_detail(filtered_dict)
     actual_results['SleepDailyDetail'] = result_dict['daily_detail']
     actual_results['SleepNap'] = result_dict['nap_data']

@@ -1,6 +1,8 @@
+import math
+import os
+
 import pytest
 from SOXAI_SDK import get_influx_db_feature
-import os 
 
 current_dir = os.path.dirname(__file__)
 # Check csv data is properly processed to ML features.
@@ -28,9 +30,10 @@ def test_get_influx_db_feature():
   with pytest.raises(ValueError):
     get_influx_db_feature(current_dir + "/csv/test_data.csv", ['2022-10-16'], -1440)
 
-  # Feature param hv not in csv file.
-  with pytest.raises(KeyError):
-    get_influx_db_feature(current_dir + "/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
+  # Feature param zc not in csv file - missing columns are filled with NaN.
+  # 欠けているカラムはNaNで埋められる（KeyErrorは発生しない）
+  params = get_influx_db_feature(current_dir + "/csv/test_data_no_zc_field.csv", ['2022-10-16'], 60)
+  assert all(math.isnan(v) if isinstance(v, float) else False for v in params['2022-10-16']['zc'])
 
 # Result dicts.
 dict_time_boundary_check = {
