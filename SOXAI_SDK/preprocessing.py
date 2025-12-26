@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from .util.preprocess_to_5min import process_time_to_5min
+from .util.preprocess_to_5min import process_time, get_sleep_seq_FW28, get_sleep_seq_FW29
 
 class TimeFilterFeatures(BaseEstimator, TransformerMixin):
     def __init__(self, filter_type:Literal['sleep', 'day', 'custom'], query_day=None, custom_start_time_mins=None, custom_end_time_mins=None):
@@ -81,22 +81,36 @@ class TimeFilterFeatures(BaseEstimator, TransformerMixin):
 
 
 class FeaturesProcess(BaseEstimator, TransformerMixin):
-    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25):
+    def __init__(self, smooth_window=10, valid_latency=30, HR_calibration=23.5 / 25, interval_time=5):
         self.smooth_window = smooth_window
         self.valid_latency = valid_latency
         self.HR_calibration = HR_calibration
         self.features_processed_dict = None
+        self.interval_time = interval_time
 
     def fit(self, features_ring_dict0):
-        features_ring_dict = process_time_to_5min(features_ring_dict0)
+        # recalculate interval_time based on the input data
+        self.interval_time = recalculate_interval_time(
+            features_ring_dict0.get("time", []), 
+            self.interval_time
+        )
+        # aggregate to interval_time minutes
+        features_ring_dict = process_time(features_ring_dict0, self.interval_time)
         # Get features from the input dict
         time0 = features_ring_dict['time']
         if not isinstance(time0[0], datetime):
             time = [pd.to_datetime(k) for k in time0]
         else:
             time = time0
+        fw_version_raw = features_ring_dict.get('FW_version', [1000])[0]
+        fw_version = fw_version_raw if isinstance(fw_version_raw, (int, float)) and pd.notna(fw_version_raw) else 1000
+        generation_code = int((fw_version/1000)%10)
+        fw_data_version = int(fw_version%1000)
+        if generation_code == 2:
+            hr = features_ring_dict['hr']
+        else:
+            hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
 
-        hr = [self.HR_calibration * k for k in features_ring_dict['hr']]
         hrv = features_ring_dict['hrv']
         r = features_ring_dict['r']
         dc = features_ring_dict['dc']
@@ -104,6 +118,12 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         steps = features_ring_dict['steps']
         actI = features_ring_dict['actI']
         sleep_f = features_ring_dict['sleep_f']
+        sleep_seq = None # Default, fallback
+        if fw_data_version < 29 : # Use "sleep" parameter
+            sleep_seq, sequence_zc = get_sleep_seq_FW28(features_ring_dict0, time)
+        else: # Use "sleep_seq" parameter
+            sleep_seq, sequence_zc = get_sleep_seq_FW29(features_ring_dict0, time)
+    
         wear = features_ring_dict['wearing']
         chg = features_ring_dict['chg']
         temperature = features_ring_dict['T']
@@ -115,7 +135,8 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         ppg_config_0 = features_ring_dict['ppg_config_0']
         
         # Get the valid check tag
-        valid = get_valid(time, wear, chg, dc, self.valid_latency)
+        wear = get_valid_wear(time, wear, hr, hrv, temperature, zc)
+        valid = get_valid(time, wear, chg, dc, self.valid_latency, generation_code, fw_data_version)
         ppg_config_0_7, ppg_config_0_5 = get_valid_ahi(ppg_config_0)
         # if ppg_7 == 0 means ahi feature not open. so ahi = -1,
         # if ppg_7 == 1 means ahi feature open. but ppg_5 ==0 means green led is on, so ahi = 0
@@ -129,25 +150,30 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         zc = remove_invalid(zc)
         steps = remove_invalid(steps)
         act_mlc = remove_invalid(act_mlc)
-        ahi = remove_invalid(ahi)
+        ahi = [orig if orig == -1 else new for orig, new in zip(ahi, remove_invalid([0 if x == -1 else x for x in ahi]))] # don't overwrite -1
         respirate_rate = remove_invalid(respirate_rate)
         if "lf_hf" in features_ring_dict.keys():
             lf_hf = remove_invalid(lf_hf)
             
         temp_filter = lambda x: x if 20 < x < 50 else 0
-        hr_filter = lambda x: x if 40 < x < 150 else 0
+        hr_filter = lambda x: x if 30 < x < 150 else 0
         hr = [hr_filter(k) for k in hr]
         temperature = [temp_filter(k) for k in temperature]
 
         # 1. First stage process, getting features from the raw ring-data, processed
-        act_mlc = create_act_mlc_list(act_mlc)
-        spo2 = get_Spo2(r, dc)
+        act_mlc = create_act_mlc_list(act_mlc, self.interval_time)
+
         hr_mean, hr_max, hr_min = smooth(time, hr, self.smooth_window)
         hrv_mean, hrv_max, hrv_min = smooth(time, hrv, self.smooth_window)
-        spo2_mean, spo2_max, spo2_min = smooth(time, spo2, self.smooth_window)
+        r_mean, r_max, r_min = smooth(time, r, self.smooth_window)
+        # calculate spo2
+        spo2 = {}
+        for r, label in zip([r_mean, r_max, r_min], ['spo2_mean', 'spo2_min', 'spo2_max']):
+            spo2[label] = self.interpolate_apo2(get_Spo2(r, generation_code, fw_data_version))
+        spo2['spo2_max'] = [spo2['spo2_max'][i] if spo2['spo2_max'][i]>= spo2['spo2_min'][i] else spo2['spo2_min'][i] for i in range(len(spo2['spo2_max']))] # temp solution from Jiabin
+        # lf_hf_mean
         if "lf_hf" in features_ring_dict.keys():
             lf_hf_mean = lf_hf
-        #     lf_hf_mean, lf_hf_max, lf_hf_min  = smooth(time, lf_hf, 10)
 
         # Use another dict to save the features after process
         self.features_processed_dict = {
@@ -158,10 +184,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'hrv_mean': remove_invalid(hrv_mean),
             'hrv_max': remove_invalid(hrv_max),
             'hrv_min': remove_invalid(hrv_min),
-            'spo2_mean': remove_invalid(spo2_mean),
-            'spo2_max': remove_invalid(spo2_max),
-            'spo2_min': remove_invalid(spo2_min),
+            'spo2_mean': remove_invalid(spo2.get('spo2_mean', [])),
+            'spo2_max': remove_invalid(spo2.get('spo2_max', [])),
+            'spo2_min': remove_invalid(spo2.get('spo2_min', [])),
             'actigraph': zc,
+            'pim' : actI,
             'sleep': sleep_f,
             'calorie': remove_invalid(steps),
             'steps': remove_invalid(steps),
@@ -171,14 +198,55 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             'dc': dc,
             'act_mlc': act_mlc,
             'ahi': ahi,
-            'respirate_rate': respirate_rate
+            'respirate_rate': respirate_rate,
+            'zc_seq': sequence_zc
         }
+        
         if "lf_hf" in features_ring_dict.keys():
             self.features_processed_dict['lf_hf'] = remove_invalid(lf_hf_mean)
+        if sleep_seq is not None:
+            self.features_processed_dict['sleep_seq'] = sleep_seq
         return self
-    
+
+    def interpolate_apo2(self, apo2_list):
+        apo2_list = pd.Series(apo2_list).replace(0, np.nan).interpolate(limit_direction='both').replace(np.nan, 0).to_list()
+        return apo2_list
+
     def transform(self, features):
         return self.features_processed_dict
+
+def recalculate_interval_time(time_data, interval_time):
+    """
+    Recalculates the interval time based on the most common time difference in the provided time data.
+    1. Convert the list of datetime objects to a pandas Series.
+    2. Calculate the time differences between adjacent timestamps and convert them to minutes.
+    3. Determine the mode (most common value) of these time differences.
+    4. If the initially specified interval_time is less than the mode, update interval_time to the mode.
+    args:
+        time_data: list of datetime objects representing timestamps
+        interval_time: int, the initially specified interval time in minutes
+    returns:
+        int: the recalculated interval time in minutes
+    """
+    # Handle edge case where time_data has less than 2 timestamps
+    if len(time_data) < 2:
+        return interval_time
+
+    # 1. Convert list of datetime objects to pandas Series
+    time_series = pd.to_datetime(pd.Series(time_data))
+
+    # 2. Calculate the time differences between adjacent timestamps and convert them to minutes
+    intervals_in_minutes = time_series.diff().dt.total_seconds() / 60
+
+    # 3. Determine the mode (most common value) of these time differences
+    max_sample_interval = 5 # min
+    most_common_interval = intervals_in_minutes[intervals_in_minutes <= max_sample_interval].max()
+
+    if interval_time < most_common_interval:
+        # 4. Update interval_time to the mode if it's less than the mode
+        interval_time = most_common_interval
+
+    return int(interval_time)
 
 
 # this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
@@ -190,6 +258,7 @@ def smooth(time, data, window_time=10):
     data_df = pd.DataFrame({'time':time, 'data': data})
     data_df['data'] = data_df['data'].replace(0, np.nan)
     data_df['data'] = data_df['data'].interpolate(method='linear', limit_direction='both').replace(np.nan, 0)
+
     data = data_df['data'].tolist()
 
     num_data = len(data)
@@ -223,8 +292,39 @@ def smooth(time, data, window_time=10):
 
     return data_mean, data_max, data_min
 
+def get_valid_wear(time, wear, hr, hrv, temperature, zc):
+    
+    df = pd.DataFrame({"time": time,
+                       "hr": hr, "hrv": hrv,
+                       "temperature": temperature,
+                       "zc": zc})
+    conditions = {
+                    "hr": lambda x: (x > 10) & x.notna(),
+                    "hrv": lambda x: (x > 0) & x.notna(),
+                    "temperature": lambda x: (x > 30) & x.notna(),
+                    "zc": lambda x: (x > 50) & x.notna()
+                    }
+    
+    mask = pd.DataFrame({col: cond(df[col]) for col, cond in conditions.items()})
+    valid_rows = mask.any(axis=1)
+    
+    if not valid_rows.any():
+        wear = [0] * len(wear)
+        return wear
+    
+    min_time = 60 * 60  # 1 hour
+    wear = np.array(wear, dtype=int)
+    groups = (valid_rows != valid_rows.shift()).cumsum()
+    for _, group in df.groupby(groups):
+        idxs = group.index
+        if not valid_rows.loc[idxs[0]]:  
+            duration = (df.loc[idxs[-1], "time"] - df.loc[idxs[0], "time"]).total_seconds()
+            if duration > min_time:
+                wear[df.index.get_indexer(idxs)] = 0
 
-def get_valid(time, wear, chg, dc, valid_latency):
+    return wear.tolist()
+    
+def get_valid(time, wear, chg, dc, valid_latency, generation_code=0, fw_data_version=0):
     valid = [0 for i in wear]
     # valid[0] = wear[0] > 0 and chg[0] == 0
     valid_count = 0
@@ -238,7 +338,10 @@ def get_valid(time, wear, chg, dc, valid_latency):
     if len(wear) > 1:
         for i in range(0, len(wear)):
             time_current = time[i]
-            valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
+            if generation_code == 2 and fw_data_version >=60:
+                valid_current = wear[i] > 0 and chg[i] == 0
+            else:
+                valid_current = wear[i] > 0 and chg[i] == 0 and dc[i] < 65000
             if valid_current:
                 if valid_last:
                     valid_count += (time_current - time_last).total_seconds() / 60
@@ -282,29 +385,75 @@ def get_valid_ahi(ppg_config_0):
     return ppg_config_0_7, ppg_config_0_5
 
 
-def spo2_r(r):
-    SPO2 = -3.0 * r + 110
-    if SPO2 > 100:
-        SPO2 = 100
-    return r
+spo2_cal = lambda x: int(100 - (x - 0.7) / (2 - 0.7) * 15) if int(100 - (x - 0.7) / (2 - 0.7) * 15) < 100 and int(
+            100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if x != 0 and int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
+def get_Spo2(array_r, generation_code = 1, fw_data_version = 0):
+    
+    if generation_code == 2 and fw_data_version>=52:
+        spo2 = [float(max(0, min(100, r * 100 / 5 + 60))) for r in array_r]
+    else:
+        spo2 = [float(spo2_cal(r)) for r in array_r]
+        
+    return spo2
 
-def get_Spo2(array_r, array_dc):
-    return [spo2_r(k) for k in array_r]
+def create_act_mlc_list(act_mic, interval_time=5):
+    """
+    Processes a list of activity microcodes (act_mic) and splits each entry into a list of activity major location codes (act_mlc) based on the specified interval time.
+    
+    Each act_mic entry is expected to be a numeric code where every two digits represent an activity code for a time interval. The function pads entries with leading zeros if necessary to ensure the correct length, then splits them into two-digit codes.
+    
+    Parameters
+    ----------
+    act_mic : list
+        A list of activity microcode entries. Each entry can be an integer or a string representing a sequence of activity codes.
+    interval_time : int, optional
+        The number of intervals to split each act_mic entry into. Default is 5.
+    Returns
+    -------
+    list of list of str
+        A list where each element is a list of two-digit strings representing activity codes for each interval.
+    Raises
+    ------
+    ValueError
+        If interval_time is not a positive integer.
+        If act_mic is not a list.
+    Examples
+    --------
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=5)
+    [['01', '01', '01', '01', '01'],
+     ['01', '01', '01', '01', '01'],
+     ['04', '01', '01', '01', '01']]
+    >>> create_act_mlc_list([101010101, 101010101, 401010101], interval_time=3)
+    [['01', '01', '01'], ['01', '01', '01'], ['01', '01', '01']]
+    >>> create_act_mlc_list([6900070000, 1, 14, 69, 7, 0], interval_time=1)
+    [['00'], ['01'], ['14'], ['69'], ['07'], ['00']]
+    """    
+    # Check interval_time is int and > 0
+    if not isinstance(interval_time, int) or interval_time <= 0:
+        raise ValueError("interval_time must be a positive integer")
 
+    # Check act_mic is a list
+    if not isinstance(act_mic, list):
+        raise ValueError("act_mic must be a list")
 
-def create_act_mlc_list(act_mic):
+    final_act = []
+    output_act = ["00"] * interval_time
     for i in range(len(act_mic)):
         if pd.isna(act_mic[i]):
-            act_mic[i] = ["00", "00", "00", "00", "00"]
+            act_mic[i] = output_act
             continue
-        act_mic[i] = str(int(act_mic[i]))
-        # create by 1min act_mlc
-        if len(act_mic[i]) == 10:
-            act_mic[i] = [act_mic[i][:2], act_mic[i][2:4], act_mic[i][4:6], act_mic[i][6:8], act_mic[i][8:10]]
-        elif len(act_mic[i]) == 9:
-            act_mic[i] = ["0" + act_mic[i][:1], act_mic[i][1:3], act_mic[i][3:5], act_mic[i][5:7], act_mic[i][7:9]]
-        else:
-            # case act_mic = 0 by remove_valid()
-            act_mic[i] = ["00", "00", "00", "00", "00"]
-    return act_mic
+        # extract valid value from act_mic[i], need pad zero to left to make sure length is even
+       
+        # Pad zeros to left to make sure length is 2*interval_time
+        desired_length = interval_time * 2
+        current_act = str(int(act_mic[i])).zfill(desired_length)
+
+        # seperate each 2 digit to a list
+        total_length = len(current_act)
+        valid_act_mlc =  current_act[total_length - desired_length : total_length]
+        output_act = [valid_act_mlc[j:j+2] for j in range(0, len(valid_act_mlc), 2)]
+        
+        # save to output list
+        final_act.append(output_act)
+    return final_act

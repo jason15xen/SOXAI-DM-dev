@@ -545,7 +545,7 @@ def compute_weighted_score(df_day: pd.DataFrame) -> float:
         avg (float): Weighted mean of the row for the current day.
     '''
     
-    if df_day['sleep_duration'] is None:
+    if df_day['sleep_duration'] is None or pd.isna(df_day['sleep_duration']):
         return None
     
     score_columns = ['sleep_duration','sleep_efficiency',
@@ -557,7 +557,7 @@ def compute_weighted_score(df_day: pd.DataFrame) -> float:
     weight_others = (1.0 - weight_duration)/(len(score_columns)-1)
     avg = weight_duration * df_day['sleep_duration']
     for col in score_columns:
-        if col == 'sleep_duration' or not df_day[col]:
+        if col == 'sleep_duration' or pd.isna(df_day[col]):
             continue
         avg += weight_others*df_day[col]
         

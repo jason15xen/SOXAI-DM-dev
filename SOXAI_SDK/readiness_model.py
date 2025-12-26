@@ -66,15 +66,24 @@ def get_score(measurement: float, avg_measurement:float, deviation:float):
     '''Get a percentage score based on the average measurement
         and the allowable deviation in a probability distribution function.'''
     
+    # Error prevention: Avoid division by zero
+    deviation = max(deviation, 1*(10)**(-10))
+    
     normal_dist = norm(loc=avg_measurement, scale=deviation)
     x_values = np.linspace(avg_measurement - deviation, avg_measurement + deviation, 1000)
     pdf_values = normal_dist.pdf(x_values)
     pdf_values_normalized = normalize_between_0_and_1(pdf_values)
     #plt.plot(x_values, pdf_values_normalized)
     pdf_interpolation = interp1d(x_values, pdf_values_normalized, kind='linear', fill_value=0.0, bounds_error=False)
-    score = pdf_interpolation(measurement)
+    score = pdf_interpolation(measurement) * 100
     
-    return score*100
+    # Error prevention: No data
+    if np.isnan(score): 
+        score = 0
+    else:
+        score = max(1, score) 
+    
+    return score
 
 def RHR_score_fn(RHR_avg: float, RHR_last:float, RHR_std: float):
     '''Computes RHR score. Compares your previous night's lowest HR against 
@@ -98,18 +107,29 @@ def sleep_score_fn(sleep_avg: float, sleep_std: float,
     
     sleep_last += nap_today
     b = avg_percent / math.sqrt(sleep_avg)
+    score = min(math.sqrt(sleep_last) * b, 100) 
+    
+    # Error prevention (no data)
+    if np.isnan(score):
+        score = 0    
+    else: 
+        score = max(1, score)
    
-    return min(math.sqrt(sleep_last) * b, 100) 
+    return score
 
 def sleep_balance_fn(sleep_avg_14: float, target_sleep = 8 * 60 * 60):
     '''Calculates the sleep balance score'''
     sleep_avg_14 = sleep_avg_14* 60 # units changed to seconds
     sleep_debt = target_sleep - sleep_avg_14
+    
+    # Error prevention (no data)
+    if np.isnan(sleep_debt): 
+        return 0
     if sleep_debt <= 0 :
          return 100
     else: 
         score = min(100, (1 - abs(target_sleep - sleep_avg_14)/target_sleep) * 100 )
-        return max(0, score)
+        return max(1, score)
     
 def regularity_fn(bedtime_avg: float, wakeup_avg: float, bedtime_last: float, 
                   wakeup_last: float, deviation = 180):
@@ -135,7 +155,14 @@ def activity_score_fn(fortnight_avg: float, fortnight_cals: float,
     # Caloric score
     cal_score = activity_improvement_score(historic_cals, fortnight_cals, cal_goal, max_cal_limit)
     
-    return (cal_score + step_score)/2
+    # Error prevention (no data)
+    score = (cal_score + step_score)/2
+    if np.isnan(score):
+        score = 0
+    else:
+        score = max(1, score)
+
+    return score
 
 def activity_improvement_score(longterm_avg: float, recent_values: float, 
                                goal : int, max_limit: int):
@@ -158,51 +185,45 @@ def activity_improvement_score(longterm_avg: float, recent_values: float,
         base_score = 80 # Base score for steps or calories under the goal
         if recent_values > longterm_avg : # an increase from the average, but still less than step goal
             score = min(base_score, (( (1 - (recent_values - longterm_avg)/longterm_avg)* base_score) +  100*recent_values/goal) /2 )
-            return max(score, 0)
+            return max(score, 1)
         
         else: # Decrease from the average and less than step or calorie goal
             score = ( ((1 - (longterm_avg - recent_values)/longterm_avg)* base_score) +  100*recent_values/goal) /2
-            return max(score, 0) 
+            return max(score, 1) 
 
 def relax_score_fn(calories_burned_sequence: list) :
     '''The function to calculate the relaxation score, which is part of
         the balance contributor. This function promotes rest between days
         of high activity'''
-     
-    max_calories = max(calories_burned_sequence)
+        
+    # Error prevention (no data)
+    non_nan_values = [cal for cal in calories_burned_sequence if not np.isnan(cal)]
+    non_same_values = np.unique(non_nan_values)
+    if len(non_nan_values) <= 1 or len(non_same_values) <= 1:
+        return np.nan
+    
+    max_calories = np.nanmax(calories_burned_sequence)
     rest_day_criteria = calculate_rest_day_criteria(max_calories)
     expected_rest_day_interval = 5
     
     rest_needed = round(len(calories_burned_sequence)/expected_rest_day_interval )
     
+    # Error prevention (no data)
+    if not rest_needed: # Shouldn't occur is len(calories_burned_sequence) is 14 or 30
+        return np.nan
+    
     # Rest days and local maximum in calories burned
-    rest_days, rest_cals = [], []
-    max_calories_indices = []
-    for i, calories in enumerate(calories_burned_sequence):
-        if calories <= rest_day_criteria:
-            rest_days.append(i)
-            rest_cals.append(1-((rest_day_criteria - calories)/rest_day_criteria))
-        if i > 0 and i < len(calories_burned_sequence) - 1:
-            if calories_burned_sequence[i] > calories_burned_sequence[i - 1] and calories_burned_sequence[i] > calories_burned_sequence[i + 1]:
-                max_calories_indices.append(i)
-        elif i == 0:
-            if calories_burned_sequence[i] >= calories_burned_sequence[i + 1]:
-                max_calories_indices.append(i)
-        elif i == len(calories_burned_sequence) - 1 :
-            if calories_burned_sequence[i] >= calories_burned_sequence[i - 1] :
-                max_calories_indices.append(i)
-
-    rest_cals = sorted(rest_cals, reverse=True)
-    rest_achieved = sum(rest_cals[:rest_needed])/rest_needed
-     
-    # Spread range
-    spread_ranges = list(range(0, len(calories_burned_sequence), expected_rest_day_interval))
-    spread_adjustment = min(1, len(np.unique([spread_intensity(spread_ranges, rest_day) for rest_day in rest_days]))/(len(spread_ranges)-1))
+    rest_days = [i for i in range(len(calories_burned_sequence)) if calories_burned_sequence[i] <= rest_day_criteria]
+    spread_days = [0] + rest_days + [len(calories_burned_sequence) - 1]
+    spread = [i for i in np.diff(spread_days) if i > expected_rest_day_interval]
+    
+    rest_achieved = min(1, len(rest_days)/rest_needed)
+    spread_adjustment = max(0, min(1, (rest_needed-len(spread))/rest_needed))
 
     # Rest score
-    rest_score = rest_achieved * 0.7 + 0.3 * spread_adjustment
-    rest_score = max(rest_score, 0)
-    return min(rest_score*100, 100)
+    rest_score = (rest_achieved * 0.5 + 0.5 * spread_adjustment) * 100
+    rest_score = max(rest_score, 1)
+    return min(rest_score, 100)
 
 def balance_score_fn(fortnight_steps_avg: float, fortnight_cals_avg: float,
                      steps_avg: float, cals_avg: float, 
@@ -220,8 +241,11 @@ def balance_score_fn(fortnight_steps_avg: float, fortnight_cals_avg: float,
         fortnight_cal_intensity = eval(fortnight_cal_intensity)
     relax_score = relax_score_fn(fortnight_cal_intensity)
     
+    # Error prevention (no data)
+    if np.isnan(relax_score) or np.isnan(activity_score):
+        return 0
     balance_score = (activity_score + relax_score)/2
-    return balance_score
+    return  max(1, balance_score)
 
 def recovery_score_fn(df_last: pd.DataFrame):
     '''The Recovery index is the amount of time you’ve slept 
@@ -235,7 +259,7 @@ def recovery_score_fn(df_last: pd.DataFrame):
     RHR to reach its lowest point within the first half of the night"'''
     
     if df_last['health_hr_mean'].isna().all():
-        return np.nan
+        return 0
     needed_recovery = 6 * 60 * 60 # in seconds (defined by Oura)
     
     HR_df = df_last[['_time','health_hr_mean']].copy()
@@ -247,7 +271,7 @@ def recovery_score_fn(df_last: pd.DataFrame):
     if recovery_time > needed_recovery :
         return 100
     else:
-        score =  max(0, (1 - abs(needed_recovery - recovery_time - stable_time) / needed_recovery)*100)
+        score =  max(1, (1 - abs(needed_recovery - recovery_time - stable_time) / needed_recovery)*100)
         return min(score, 100)
 
 
@@ -372,20 +396,20 @@ if __name__ == "__main__":
             today = daily_df_today['_time'].iloc[row]
             
             # (1) RHR contributor
-            RHR_avg = daily_df_30days['weighed_sleep_hr_mean'].iloc[row]
-            RHR_std = daily_df_30days['weighed_std_sleep_hr_mean'].iloc[row]
-            RHR_last = daily_df_today['sleep_hr_mean'].iloc[row]
+            RHR_avg = daily_df_30days['weighted_mean_sleep_hr_min'].iloc[row]
+            RHR_std = daily_df_30days['weighted_std_sleep_hr_min'].iloc[row]
+            RHR_last = daily_df_today['sleep_hr_min'].iloc[row]
             RHR_score = RHR_score_fn(RHR_avg, RHR_last, RHR_std)
 
             # (2) HRV Balance Contributor
-            HRV_avg = daily_df_30days['weighted_sleep_hrv_mean'].iloc[row]
-            HRV_std = daily_df_30days['weighed_std_sleep_hrv_mean'].iloc[row]
-            HRV_last = daily_df_14days['weighted_sleep_hrv_mean'].iloc[row]
+            HRV_avg = daily_df_30days['weighted_mean_sleep_hrv_mean'].iloc[row]
+            HRV_std = daily_df_30days['weighted_std_sleep_hrv_mean'].iloc[row]
+            HRV_last = daily_df_14days['weighted_mean_sleep_hrv_mean'].iloc[row]
             HRV_score = get_score(HRV_last, HRV_avg, HRV_std)
 
             # (3) Temperature Contributor
-            temp_avg = daily_df_30days['weighed_health_temperature_min'].iloc[row]
-            temp_std = daily_df_30days['weighed_std_health_temperature_min'].iloc[row]
+            temp_avg = daily_df_30days['weighted_mean_health_temperature_min'].iloc[row]
+            temp_std = daily_df_30days['weighted_std_health_temperature_min'].iloc[row]
             temp_last = daily_df_today['health_temperature_min'].iloc[row]
             temp_score = get_score(temp_last, temp_avg, 2.0) # 2.0 degree deviation
             
@@ -396,14 +420,14 @@ if __name__ == "__main__":
             recovery_score = recovery_score_fn(df_last)
             
             # (5) Sleep Contributor
-            sleep_avg = daily_df_30days['weighed_sleep_total_time_true'].iloc[row]
-            sleep_std = daily_df_30days['weighed_std_sleep_total_time_true'].iloc[row]
+            sleep_avg = daily_df_30days['weighted_mean_sleep_total_time_true'].iloc[row]
+            sleep_std = daily_df_30days['weighted_std_sleep_total_time_true'].iloc[row]
             nap_last = daily_df_today['sleep_nap_time'].iloc[row]
             sleep_last = daily_df_today['sleep_total_time_true'].iloc[row] 
             sleep_score = sleep_score_fn(sleep_avg, sleep_std,sleep_last, nap_last)
             
             # (6) Sleep Balance Contributor
-            sleep_avg = daily_df_14days['weighed_sleep_total_time_true'].iloc[row]
+            sleep_avg = daily_df_14days['weighted_mean_sleep_total_time_true'].iloc[row]
             target_sleep = 8*60*60
             sleep_balance_score = sleep_balance_fn(sleep_avg, target_sleep = 8 * 60 * 60)
             
@@ -435,8 +459,8 @@ if __name__ == "__main__":
 
 
             # Readiness Score
-            readiness_score =  np.nanmean([RHR_score, HRV_score, temp_score, recovery_score, sleep_score, 
-                                           sleep_balance_score, regularity_score, activity_score, balance_score])
+            readiness_score =  np.nanmean([i for i in [RHR_score, HRV_score, temp_score, recovery_score, sleep_score, 
+                                           sleep_balance_score, regularity_score, activity_score, balance_score] if i!= 0])
             
             # Save results for analysis
             results['day'].append(today)

@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: debug_data_process",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/debug_data_process.py",
+      "console": "integratedTerminal"
+    }
+  ]
+}
