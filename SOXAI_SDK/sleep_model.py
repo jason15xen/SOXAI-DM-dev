@@ -326,11 +326,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         # Define defaults (in cases with no sleep data)
         ahi_max, latency = 0, 0 
         SPO2_features_output = []
-        nap_data = [{
-                                "nap_time": 0,
-                                "nap_start_time": None,
-                                "nap_end_time": None
-                            }]
+        nap_data = []
         detail_out = {
                         "time": [],
                         "hr_mean": [],
@@ -563,7 +559,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
         health_detail = result_dict.get("daily_detail")
         nap_data = result_dict.get("nap_data")
         
-        # Default
+        # Default (for when there's no sleep data)
         daily_out = {
                         "sleep_start_time": None,
                         "sleep_start_time_include_latency": None,
@@ -580,7 +576,7 @@ class SleepModel(BaseEstimator, RegressorMixin):
                         "sleep_efficiency": 0,
                         "sleep_efficiency_include_latency": 0,
                         "sleep_nap_time": 0,
-                        "sleep_nap_data": nap_data,
+                        "sleep_nap_data": [],
                         "sleep_hr_mean": 0,
                         "sleep_hr_min": 0,
                         "sleep_hrv_mean": 0,
@@ -601,6 +597,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_cluster = result_dict.get("sleep_cluster")
             latency = result_dict.get("latency")
             spo2_data_list = result_dict.get("spo2_data_list")
+            
+            # Update nap data (only when there's sleep data)
+            daily_out["sleep_nap_data"] = nap_data
             daily_out["sleep_nap_time"] = sum([dic["nap_time"] for dic in nap_data]) 
             daily_out["sleep_ahi_max"] = result_dict.get("max_ahi")
             
