@@ -285,6 +285,13 @@ def data_process(
                 _, daily_info, activity_category = activity_pipeline_5min.fit_transform(ring_data_dict)
         except Exception:
             features, daily_info, activity_category = None, None, None
+
+        if not features or not daily_info:
+            return {
+                'detail': {key: [] for key in detail_keys},
+                'daily_info': {key: 0 for key in daily_keys},
+                'activity_category': []
+            }
     elif process_type == 'health':
         # calculate daily info based on features
         try:
@@ -300,6 +307,12 @@ def data_process(
                 _, daily_info = health_pipeline_5min.fit_transform(ring_data_dict)
         except Exception:
             features, daily_info = None, None
+
+        if not features or not daily_info:
+            return {
+                'detail': {key: [] for key in detail_keys},
+                'daily_info': {key: 0 for key in daily_keys}
+            }
     else:
         return {'detail': {}, 'daily_info': {}}
 

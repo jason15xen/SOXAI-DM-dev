@@ -36,3 +36,5 @@ MANIFEST
 debug_output/
 
 .venv/*
+
+.DS_Store
