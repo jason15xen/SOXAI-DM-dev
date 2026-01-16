@@ -709,9 +709,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_new.append(last_group)
             
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
-            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None, 0: None})
-            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None, 0: None})
-            df_ds['respiration'] = df_ds['respiration'].replace({np.nan: None, 0: None})
+            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
+            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
+            df_ds['respiration'] = df_ds['respiration'].replace({np.nan: None})
             
             detail_out_N = df_ds.to_dict(orient='list')
             detail_out = {
