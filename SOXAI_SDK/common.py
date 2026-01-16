@@ -374,7 +374,7 @@ def get_influx_db_feature(csv_file_name, day_list, local_time_zone_minus):
 
     # features = df_list['2023-01-31'].to_dict('list')
 
-def post_processing(sleep_data: dict, act_data: dict, health_data: dict) -> tuple[dict, dict, dict]:
+def post_data_process(sleep_data: dict, act_data: dict, health_data: dict) -> tuple[dict, dict, dict]:
     '''
     A function for post processing of sleep, activity, and health data.
     
