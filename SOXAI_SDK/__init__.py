@@ -1,5 +1,5 @@
 from SOXAI_SDK.main import main
-from SOXAI_SDK.common import data_process, get_influx_db_feature, rename_df_column, convert_to_ML_feature, post_processing
+from SOXAI_SDK.common import data_process, get_influx_db_feature, rename_df_column, convert_to_ML_feature, post_data_process
 from SOXAI_SDK.preprocessing import TimeFilterFeatures, FeaturesProcess
 from SOXAI_SDK.util.time import convert_to_local_time
 from SOXAI_SDK.util.plot import plot_data
