@@ -1,162 +1,742 @@
 {
     "description": "Test case for Sleep Score Calculation",
     "input": {
-        "age": 30,
+        "age": 67,
         "location": [
-            null,
-            null
+            35.68,
+            139.76
         ]
     },
     "expected_results": [
         {
-            "sleep_duration": 84.55006580557404,
-            "sleep_efficiency": 94.49760765550239,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 0,
-            "sleep_breathing": 0.0,
-            "nwaso": 21.387540424295075,
-            "sleep_score": 80.0870427770743
-        },
-        {
-            "sleep_duration": 0.0,
-            "sleep_efficiency": 0.0,
-            "sleep_latency": 0.0,
-            "sleep_timing": 0.0,
-            "sleep_alertness": 0.0,
-            "sleep_breathing": 0.0,
-            "nwaso": 0.0,
-            "sleep_score": 0.0
-        },
-        {
-            "sleep_duration": 100.0,
-            "sleep_efficiency": 90.76923076923077,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 92.85714285714286,
-            "sleep_breathing": 85.0,
-            "nwaso": 38.849715791853576,
-            "sleep_score": 86.78229848831816
-        },
-        {
-            "sleep_duration": 89.11859805222734,
-            "sleep_efficiency": 94.23963133640552,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 100.0,
-            "sleep_breathing": 25.0,
-            "nwaso": 55.85106368711952,
-            "sleep_score": 80.60132758225033
-        },
-        {
-            "sleep_duration": 80.06735099839652,
-            "sleep_efficiency": 90.54373522458629,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 91.66666666666666,
-            "sleep_breathing": 75.0,
-            "nwaso": 21.387540424295075,
-            "sleep_score": 79.80932761627778
-        },
-        {
-            "sleep_duration": 26.690082834024377,
-            "sleep_efficiency": 88.40125391849529,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 91.62234042553192,
-            "sleep_breathing": 95.0,
-            "nwaso": 10.933340997214264,
-            "sleep_score": 48.41117872316406
-        },
-        {
-            "sleep_duration": 90.93985533467095,
-            "sleep_efficiency": 99.48275862068967,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 93.09895833333334,
-            "sleep_breathing": 85.0,
-            "nwaso": 89.8354453798105,
-            "sleep_score": 94.05100252407206
-        },
-        {
-            "sleep_duration": 100.0,
-            "sleep_efficiency": 94.45350734094616,
-            "sleep_latency": 0.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 98.99193548387096,
-            "sleep_breathing": 95.0,
-            "nwaso": 21.387540424295075,
-            "sleep_score": 84.97216387485203
-        },
-        {
-            "sleep_duration": 1.0,
-            "sleep_efficiency": 100.0,
-            "sleep_latency": 100.0,
+            "sleep_duration": 77.22420427944942,
+            "sleep_efficiency": 95.37037037037037,
+            "sleep_latency": 25.444845143065503,
             "sleep_timing": 1.0,
-            "sleep_alertness": 98.96694214876032,
-            "sleep_breathing": 95.0,
-            "nwaso": 98.7099443976785,
-            "sleep_score": 32.84512576976259
+            "sleep_alertness": 0,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 38.14960918652143
         },
         {
-            "sleep_duration": 51.044494695167344,
-            "sleep_efficiency": 97.87878787878788,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 99.69879518072288,
-            "sleep_breathing": 65.0,
-            "nwaso": 93.62766708758375,
-            "sleep_score": 86.74996354889456
+            "sleep_duration": 65.65141039433048,
+            "sleep_efficiency": 97.2451790633609,
+            "sleep_latency": 12.815464839697698,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 67.3170731707317,
+            "sleep_breathing": 1,
+            "nwaso": 100.0,
+            "sleep_score": 49.0041610668744
         },
         {
-            "sleep_duration": 60.23777325248945,
-            "sleep_efficiency": 95.77464788732394,
-            "sleep_latency": 70.13668346025867,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 99.55156950672645,
-            "sleep_breathing": 50.0,
-            "nwaso": 32.320881421509355,
-            "sleep_score": 72.5745079326154
+            "sleep_duration": 50,
+            "sleep_efficiency": 82.86969253294289,
+            "sleep_latency": 91.12235708000425,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 88.59649122807018,
+            "sleep_breathing": 1,
+            "nwaso": 21.387540424295075,
+            "sleep_score": 47.71086875218749
         },
         {
-            "sleep_duration": 100.0,
-            "sleep_efficiency": 98.55855855855856,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 91.05113636363636,
-            "sleep_breathing": 85.0,
-            "nwaso": 69.7079511180969,
-            "sleep_score": 92.04537800575596
+            "sleep_duration": 93.49182520618452,
+            "sleep_efficiency": 94.67592592592592,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 92.10526315789474,
+            "sleep_breathing": 1,
+            "nwaso": 60.23725621614865,
+            "sleep_score": 62.93003864373626
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 97.45222929936305,
+            "sleep_latency": 49.35753506784209,
+            "sleep_timing": 0.4110642403623897,
+            "sleep_alertness": 95.62146892655367,
+            "sleep_breathing": 40.0,
+            "nwaso": 21.387540424295075,
+            "sleep_score": 57.74711970834518
+        },
+        {
+            "sleep_duration": 95.50636199229983,
+            "sleep_efficiency": 92.03539823008849,
+            "sleep_latency": 93.17490464008843,
+            "sleep_timing": 22.64198019356682,
+            "sleep_alertness": 99.71428571428571,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 63.99866478003351
+        },
+        {
+            "sleep_duration": 39.28605945788919,
+            "sleep_efficiency": 77.88697788697789,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 66.8421052631579,
+            "sleep_breathing": 10.0,
+            "nwaso": 52.24577575053839,
+            "sleep_score": 44.03662626811179
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 91.53543307086615,
+            "sleep_latency": 80.46008447292068,
+            "sleep_timing": 2.979849912297862,
+            "sleep_alertness": 87.66666666666667,
+            "sleep_breathing": 1,
+            "nwaso": 55.85106368711952,
+            "sleep_score": 59.78472825855299
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 95.32520325203252,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 89.80263157894737,
+            "sleep_breathing": 1,
+            "nwaso": 60.23725621614865,
+            "sleep_score": 63.62358443530407
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 91.68356997971603,
+            "sleep_latency": 73.7794289077852,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 97.43589743589743,
+            "sleep_breathing": 1,
+            "nwaso": 60.23725621614865,
+            "sleep_score": 60.44802179136389
         },
         {
             "sleep_duration": 1.0,
-            "sleep_efficiency": 98.33333333333333,
-            "sleep_latency": 100.0,
-            "sleep_timing": 100.0,
-            "sleep_alertness": 99.88938053097345,
-            "sleep_breathing": 1.0,
-            "nwaso": 97.419888795357,
-            "sleep_score": 33.04284017731092
-        },
-        {
-            "sleep_duration": 0.0,
-            "sleep_efficiency": 0.0,
-            "sleep_latency": 0.0,
-            "sleep_timing": 0.0,
-            "sleep_alertness": 0.0,
-            "sleep_breathing": 0.0,
-            "nwaso": 0.0,
-            "sleep_score": 0.0
-        },
-        {
-            "sleep_duration": 1.9267679157290325,
-            "sleep_efficiency": 82.37288135593221,
+            "sleep_efficiency": 57.45614035087719,
             "sleep_latency": 1.0,
-            "sleep_timing": 35.887676474802824,
-            "sleep_alertness": 100.0,
-            "sleep_breathing": 90.0,
+            "sleep_timing": 59.673580195045886,
+            "sleep_alertness": 95.83333333333334,
+            "sleep_breathing": 1,
             "nwaso": 21.387540424295075,
-            "sleep_score": 23.132600633106094
+            "sleep_score": 15.6233729535701
+        },
+        {
+            "sleep_duration": 87.57142829900278,
+            "sleep_efficiency": 92.90780141843972,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 86.38392857142857,
+            "sleep_breathing": 100,
+            "nwaso": 0,
+            "sleep_score": 77.81052638147851
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 93.55509355509356,
+            "sleep_latency": 12.815464839697698,
+            "sleep_timing": 47.72143925197297,
+            "sleep_alertness": 60.80586080586081,
+            "sleep_breathing": 70.0,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 61.40222587750433
+        },
+        {
+            "sleep_duration": 44.774518108847275,
+            "sleep_efficiency": 89.75069252077562,
+            "sleep_latency": 66.30708085416109,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 66.17647058823529,
+            "sleep_breathing": 30.0,
+            "nwaso": 89.8354453798105,
+            "sleep_score": 49.6693568215072
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 90.55793991416309,
+            "sleep_latency": 77.22420427944948,
+            "sleep_timing": 84.03908086030576,
+            "sleep_alertness": 91.26506024096386,
+            "sleep_breathing": 30.0,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 73.13371444096225
+        },
+        {
+            "sleep_duration": 1.0,
+            "sleep_efficiency": 82.6086956521739,
+            "sleep_latency": 1.0,
+            "sleep_timing": 39.38927530127509,
+            "sleep_alertness": 88.70481927710844,
+            "sleep_breathing": 1,
+            "nwaso": 93.62766708758375,
+            "sleep_score": 20.288697154542746
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 90.0,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 83.130081300813,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 57.71261666100804
+        },
+        {
+            "sleep_duration": 47.84322097222217,
+            "sleep_efficiency": 93.71428571428572,
+            "sleep_latency": 25.444845143065503,
+            "sleep_timing": 28.32764989760944,
+            "sleep_alertness": 90.06622516556291,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 47.132780697491775
+        },
+        {
+            "sleep_duration": 87.99337207781169,
+            "sleep_efficiency": 87.94642857142857,
+            "sleep_latency": 58.13405221049993,
+            "sleep_timing": 10.542454080912153,
+            "sleep_alertness": 82.78145695364239,
+            "sleep_breathing": 1,
+            "nwaso": 69.7079511180969,
+            "sleep_score": 56.729387858913086
+        },
+        {
+            "sleep_duration": 78.326487841585,
+            "sleep_efficiency": 94.9238578680203,
+            "sleep_latency": 100,
+            "sleep_timing": 77.6568586702843,
+            "sleep_alertness": 93.47222222222223,
+            "sleep_breathing": 1,
+            "nwaso": 97.419888795357,
+            "sleep_score": 77.3999021996384
+        },
+        {
+            "sleep_duration": 50,
+            "sleep_efficiency": 97.10144927536231,
+            "sleep_latency": 25.444845143065503,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 86.58854166666666,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 42.569221696706855
+        },
+        {
+            "sleep_duration": 73.77942890778519,
+            "sleep_efficiency": 85.71428571428571,
+            "sleep_latency": 1.0,
+            "sleep_timing": 50.43925792277153,
+            "sleep_alertness": 94.55645161290323,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 49.91530669252156
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 86.09022556390977,
+            "sleep_latency": 1.0,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 63.11475409836065,
+            "sleep_breathing": 1,
+            "nwaso": 83.76743848175882,
+            "sleep_score": 47.56748830628989
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 95.6,
+            "sleep_latency": 94.96751044614204,
+            "sleep_timing": 21.762518348283148,
+            "sleep_alertness": 89.48863636363636,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 61.81098578347212
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 94.75806451612904,
+            "sleep_latency": 25.444845143065503,
+            "sleep_timing": 46.89747367697096,
+            "sleep_alertness": 92.65625,
+            "sleep_breathing": 1,
+            "nwaso": 75.77595801614856,
+            "sleep_score": 62.21894162175915
+        },
+        {
+            "sleep_duration": 1.0,
+            "sleep_efficiency": 93.7062937062937,
+            "sleep_latency": 25.444845143065503,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 13.541666666666663,
+            "sleep_breathing": 1,
+            "nwaso": 93.62766708758375,
+            "sleep_score": 15.088031506907306
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 93.81663113006397,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 89.59537572254335,
+            "sleep_breathing": 1,
+            "nwaso": 100.0,
+            "sleep_score": 69.05885812180104
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 87.88501026694045,
+            "sleep_latency": 1.0,
+            "sleep_timing": 19.569696115949373,
+            "sleep_alertness": 39.402173913043484,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 41.68208614083408
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 87.99212598425197,
+            "sleep_latency": 88.81679835366604,
+            "sleep_timing": 28.401904419823033,
+            "sleep_alertness": 98.25174825174825,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 62.045830333676086
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 92.42424242424242,
+            "sleep_latency": 83.4770995087495,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 89.22413793103449,
+            "sleep_breathing": 1,
+            "nwaso": 97.419888795357,
+            "sleep_score": 66.07790980848334
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 97.15370018975332,
+            "sleep_latency": 100,
+            "sleep_timing": 46.06966322278795,
+            "sleep_alertness": 98.36309523809523,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 69.5005973343631
+        },
+        {
+            "sleep_duration": 93.17490464008844,
+            "sleep_efficiency": 82.09255533199196,
+            "sleep_latency": 70.13668346025864,
+            "sleep_timing": 30.89270888720661,
+            "sleep_alertness": 89.0,
+            "sleep_breathing": 25.0,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 61.30665258734275
+        },
+        {
+            "sleep_duration": 85.8171617441688,
+            "sleep_efficiency": 91.31455399061032,
+            "sleep_latency": 80.46008447292068,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 88.03418803418803,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 53.78346050973302
+        },
+        {
+            "sleep_duration": 90.75546324981158,
+            "sleep_efficiency": 90.72398190045249,
+            "sleep_latency": 91.12235708000425,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 85.47486033519553,
+            "sleep_breathing": 1,
+            "nwaso": 77.69943158370715,
+            "sleep_score": 62.25372773559586
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 91.16997792494482,
+            "sleep_latency": 53.81499695877924,
+            "sleep_timing": 20.856274405589915,
+            "sleep_alertness": 98.30246913580247,
+            "sleep_breathing": 1,
+            "nwaso": 89.8354453798105,
+            "sleep_score": 64.8541662578467
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 98.74476987447699,
+            "sleep_latency": 25.444845143065503,
+            "sleep_timing": 0.8478136594829874,
+            "sleep_alertness": 86.94444444444444,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 48.97715834967331
+        },
+        {
+            "sleep_duration": 87.14281671851911,
+            "sleep_efficiency": 86.91796008869179,
+            "sleep_latency": 100,
+            "sleep_timing": 67.28134655514664,
+            "sleep_alertness": 93.4451219512195,
+            "sleep_breathing": 1,
+            "nwaso": 49.78305678906786,
+            "sleep_score": 69.22432887180642
+        },
+        {
+            "sleep_duration": 91.55331288553433,
+            "sleep_efficiency": 95.88235294117648,
+            "sleep_latency": 70.13668346025867,
+            "sleep_timing": 66.05198413093615,
+            "sleep_alertness": 93.93939393939394,
+            "sleep_breathing": 1,
+            "nwaso": 49.78305678906786,
+            "sleep_score": 66.76382630662393
+        },
+        {
+            "sleep_duration": 86.26574084242047,
+            "sleep_efficiency": 96.05911330049261,
+            "sleep_latency": 100,
+            "sleep_timing": 6.008751434469904,
+            "sleep_alertness": 93.35443037974683,
+            "sleep_breathing": 1,
+            "nwaso": 0,
+            "sleep_score": 63.61467265952163
+        },
+        {
+            "sleep_duration": 50,
+            "sleep_efficiency": 94.64033850493652,
+            "sleep_latency": 12.815464839697698,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 47.97047970479705,
+            "sleep_breathing": 10.0,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 36.32514269161212
+        },
+        {
+            "sleep_duration": 34.47519754255233,
+            "sleep_efficiency": 91.20234604105572,
+            "sleep_latency": 91.12235708000425,
+            "sleep_timing": 19.64547462391017,
+            "sleep_alertness": 85.44520547945206,
+            "sleep_breathing": 1,
+            "nwaso": 60.23725621614865,
+            "sleep_score": 43.86196115490279
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 91.41104294478528,
+            "sleep_latency": 62.30215361952411,
+            "sleep_timing": 43.77398481840305,
+            "sleep_alertness": 19.23076923076923,
+            "sleep_breathing": 1,
+            "nwaso": 0,
+            "sleep_score": 52.78632510224694
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 96.88195991091314,
+            "sleep_latency": 60.23777325248943,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 55.65789473684211,
+            "sleep_breathing": 25.0,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 53.80390624172831
+        },
+        {
+            "sleep_duration": 94.39928065170824,
+            "sleep_efficiency": 83.91038696537679,
+            "sleep_latency": 1.0,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 62.643678160919535,
+            "sleep_breathing": 30.0,
+            "nwaso": 32.320881421509355,
+            "sleep_score": 43.32488959993056
+        },
+        {
+            "sleep_duration": 50,
+            "sleep_efficiency": 92.93628808864266,
+            "sleep_latency": 44.77451810884727,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 42.1875,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 37.25093450339046
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 93.18181818181817,
+            "sleep_latency": 77.22420427944948,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 84.40860215053763,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 56.2377629148084
+        },
+        {
+            "sleep_duration": 90.38161677795905,
+            "sleep_efficiency": 91.74311926605505,
+            "sleep_latency": 100,
+            "sleep_timing": 83.34616865045169,
+            "sleep_alertness": 97.5609756097561,
+            "sleep_breathing": 1,
+            "nwaso": 52.24577575053839,
+            "sleep_score": 73.6110937221086
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 95.2191235059761,
+            "sleep_latency": 100,
+            "sleep_timing": 66.30708085416106,
+            "sleep_alertness": 50.0,
+            "sleep_breathing": 1,
+            "nwaso": 41.7915763234576,
+            "sleep_score": 64.75968295479926
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 96.5909090909091,
+            "sleep_latency": 49.35753506784209,
+            "sleep_timing": 40.76611179125067,
+            "sleep_alertness": 95.15625,
+            "sleep_breathing": 35.0,
+            "nwaso": 0,
+            "sleep_score": 69.47846765833364
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 86.21323529411765,
+            "sleep_latency": 80.46008447292068,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 48.08558558558559,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 49.37387723983818
+        },
+        {
+            "sleep_duration": 74.3676300794192,
+            "sleep_efficiency": 94.1025641025641,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 85.19021739130434,
+            "sleep_breathing": 1,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 54.931235271361565
+        },
+        {
+            "sleep_duration": 50,
+            "sleep_efficiency": 96.20637329286798,
+            "sleep_latency": 49.35753506784209,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 75.78534031413614,
+            "sleep_breathing": 1,
+            "nwaso": 87.55966018953208,
+            "sleep_score": 51.27270126633976
+        },
+        {
+            "sleep_duration": 73.77942890778519,
+            "sleep_efficiency": 97.08222811671088,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 58.09352517985611,
+            "sleep_breathing": 1,
+            "nwaso": 75.77595801614856,
+            "sleep_score": 57.818734317214385
+        },
+        {
+            "sleep_duration": 50,
+            "sleep_efficiency": 91.96969696969697,
+            "sleep_latency": 53.81499695877924,
+            "sleep_timing": 33.364403960692165,
+            "sleep_alertness": 94.0721649484536,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 51.7244255184965
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 95.39473684210526,
+            "sleep_latency": 100,
+            "sleep_timing": 50.910206342465315,
+            "sleep_alertness": 89.11290322580645,
+            "sleep_breathing": 45.0,
+            "nwaso": 21.387540424295075,
+            "sleep_score": 71.68648383352459
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 92.9718875502008,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 88.4920634920635,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 60.911667676024216
+        },
+        {
+            "sleep_duration": 65.51971831323843,
+            "sleep_efficiency": 88.35274542429285,
+            "sleep_latency": 60.23777325248943,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 88.46153846153845,
+            "sleep_breathing": 95.0,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 61.20428725397179
+        },
+        {
+            "sleep_duration": 24.612546454711392,
+            "sleep_efficiency": 87.68328445747801,
+            "sleep_latency": 53.81499695877924,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 85.48387096774194,
+            "sleep_breathing": 1,
+            "nwaso": 41.7915763234576,
+            "sleep_score": 32.68577645332395
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 85.03787878787878,
+            "sleep_latency": 1.0,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 86.34615384615385,
+            "sleep_breathing": 1,
+            "nwaso": 21.387540424295075,
+            "sleep_score": 41.82451043690396
+        },
+        {
+            "sleep_duration": 70.13668346025868,
+            "sleep_efficiency": 89.77556109725685,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 76.2,
+            "sleep_breathing": 1,
+            "nwaso": 69.7079511180969,
+            "sleep_score": 57.97431366794463
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 95.50102249488752,
+            "sleep_latency": 100,
+            "sleep_timing": 37.16454340493848,
+            "sleep_alertness": 100,
+            "sleep_breathing": 5.0,
+            "nwaso": 49.78305678906786,
+            "sleep_score": 69.63551752698484
+        },
+        {
+            "sleep_duration": 1.0,
+            "sleep_efficiency": 91.87279151943463,
+            "sleep_latency": 100,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 74.51923076923077,
+            "sleep_breathing": 1,
+            "nwaso": 69.7079511180969,
+            "sleep_score": 22.406664893784153
+        },
+        {
+            "sleep_duration": 47.84322097222217,
+            "sleep_efficiency": 94.52449567723343,
+            "sleep_latency": 100,
+            "sleep_timing": 25.14541193876961,
+            "sleep_alertness": 95.83333333333334,
+            "sleep_breathing": 1,
+            "nwaso": 75.77595801614856,
+            "sleep_score": 54.79121251436563
+        },
+        {
+            "sleep_duration": 86.70757487762877,
+            "sleep_efficiency": 92.43498817966903,
+            "sleep_latency": 100,
+            "sleep_timing": 15.15891725350925,
+            "sleep_alertness": 80.75221238938053,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 59.12905835600588
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 88.81856540084388,
+            "sleep_latency": 25.44484514306552,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 32.49999999999999,
+            "sleep_breathing": 10.0,
+            "nwaso": 41.7915763234576,
+            "sleep_score": 42.65071240962386
+        },
+        {
+            "sleep_duration": 93.80154636309186,
+            "sleep_efficiency": 89.91228070175438,
+            "sleep_latency": 80.46008447292068,
+            "sleep_timing": 29.11893936478792,
+            "sleep_alertness": 75.0,
+            "sleep_breathing": 1,
+            "nwaso": 38.849715791853576,
+            "sleep_score": 58.163223813486916
+        },
+        {
+            "sleep_duration": 43.221132583893414,
+            "sleep_efficiency": 85.18518518518519,
+            "sleep_latency": 10.261163397656475,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 86.17021276595744,
+            "sleep_breathing": 1,
+            "nwaso": 97.419888795357,
+            "sleep_score": 44.53510955994645
+        },
+        {
+            "sleep_duration": 100,
+            "sleep_efficiency": 93.44978165938865,
+            "sleep_latency": 83.4770995087495,
+            "sleep_timing": 10.568020439554966,
+            "sleep_alertness": 90.33333333333333,
+            "sleep_breathing": 5.0,
+            "nwaso": 21.387540424295075,
+            "sleep_score": 57.745110766474504
+        },
+        {
+            "sleep_duration": 74.3676300794192,
+            "sleep_efficiency": 97.34748010610079,
+            "sleep_latency": 12.815464839697698,
+            "sleep_timing": 57.77260535902342,
+            "sleep_alertness": 95.1058201058201,
+            "sleep_breathing": 1,
+            "nwaso": 44.91772268990524,
+            "sleep_score": 54.61810331142378
+        },
+        {
+            "sleep_duration": 87.99337207781169,
+            "sleep_efficiency": 89.54545454545455,
+            "sleep_latency": 25.44484514306552,
+            "sleep_timing": 10.08212453011477,
+            "sleep_alertness": 82.76699029126213,
+            "sleep_breathing": 1,
+            "nwaso": 55.85106368711952,
+            "sleep_score": 50.240550039261166
+        },
+        {
+            "sleep_duration": 91.12235708000429,
+            "sleep_efficiency": 93.7062937062937,
+            "sleep_latency": 100,
+            "sleep_timing": 26.515997269665803,
+            "sleep_alertness": 91.25,
+            "sleep_breathing": 1,
+            "nwaso": 0,
+            "sleep_score": 67.09910800932731
+        },
+        {
+            "sleep_duration": 84.43251191908028,
+            "sleep_efficiency": 88.53211009174312,
+            "sleep_latency": 40.07874989633586,
+            "sleep_timing": 1.0,
+            "sleep_alertness": 34.05172413793104,
+            "sleep_breathing": 20.0,
+            "nwaso": 0,
+            "sleep_score": 44.51584934084838
+        },
+        {
+            "sleep_duration": 85.8171617441688,
+            "sleep_efficiency": 92.39904988123516,
+            "sleep_latency": 60.23777325248943,
+            "sleep_timing": 68.51215434400679,
+            "sleep_alertness": 50.13661202185793,
+            "sleep_breathing": 30.0,
+            "nwaso": 30.858235326243317,
+            "sleep_score": 59.70871236714306
         }
     ]
 }
