@@ -1,5 +1,4 @@
 import pandas as pd
-import os
 from scipy.stats import norm
 from scipy.interpolate import interp1d
 import numpy as np
@@ -331,13 +330,13 @@ def alert_score(df_dd: pd.DataFrame, df_raw: pd.DataFrame, alt_df: pd.DataFrame)
     alertness = max(0, (4 - np.nanmean(sub_df["sleep_f"])) / 4 * 100) # Because we are taking the mean, the sampling rate of sleep_f does not matter
     alertness_contributor = min(100, alertness)
     return [alertness_contributor]
-def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame) -> list:
+def nwaso_fn(df: pd.DataFrame, df_detail: pd.DataFrame) -> list:
     '''
     Calculates the number of separate wakeups in the night and gives a score.
     
     Arguments:
         df (pd.DataFrame): the daily prod dataframe of the user for the current day.
-        df_raw (pd.DataFrame): the raw data dataframe of the user for the current day.
+        df_detail (pd.DataFrame): the sleep data dataframe of the user for the current day.
 
     Returns:
         NWASO (list): a list of a single NWASO score for the current day.
@@ -352,25 +351,23 @@ def nwaso_fn(df: pd.DataFrame, df_raw: pd.DataFrame) -> list:
     if bedtime == wakeup :
         return [None]
     
-    # We must ensure that the data is sampled at 5 minutes since the value of sleep_f is compared to 5 for sleep (5 minute data)
-    df_raw_5min = df_raw_processed_5_min(df_raw)
+    sleep_df = df_detail[(df_detail['_time'] > bedtime) & (df_detail['_time'] < wakeup)].reset_index(drop = True)
+    label_wake = -1
     
-    sleep_df = df_raw_5min[df_raw_5min["_time"] > bedtime]
-    sleep_df = sleep_df[sleep_df["_time"] < wakeup].reset_index(drop=True)
-    
-    if len(sleep_df[sleep_df['sleep_f'] == 5]) == 0 : # No sleep
+    if len(sleep_df[sleep_df['sleep_sleep'] != label_wake]) == 0 : # No sleep
         return [None]
     
-    # Wakeups
-    NWASO_idx = sleep_df.loc[sleep_df["sleep_f"] != 5].index.to_numpy()
-    split_points = np.where(np.diff(NWASO_idx) != 1)[0] + 1
-    wakeup_groups = np.split(NWASO_idx, split_points)
-    wakeup_groups = [
-            g for g in wakeup_groups if 0 not in g and len(sleep_df) - 1 not in g
-            ]
-
-    len_wakeups = [len(g) * 5 for g in wakeup_groups]  # minutes
-    num_wakeups = max(0, len(wakeup_groups))
+    # Wakeups (updated for SleepModel output) 
+    sleep_time = np.array(sleep_df['_time'])
+    sleep_seq = np.array(sleep_df['sleep_sleep'])
+    sleep_idx = np.where(sleep_seq != label_wake)[0]
+    inner = sleep_seq[sleep_idx[0]: sleep_idx[-1] + 1]
+    is_wake = inner == label_wake
+    diffs = np.diff(np.concatenate(([0], is_wake.view(np.int8), [0])))
+    starts = np.where(diffs == 1)[0]
+    ends = np.where(diffs == -1)[0]
+    len_wakeups = (sleep_time[ends] - sleep_time[starts]).astype('timedelta64[m]').astype(int).tolist()
+    num_wakeups = max(0, len(starts))
 
     # Component 1: Number of wakeups
     lim = 7  # for Otsuka-san
@@ -562,274 +559,3 @@ def compute_weighted_score(df_day: pd.DataFrame) -> float:
         avg += weight_others*df_day[col]
         
     return avg
-
-
-if __name__ == "__main__":
-    
-    uid = 'iBohuTXBunTvDDElUyYnaQriiWD2'
-    path_data = r'Sleep Score\Dr Narui'
-    file_name_dp = "dp_iBohuTXBunTvDDElUyYnaQriiWD2.csv"
-    file_name_dd = "dd_iBohuTXBunTvDDElUyYnaQriiWD2.csv"
-    file_name_raw = "raw_iBohuTXBunTvDDElUyYnaQriiWD2.csv"
-    file_name_ss = "sleep_score.csv"
-    current_age = 68
-    
-    # North, East
-    location_coordinates = {'Tokyo': (35.68, 139.76),
-                            'Montreal': (45.5019, -73.5674),
-                            'Sydney': (-33.8688, 151.2093),
-                            'London': (51.5072, 0.1276),
-                            'Paris': (48.8575, 2.3514), 
-                            'New York': (40.7128, -74.0060),
-                            'Vancouver': (49.2827, -123.1207), 
-                            'Johannesburg': (-26.2056, 28.0337)
-                            }
-    
-    north_latitude, east_longitude = location_coordinates['Tokyo']
-    
-    # Previous sleep_score (for comparisons)
-    df_sleep_score = pd.read_csv(os.path.join(path_data, file_name_ss))
-    df_sleep_score['_time'] = pd.to_datetime(df_sleep_score['_time'])
-    
-    # Daily prod (df) for many days
-    folder = os.path.join(path_data, file_name_dp)
-    df_days = pd.read_csv(folder, header = 1)
-    days_list = list(df_days['_time'])
-    df_days['_time'] = pd.to_datetime(df_days['_time'])
-    
-    # Daily detail (df_dd) for many days
-    folder_dd = os.path.join(path_data, file_name_dd)
-    df_dd_days = pd.read_csv(folder_dd, header=0)
-    df_dd_days['_time'] = pd.to_datetime(df_dd_days['_time'])
-    
-    # Raw data (df_raw) for many days
-    folder_raw = os.path.join(path_data, file_name_raw)
-    df_raw_days = pd.read_csv(folder_raw, header=1, low_memory=False)
-    df_raw_days['_time'] = pd.to_datetime(df_raw_days['_time'])
-    
-    # Fix timestamps to simulate InfluxDB query
-    df_dd_query = df_dd_days.copy()
-    df_raw_query = df_raw_days.copy()
-    merged = pd.merge_asof(df_raw_query, df_dd_query[['_time', 'utc_offset_mins']], on='_time', direction='nearest')
-    offsets = merged['utc_offset_mins']
-    df_dd_query['_time'] = pd.to_datetime(df_dd_query['_time']) + pd.to_timedelta(df_dd_query['utc_offset_mins'],'min')
-    df_raw_query['_time'] = df_raw_query['_time'] + pd.to_timedelta(offsets,'min')
-    
-    # Iterate over each day individually (same as firebase_conn_influx)
-    all_results = []
-    for idx in range(0, len(days_list)) :
-        
-        query_day = days_list[idx]
-        query_day = query_day[:10]
-        query_day = datetime.strptime(query_day, "%Y-%m-%d")
-        query_dt = query_day.replace(hour=0, minute=0, second=0)
-
-        start_time = query_dt.strftime( "%Y-%m-%dT%H:%M:%S.%fZ")
-        yesterday_start_time = (query_dt - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        stop_time = (query_dt + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-
-        # (A) Daily Prod (df)
-        df = df_days[(df_days['_time'] >= pd.to_datetime(start_time)) & (df_days['_time'] < pd.to_datetime(stop_time))]
-
-        # (B) Raw data      
-        df_raw = df_raw_query[(df_raw_query['_time'] >= pd.to_datetime(yesterday_start_time)) & (df_raw_days['_time'] < pd.to_datetime(stop_time))]
-
-        # (C) Daily detail
-        df_dd = df_dd_query[(df_dd_query['_time'] >= pd.to_datetime(yesterday_start_time)) & (df_dd_query['_time'] < pd.to_datetime(stop_time))]
-        
-        # (D) alt_df, Daily Prod of last two days
-        alt_df = df_days[(df_days['_time'] >= pd.to_datetime(yesterday_start_time)) & (df_days['_time'] < pd.to_datetime(stop_time))]
-        
-        # (E) Previous sleep score (for comparisons)
-        ss_df = df_sleep_score[ (df_sleep_score['_time'] >= pd.to_datetime(start_time)) &(df_sleep_score['_time'] < pd.to_datetime(stop_time))]
-        if len(ss_df) != 0 :
-            previous_ss = ss_df['sleep_score'].iloc[0]
-        else:
-            previous_ss = None
-            
-        # (F) firebase_conn_influx
-        if df is None or df.empty:
-            print("error: daily data is not available.")
-            
-        if df_raw is None or df_raw.empty:
-            print("error: raw data is not available.")
-            df_raw = None
-
-        if df_dd is None or df_dd.empty:
-            print("error: raw data is not available.")
-            df_dd = None
-        
-        if "sleep_debt" not in df.columns or df["sleep_debt"].isna().all():
-            query_day_str = query_day.strftime("%Y-%m-%d")
-            sleep_debt = 0
-            # sleep_debt = SleepDebt.calc_sleep_debt_sync(
-            #     sync_client=db, uid=query_uid, date=query_day_str)
-            
-            if isinstance(sleep_debt, (int, float)):
-                df["sleep_debt"] = sleep_debt
-            else:
-                print(f"Invalid sleep_debt value: {sleep_debt}")
-        
-        df["_time"] = pd.to_datetime(df["_time"])
-        if "sleep_end_time_offset_mins" not in df.columns:
-            df["sleep_end_time_offset_mins"] = 0  # Create the column with default value
-        else:
-            df["sleep_end_time_offset_mins"] = df["sleep_end_time_offset_mins"].fillna(0)
-
-        if "sleep_start_time_include_latency_offset_mins" not in df.columns:
-            df["sleep_start_time_include_latency_offset_mins"] = 0  # Create the column with default value
-        else:
-            df["sleep_start_time_include_latency_offset_mins"] = df["sleep_start_time_include_latency_offset_mins"].fillna(0)
-
-        old_sleep_score = None
-        # try:
-        #     doc_ref = db.collection(query_uid).document(query_day.strftime("%Y-%m-%d"))
-        #     doc = doc_ref.get()
-        #     if doc.exists:
-        #         daily_info = doc.to_dict().get("daily_info", {})
-        #         sleep_score_info = daily_info.get("sleep_score", None)
-        #         if sleep_score_info:
-        #             old_sleep_score = sleep_score_info.get("0", None)
-
-        # except Exception as e:
-        #     print(f"Error fetching old sleep score from Firestore: {e}")
-        
-        empty_list = [None] * len(df)
-        
-        # (1) Sleep duration
-        try:
-            # user_profile_ref = db.collection(query_uid).document("user_profile")
-            # current_user_info = user_profile_ref.get().to_dict()
-            # current_age = 30  # Start with default
-
-            # if current_user_info and "date_of_birth" in current_user_info:
-            #     date_of_birth_str = current_user_info.get("date_of_birth")
-            #     try:
-            #         date_of_birth = datetime.datetime.strptime(
-            #             date_of_birth_str, "%Y-%m-%d"
-            #         )
-            #         today = datetime.date.today()
-            #         current_age = (
-            #             today.year
-            #             - date_of_birth.year
-            #             - (
-            #                 (today.month, today.day)
-            #                 < (date_of_birth.month, date_of_birth.day)
-            #             )
-            #         )
-            #     except (ValueError, TypeError):
-            #         print(
-            #             f"Warning: Invalid date_of_birth format: {date_of_birth_str}. Using default age of {current_age}."
-            #         )
-            # else:
-            #     print(
-            #         f"Warning: date_of_birth not found. Using default age of {current_age}."
-            #     )
-
-            duration_scores = sleep_duration_score(df, age=current_age)
-        except Exception as e:
-            print(f"Error calculating duration scores: {e}")
-            duration_scores = empty_list
-        
-        # (2) Sleep efficiency
-        try:
-            efficiency_scores = sleep_efficiency_score(df)
-        except Exception as e:
-            print(f"Error calculating efficiency scores: {e}")
-            efficiency_scores = empty_list
-
-        # (3) Sleep latency
-        try:
-            latency_scores = sleep_latency_score(df)
-        except Exception as e:
-            print(f"Error calculating latency scores: {e}")
-            latency_scores = empty_list
-
-        # (4) Sleep timing
-        try:
-            timing_scores = sleep_timing_score(df, north_latitude, east_longitude)
-        except Exception as e:
-            print(f"Error calculating timing scores: {e}")
-            timing_scores = empty_list
-        
-        # (5) Alertness
-        try:
-            if df_raw is not None and df_dd is not None:
-                #df_dd['_time'] = pd.to_datetime(df_dd['_time']) 
-
-                # Valid timestamps
-                # df_dd['health_hr_mean'] = df_dd['health_hr_mean'].fillna(0)
-                # df_dd = df_dd [df_dd['health_hr_mean'] != 0]
-
-                #df_dd['_time'] = df_dd['_time'] + pd.to_timedelta(df_dd['utc_offset_mins'],'min')
-
-                #df_raw['_time'] = pd.to_datetime(df_raw['_time']) 
-
-                # # Fix offset
-                # merged = pd.merge_asof(df_raw, df_dd[['_time', 'utc_offset_mins']], on='_time', direction='nearest')
-                # offsets = merged['utc_offset_mins']
-
-                # df_raw['_time'] = df_raw['_time'] + pd.to_timedelta(offsets,'min')
-                # df_dd['_time'] = pd.to_datetime(df_dd['_time']) + pd.to_timedelta(df_dd['utc_offset_mins'],'min')
-
-                # alt_df = daily_influx_conn.query_daily_data(query_uid, yesterday_start_time, stop_time)
-                
-                if alt_df is not None and not alt_df.empty:
-                    alt_df["_time"] = pd.to_datetime(alt_df["_time"])
-                    alertness_scores = alert_score(df_dd, df_raw, alt_df)
-                else:
-                    print("Alertness Error: daily data is not available.")
-                    alertness_scores = empty_list
-            else:
-                alertness_scores = empty_list
-        except Exception as e:
-            print(f"Error calculating alertness scores: {e}")
-            alertness_scores = empty_list
-        
-        # (6) Breathing score
-        try:
-            breathing_scores = breathing_score(df)
-        except Exception as e:
-            print(f"Error calculating breathing scores: {e}")
-            breathing_scores = empty_list
-        
-        # (7) Number of awakeness score (N-WASO)
-        try:
-            no_sleep_data = (df["sleep_end_time_offset_mins"] == 0).all() and (df["sleep_start_time_include_latency_offset_mins"] == 0).all()
-            if df_raw is not None and not no_sleep_data:
-                nwaso_scores = nwaso_fn(df, df_raw)
-            else:
-                nwaso_scores = empty_list
-        except Exception as e:
-            print(f"Error calculating N-WASO scores: {e}")
-            nwaso_scores = empty_list
-            
-        # (8) Sleep score
-        sleep_score, df_results = sleep_score_fn(
-            df,
-            uid,
-            duration_scores,
-            efficiency_scores,
-            latency_scores,
-            timing_scores,
-            alertness_scores,
-            breathing_scores,
-            nwaso_scores,
-        )
-        
-        # Format
-        df_results_df = {}
-        for key in df_results[0].keys():
-            df_results_df[key] = [df_results[0][key]]
-        df_results_df = pd.DataFrame(df_results_df)
-        df_results_df['previous_sleep_score'] = previous_ss
-        all_results.append(pd.DataFrame(df_results_df))
-        
-    all_results = pd.concat(all_results, axis = 0).reset_index(drop = True)
-    sleep_data = df_days[['_time', 'sleep_total_time_true', 'sleep_awake_time_include_latency']]
-    sleep_data['sleep_hours'] = (sleep_data['sleep_total_time_true'] - sleep_data['sleep_awake_time_include_latency'])/60
-    sleep_data['sleep_duration_score'] = all_results['sleep_duration']
-    sleep_data['sleep_score'] = all_results['sleep_score']
-    sleep_data['previous_sleep_score'] = all_results['previous_sleep_score']
-    sleep_data['uid'] = 'dr_narui'
-    sleep_data = sleep_data.dropna(subset=['previous_sleep_score'])
