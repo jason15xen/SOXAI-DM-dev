@@ -128,18 +128,13 @@ def test_sleep_score(test_case_file):
         timing_scores = sleep_timing_score(df_today, north_latitude, east_longitude)
         breathing_scores = breathing_score(df_today)
         
-        # empty_df = pd.DataFrame(
-        #     columns=df_yest_today.columns
-        #     )  # Create empty DataFrame with same structure
-        
-        #alt_df = pd.concat([empty_df, df_yest_today], ignore_index=True)  # Append empty DataFrame at start
         try:
             alertness_scores = alert_score(df_dd, df_raw, df_yest_today)[-1:] # error
         except:
             alertness_scores = [np.nan]
             
         try:
-            nwaso_scores = nwaso_fn(df_today, df_raw) # error
+            nwaso_scores = nwaso_fn(df_today, df_dd) # error
         except:
             nwaso_scores = [np.nan]
         
@@ -164,7 +159,7 @@ def test_sleep_score(test_case_file):
         for record in final_scores
     ]
     
-    print(actual_results)
+    # print(actual_results)
     # Compare the results
     print(f"Running: {description}")
     compare_results(expected_results, actual_results)
