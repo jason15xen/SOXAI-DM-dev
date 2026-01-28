@@ -433,7 +433,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 whole_night_stages = run_LSTM(df_cluster)
                 
                 # Overwrite to match Yamamoto-sensei's model (sleep/wake)
-                whole_night_stages = correct_light_wake(np.array(whole_night_stages), df_cluster, sample_interval_RNN)
+                # Comment out for using RNN only model.
+                # whole_night_stages = correct_light_wake(np.array(whole_night_stages), df_cluster, sample_interval_RNN)
         
                 sleep_stage_features_out[start_cluster: end_cluster] = whole_night_stages
 
