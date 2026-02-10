@@ -509,13 +509,15 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     df_output = pd.concat([add_df, df_output], axis = 0).reset_index(drop = True)
 
                 # (C) Prepare output
+                invalid_mask = np.array(df_output["valid"]) == 0
                 df_output = df_output[["time", "hr_mean", "hrv_mean",
                                        "respirate_rate", "ahi",
                                        "stages", "sleep", "spo2_mean"]]
                 df_output.loc[df_output['stages'] == -1, ['hr_mean', 'hrv_mean']] = np.nan # Do not output a HR or HRV in wake state
                 df_output.columns = ["time", "hr_mean", "hrv_mean",
                                        "respiration", "ahi", "sleep", "sleep_time", "spo2_data_list"]
-                
+                cols_to_nan = df_output.columns.difference(['time'])
+                df_output.loc[invalid_mask, cols_to_nan] = np.nan
                 if -1 in list(df_output["ahi"]):
                     # contain invalid AHI (switch off) data during sleep
                     ahi_max = -1
@@ -694,25 +696,35 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_new = []
             for i in range(1, len(df_ds)):
                 group = list(daily_detail_df[(daily_detail_df['time'] >= df_ds['time'].iloc[i-1]) & (daily_detail_df['time'] < df_ds['time'].iloc[i])]['sleep'])[:N]
+                fill = -1
                 if -1 in group:
                     df_ds['sleep'].iloc[i-1] = -1
+                if np.isnan(group[-1]) :
+                    fill = np.nan
                 if len(group) < N:
-                    group += [-1] * (N - len(group))  
-                group = (pd.Series(group).apply(pd.to_numeric, errors="coerce").fillna(-1).astype(int).tolist())
+                    group += [fill] * (N - len(group))    
+                s = pd.Series(group).pipe(pd.to_numeric, errors="coerce")
+                group = [None if pd.isna(x) else int(x) for x in s]
                 sleep_new.append(group)
+                
             # In case sleep is last group:
             start = df_ds['time'].iloc[-1]
             last_group = daily_detail_df.loc[daily_detail_df['time'] >= start, 'sleep'].tolist()[:N]
+            fill = -1
             if -1 in last_group:
                 df_ds.loc[len(df_ds)-1, 'sleep'] = -1
+            if np.isnan(last_group[-1]):
+                fill = np.nan
             if len(last_group) < N:
-                last_group += [-1] * (N - len(last_group))
+                last_group += [fill] * (N - len(last_group))
+            s = pd.Series(last_group).pipe(pd.to_numeric, errors="coerce")
+            last_group = [None if pd.isna(x) else int(x) for x in s]
             sleep_new.append(last_group)
             
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
-            df_ds["hr_mean"] = df_ds["hr_mean"].replace({np.nan: None})
-            df_ds["hrv_mean"] = df_ds["hrv_mean"].replace({np.nan: None})
-            df_ds['respiration'] = df_ds['respiration'].replace({np.nan: None})
+            df_ds[["ahi", "respiration", "sleep"]] = df_ds[["ahi", "respiration", "sleep"]].applymap(lambda x: None if pd.isna(x) else int(x))
+            cols_NaN_None = [col for col in df_ds.columns if col != 'time']
+            df_ds[cols_NaN_None] = df_ds[cols_NaN_None].replace({np.nan: None})
             
             detail_out_N = df_ds.to_dict(orient='list')
             detail_out = {
