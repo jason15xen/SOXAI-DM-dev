@@ -62,7 +62,7 @@ class HealthModel(BaseEstimator, RegressorMixin):
         Returns:
             補間されたリスト / Interpolated list
         """
-        return pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN, 0).to_list()
+        return pd.Series(x).replace(0, np.nan).interpolate(limit_direction='both').replace(np.nan, 0).to_list()
 
     def calc_daily(self, features):
         from .common import linear_score_model, take_nonzero_mean
@@ -108,7 +108,7 @@ def stress_model(features):
     lfhf_stress_score = lambda x: linear_score_model(10 * x, (10, 0), (80, 95))
     # as metioned in https://www.whoop.com/thelocker/member-averages-recovery-strain-sleep-hrv/
     # when hrv is bigger, age is small
-    hrv_stress_score = lambda x: linear_score_model(x if x > 0 else 91, (40, 80), (90, 0))
+    hrv_stress_score = lambda x: linear_score_model(x if x > 0 else 91, (40, 80), (90, 1))
     stress_score_filter = lambda x: linear_score_model(x, (0, 0), (100, 100))
 
     #         act = features['actigraph']

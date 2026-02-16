@@ -8,7 +8,7 @@ from datetime import timedelta
 def filter_valid(features):
     df = pd.DataFrame(features)
     # fill nan into columns except time column
-    df.loc[df['valid'] == 0, df.columns != 'time'] = np.NaN
+    df.loc[df['valid'] == 0, df.columns != 'time'] = np.nan
     return df.to_dict('list')
 
 
