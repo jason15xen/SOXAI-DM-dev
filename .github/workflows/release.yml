@@ -1,0 +1,83 @@
+name: Release on Merge to Release Branch
+
+on:
+  push:
+    branches:
+      - release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # Skip if triggered by the bot's own version-bump commit to prevent infinite loops
+    if: github.actor != 'github-actions[bot]'
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Bump patch version in setup.py
+        id: version
+        run: |
+          python - <<'EOF'
+          import re
+
+          with open('setup.py', 'r') as f:
+              content = f.read()
+
+          match = re.search(r'version="(\d+\.\d+\.\d+)"', content)
+          if not match:
+              raise RuntimeError("Version not found in setup.py")
+
+          parts = match.group(1).split('.')
+          parts[-1] = str(int(parts[-1]) + 1)
+          new_version = '.'.join(parts)
+
+          new_content = re.sub(r'version="\d+\.\d+\.\d+"', f'version="{new_version}"', content)
+          with open('setup.py', 'w') as f:
+              f.write(new_content)
+
+          print(new_version)
+          with open('/tmp/new_version.txt', 'w') as f:
+              f.write(new_version)
+          EOF
+
+          NEW_VERSION=$(cat /tmp/new_version.txt)
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Commit version bump, tag, and push
+        run: |
+          git add setup.py
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Bump version to ${{ steps.version.outputs.new_version }}"
+            git push origin release
+          fi
+          if git rev-parse "v${{ steps.version.outputs.new_version }}" >/dev/null 2>&1; then
+            echo "Tag v${{ steps.version.outputs.new_version }} already exists, skipping."
+          else
+            git tag "v${{ steps.version.outputs.new_version }}"
+            git push origin "v${{ steps.version.outputs.new_version }}"
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.new_version }}
+          name: Release v${{ steps.version.outputs.new_version }}
+          generate_release_notes: true
