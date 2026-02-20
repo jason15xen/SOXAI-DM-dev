@@ -721,6 +721,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
             last_group = [None if pd.isna(x) else int(x) for x in s]
             sleep_new.append(last_group)
             
+            # HR and HRV filter
+            k, window = 5, 15 
+            min_hr, max_hr = 20, 150
+            min_hrv, max_hrv = 10, 300
+            df_ds['hr_mean'] = filter_mad(df_ds['hr_mean'], window, k, min_hr, max_hr)
+            df_ds['hrv_mean'] = filter_mad(df_ds['hrv_mean'], window, k, min_hrv, max_hrv)
+            
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
             df_ds[["ahi", "respiration", "sleep"]] = df_ds[["ahi", "respiration", "sleep"]].applymap(lambda x: None if pd.isna(x) else int(x))
             cols_NaN_None = [col for col in df_ds.columns if col != 'time']
@@ -739,6 +746,75 @@ class SleepModel(BaseEstimator, RegressorMixin):
             SPO2_features_output = detail_out_N['spo2_data_list']
         
         return detail_out, detail_out_1min, SPO2_features_output
+
+def filter_mad(sequence, window=7, k=3, min_value=10, max_value=300):
+    """
+    Median Absolute Deviation (MAD) rolling window for outlier removal.
+    
+    Args:
+        sequence (np.array): The original sequence.
+        window (int): Window size in index.
+        k (int): The deviation from the median allowed. Multiplied.
+        min_value (int): The minimum value of the sequence.
+        max_value (int): The maximum value of the sequence.
+
+    Returns:
+        filtered (np.array): The filtered sequence.
+    """
+ 
+    # Convert None to np.nan
+    sequence = np.array(sequence, dtype=float)
+    
+    # Track original nan values
+    original_nans = np.isnan(sequence)
+    
+    filtered = sequence.copy()
+    half = window // 2
+    
+    # Identify outliers
+    for i in range(len(sequence)):
+        
+        if original_nans[i]:
+            continue
+        
+        if sequence[i] < min_value or sequence[i] > max_value:
+            filtered[i] = np.nan
+            continue
+        
+        start = max(0, i - half)
+        end = min(len(sequence), i + half + 1)
+        
+        local_window = sequence[start:end]
+        local_window = local_window[~np.isnan(local_window)]
+        
+        if len(local_window) == 0:
+            continue
+        
+        local_median = np.median(local_window)
+        mad = np.median(np.abs(local_window - local_median))
+        
+        if mad == 0:
+            continue
+        
+        if abs(sequence[i] - local_median) > k * mad:
+            filtered[i] = np.nan  
+    
+    # Interpolate outliers
+    new_nans = np.isnan(filtered) & ~original_nans
+    
+    if np.any(new_nans):
+        valid_mask = ~np.isnan(filtered)
+        x = np.arange(len(filtered))
+        
+        filtered[new_nans] = np.interp(
+            x[new_nans],
+            x[valid_mask],
+            filtered[valid_mask])
+    
+    # Restore original NaNs (non-outliers)
+    filtered[original_nans] = np.nan
+    
+    return filtered
 
 def choronotype_process(sleep_info_df):
     is_valid_sleep_data, sleep_info_df = extract_valid_sleep_total_time(sleep_info_df)
