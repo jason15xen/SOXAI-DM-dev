@@ -156,7 +156,7 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
             lf_hf = remove_invalid(lf_hf)
             
         temp_filter = lambda x: x if 20 < x < 50 else 0
-        hr_filter = lambda x: x if 30 < x < 150 else 0
+        hr_filter = lambda x: x if 30 < x < 200 else 0
         hr = [hr_filter(k) for k in hr]
         temperature = [temp_filter(k) for k in temperature]
 
