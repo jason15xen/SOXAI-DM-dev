@@ -804,6 +804,10 @@ def filter_mad(sequence, window=7, k=3, min_value=10, max_value=300):
     
     if np.any(new_nans):
         valid_mask = ~np.isnan(filtered)
+        
+        if np.sum(valid_mask) == 0:
+            return filtered  # nothing to interpolate
+    
         x = np.arange(len(filtered))
         
         filtered[new_nans] = np.interp(
