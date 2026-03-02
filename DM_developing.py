@@ -201,7 +201,7 @@ def health_model(features):
         100 - (x - 0.7) / (2 - 0.7) * 15) > 85 else 99 if int(100 - (x - 0.7) / (2 - 0.7) * 15) > 100 else 0
 
     temp_filter = lambda x: x if 30 < x < 50 else 0
-    hr_filter = lambda x: x if 40 < x < 150 else 0
+    hr_filter = lambda x: x if 40 < x < 220 else 0
 
     interp_zero = lambda x: pd.Series(x).replace(0, np.NaN).interpolate(limit_direction='both').replace(np.NaN,
                                                                                                         0).to_list()

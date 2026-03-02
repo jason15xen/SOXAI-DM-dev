@@ -426,10 +426,10 @@ class TestHealthModelFiltering:
         心拍数のフィルタリングが正しく動作することを確認
         Verify that heart rate filtering works correctly
 
-        health_model.py:35行目で定義された心拍数フィルタ（40 < hr < 150）が
+        health_model.py:35行目で定義された心拍数フィルタ（40 < hr < 220）が
         正しく適用され、範囲外の値が0に変換されることを確認する。
 
-        Verifies that the heart rate filter defined in health_model.py:35 (40 < hr < 150)
+        Verifies that the heart rate filter defined in health_model.py:35 (40 < hr < 220)
         is correctly applied and out-of-range values are converted to 0.
 
         Args:
@@ -447,8 +447,8 @@ class TestHealthModelFiltering:
         # Verify that all heart rate data is within valid range or NaN
         for i, hr in enumerate(features['hr_mean']):
             if not np.isnan(hr):
-                assert 40 < hr < 150, \
-                    f"hr_mean[{i}] = {hr} must be within valid range (40 < hr < 150) or NaN"
+                assert 40 < hr < 220, \
+                    f"hr_mean[{i}] = {hr} must be within valid range (40 < hr < 220) or NaN"
 
     @pytest.mark.parametrize("data_file", [
         "preprocessed_data_filtering_outliers_interpolated.json",  # HR・温度の外れ値を含む / Contains HR and temperature outliers
