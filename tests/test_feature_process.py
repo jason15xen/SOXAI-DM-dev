@@ -671,9 +671,9 @@ class TestFeaturesProcessEdgeCases:
         is correctly applied and out-of-range values are converted to 0.
 
         テストデータの特徴 / Test data characteristics:
-        - data_filtering_outliers.json: 入力hrに35.0（40以下）と160.0（150以上）の外れ値を含む
+        - data_filtering_outliers.json: 入力hrに35.0（30以下）と225.0（220以上）の外れ値を含む
 
-        - data_filtering_outliers.json: Contains hr outliers: 35.0 (below 40) and 160.0 (above 150)
+        - data_filtering_outliers.json: Contains hr outliers: 35.0 (below 30) and 225.0 (above 220)
 
         Args:
             data_file: テストデータファイル名 / Test data filename
