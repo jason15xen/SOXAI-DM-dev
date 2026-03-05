@@ -402,29 +402,27 @@ def post_data_process(sleep_data: dict, act_data: dict, health_data: dict) -> tu
         act_data (dict): Post-processed data of the activity model.
         health_data (dict): Post-processed data of the health model.
     '''
+    sleep_idx = get_sleep_indices(sleep_data)
+    sleep_times = np.array(sleep_data['detail']['time'])[sleep_idx]
     
-    act_data = remove_steps_cals_during_sleep(sleep_data, act_data)
-    
+    act_data = remove_steps_cals_during_sleep(sleep_times, act_data)
+    health_data = update_sleep_health_values(sleep_times, sleep_idx, sleep_data, health_data)
     return sleep_data, act_data, health_data
 
-def remove_steps_cals_during_sleep(sleep_data: dict, act_data: dict) -> dict:
+def remove_steps_cals_during_sleep(sleep_times: np.ndarray, act_data: dict) -> dict:
     '''
     Removes steps and activity cals detected during sleep using sleep-wake detection.
     
     Args:
-        sleep_data (dict): Output data of the sleep model.
+        sleep_times (np.ndarray): Array of timestamps corresponding to sleep periods.
         act_data (dict): Output data of the activity model.
     
     Returns:
         act_data (dict): Post-processed data of the activity model with steps and active calories during sleep removed.
     '''
     
-    wake_label = -1
-    
-    sleep_idx = np.where(np.array(sleep_data['detail']['sleep']) != wake_label)[0]
-    if sleep_idx.size == 0: # No sleep detected
+    if sleep_times.size == 0: # No sleep detected
         return act_data
-    sleep_times = np.array(sleep_data['detail']['time'])[sleep_idx]
     
     sleep_idx_act = np.where(np.isin(np.array(act_data['detail']['time']), sleep_times))[0]
     if sleep_idx_act.size == 0: # No overlap between sleep and activity data
@@ -446,3 +444,61 @@ def remove_steps_cals_during_sleep(sleep_data: dict, act_data: dict) -> dict:
     act_data['daily_info']['activity_calories'] -= int(sleep_cal_count)
     
     return act_data
+
+def get_sleep_indices(sleep_data: dict) -> np.ndarray:
+    '''
+    Helper function to extract sleep indices from sleep data.
+    
+    Args:
+        sleep_data (dict): Output data of the sleep model.
+        
+    Returns:
+        np.ndarray: The sleep indices.
+    '''
+    wake_label = -1
+    return np.where(np.array(sleep_data['detail']['sleep']) != wake_label)[0]
+
+def update_sleep_health_values(sleep_times: np.ndarray, sleep_idx: np.ndarray, sleep_data: dict, health_data: dict) -> dict:
+    '''
+    Updates the HR and HRV values of the health model to reflect their sleep values (additional filtering).
+    
+    Args:
+        sleep_idx (np.ndarray): The sleep indices.
+        sleep_times (np.ndarray): The sleep timestamps.
+        sleep_data (dict): Output data of the sleep model.
+        health_data (dict): Output data of the health model.
+    
+    Returns:
+        health_data (dict): Post-processed data of the health model with HR and HRV values updated.
+    '''
+    
+    if sleep_idx.size == 0:
+        return health_data
+
+    health_times = np.array(health_data['detail']['time'])
+    overlapping_times = np.intersect1d(sleep_times, health_times)
+    if overlapping_times.size == 0:
+        return health_data
+
+    # Get indices into each array for only the overlapping times
+    sleep_idx_matched = np.where(np.isin(sleep_times, overlapping_times))[0]
+    health_idx_matched = np.where(np.isin(health_times, overlapping_times))[0]
+
+    hr = np.array(health_data['detail']['hr_mean'])
+    hrv = np.array(health_data['detail']['hrv_mean'])
+
+    hr[health_idx_matched] = np.array(sleep_data['detail']['hr_mean'])[sleep_idx[sleep_idx_matched]]
+    hrv[health_idx_matched] = np.array(sleep_data['detail']['hrv_mean'])[sleep_idx[sleep_idx_matched]]
+
+    health_data['detail']['hr_mean'] = hr.tolist()
+    health_data['detail']['hrv_mean'] = hrv.tolist()
+    
+    # Update daily_info
+    health_data['daily_info']["health_hr"] = int(take_nonzero_nanmean_float(health_data['detail']['hr_mean']))
+    health_data['daily_info']["health_hr_min"] = int(take_nonzero_nanmin(health_data['detail']['hr_mean']))
+    health_data['daily_info']["health_hr_max"] = int(take_nonzero_nanmax(health_data['detail']['hr_mean']))
+    health_data['daily_info']["health_hrv"] = int(take_nonzero_nanmean_float(health_data['detail']['hrv_mean']))
+    health_data['daily_info']["health_hrv_min"] = int(take_nonzero_nanmin(health_data['detail']['hrv_mean']))
+    health_data['daily_info']["health_hrv_max"] = int(take_nonzero_nanmax(health_data['detail']['hrv_mean']))
+
+    return health_data
