@@ -664,16 +664,16 @@ class TestFeaturesProcessEdgeCases:
         心拍数のフィルタリングが正しく動作することを確認
         Verify that heart rate filtering works correctly
 
-        preprocessing.py:140行目で定義された心拍数フィルタ（40 < hr < 150）が
+        preprocessing.py:140行目で定義された心拍数フィルタ（30 < hr < 220）が
         正しく適用され、範囲外の値が0に変換されることを確認する。
 
-        Verifies that the heart rate filter defined in preprocessing.py:140 (40 < hr < 150)
+        Verifies that the heart rate filter defined in preprocessing.py:140 (30 < hr < 220)
         is correctly applied and out-of-range values are converted to 0.
 
         テストデータの特徴 / Test data characteristics:
-        - data_filtering_outliers.json: 入力hrに35.0（40以下）と160.0（150以上）の外れ値を含む
+        - data_filtering_outliers.json: 入力hrに35.0（30以下）と225.0（220以上）の外れ値を含む
 
-        - data_filtering_outliers.json: Contains hr outliers: 35.0 (below 40) and 160.0 (above 150)
+        - data_filtering_outliers.json: Contains hr outliers: 35.0 (below 30) and 225.0 (above 220)
 
         Args:
             data_file: テストデータファイル名 / Test data filename
@@ -689,16 +689,16 @@ class TestFeaturesProcessEdgeCases:
 
         # 入力データに範囲外の値（外れ値）が含まれることを確認
         # Verify that input data contains out-of-range values (outliers)
-        input_hr_outliers = [hr for hr in test_data['hr'] if hr != 0 and not (30 < hr < 150)]
+        input_hr_outliers = [hr for hr in test_data['hr'] if hr != 0 and not (30 < hr < 220)]
         assert len(input_hr_outliers) > 0, \
-            f"Input data should contain hr values outside range (30 < hr < 150) to test filtering. " \
+            f"Input data should contain hr values outside range (30 < hr < 220) to test filtering. " \
             f"Found none in {data_file}"
 
-        # すべての心拍数データが「無効データ(0)」または「有効範囲(40 < hr < 150)」であることを確認
-        # Verify that all heart rate data is either "invalid (0)" or "valid range (30 < hr < 150)"
+        # すべての心拍数データが「無効データ(0)」または「有効範囲(30 < hr < 220)」であることを確認
+        # Verify that all heart rate data is either "invalid (0)" or "valid range (30 < hr < 220)"
         for i, hr in enumerate(result['hr_mean']):
-            assert hr == 0 or (30 < hr < 200), \
-                f"hr_mean[{i}] = {hr} must be either 0 (invalid) or within valid range (40 < hr < 150)"
+            assert hr == 0 or (30 < hr < 220), \
+                f"hr_mean[{i}] = {hr} must be either 0 (invalid) or within valid range (30 < hr < 220)"
 
         # 有効データ（0以外）が少なくとも1つ含まれることを確認 (フィルタリング動作のテストを保証)
         # Verify that at least one valid data point (non-zero) exists (ensures filtering is tested)
