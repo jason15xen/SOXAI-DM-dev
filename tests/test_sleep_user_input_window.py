@@ -24,7 +24,7 @@ from SOXAI_SDK.sleep_model import SleepModel
 
 def _make_df(start="2024-01-01 22:00:00+09:00", periods=120, freq="1min"):
     """Return a minimal DataFrame with a 'time' column of tz-aware timestamps."""
-    times = pd.date_range(start=start, periods=periods, freq=freq, tz="Asia/Tokyo")
+    times = pd.date_range(start=start, periods=periods, freq=freq)
     return pd.DataFrame({"time": times})
 
 
