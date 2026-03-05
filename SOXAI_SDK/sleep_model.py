@@ -10,11 +10,13 @@ from .preprocessing import recalculate_interval_time
 class SleepModel(BaseEstimator, RegressorMixin):
     def __init__(self, sleep_latency, interval_time=5,
                  cluster_interval=3,
-                 minimum_sleep_time=15):
+                 minimum_sleep_time=15,
+                 user_sleep_window: dict = None):
         self.sleep_latency = sleep_latency
         self.interval_time = interval_time
         self.cluster_interval = cluster_interval
         self.minimum_sleep_time = minimum_sleep_time
+        self.user_sleep_window = user_sleep_window
         self.daily_out = None
         self.detail_out = None
 
@@ -288,7 +290,57 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 wake_sleep_stages[start:end] = -1  
 
         return wake_sleep_stages
-    
+
+    def select_main_sleep_cluster(self, sleep_cluster_sorted: list, features_input_df: pd.DataFrame) -> list:
+        """
+        Re-order sleep clusters so that the cluster with maximum overlap with
+        self.user_sleep_window is treated as main sleep. Clusters outside the
+        window remain in the list and will be output as naps.
+
+        If user_sleep_window is not set, the original order (longest first) is
+        returned unchanged.
+
+        Args:
+            sleep_cluster_sorted: list of [start_idx, end_idx, sleep_time],
+                                   already sorted by duration (longest first).
+            features_input_df: DataFrame whose 'time' column provides the
+                               timestamps corresponding to cluster indices.
+
+        Returns:
+            Re-ordered cluster list with the user-preferred cluster at index 0.
+        """
+        if not self.user_sleep_window:
+            return sleep_cluster_sorted
+
+        user_start = pd.to_datetime(self.user_sleep_window.get("sleep_start"))
+        user_end = pd.to_datetime(self.user_sleep_window.get("sleep_end"))
+
+        if user_start is None or user_end is None:
+            return sleep_cluster_sorted
+
+        # Make timezone-aware if the df timestamps have tz info
+        df_tz = features_input_df['time'].iloc[0].tzinfo if len(features_input_df) > 0 else None
+        if df_tz is not None and user_start.tzinfo is None:
+            user_start = user_start.tz_localize(df_tz)
+            user_end = user_end.tz_localize(df_tz)
+        elif df_tz is None and user_start.tzinfo is not None:
+            user_start = user_start.tz_localize(None)
+            user_end = user_end.tz_localize(None)
+
+        def overlap_minutes(cluster):
+            c_start = features_input_df['time'].iloc[cluster[0]]
+            c_end = features_input_df['time'].iloc[min(cluster[1], len(features_input_df) - 1)]
+            overlap = (min(c_end, user_end) - max(c_start, user_start)).total_seconds() / 60
+            return max(0, overlap)
+
+        best_idx = max(range(len(sleep_cluster_sorted)), key=lambda i: overlap_minutes(sleep_cluster_sorted[i]))
+        if best_idx == 0:
+            return sleep_cluster_sorted
+
+        reordered = [sleep_cluster_sorted[best_idx]] + \
+                    [c for i, c in enumerate(sleep_cluster_sorted) if i != best_idx]
+        return reordered
+
     def get_daily_and_detail(self, features_input_dict):
         """
         Formats Daily and Detail Data for nice output (same output of SleepTimeIntervalConverter)
@@ -384,7 +436,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
             for i in range(len(sleep_cluster)): 
                 sleep_cluster[i].append(sample_interval_RNN*len(np.where(sleep_stage_features_out[sleep_cluster[i][0] : sleep_cluster[i][1] + 1] == 10)[0]))
             sleep_cluster_sorted = sorted(sleep_cluster, key=lambda x: x[1] - x[0], reverse=True)
-            
+
+            # Re-order clusters if user specified a preferred sleep window
+            sleep_cluster_sorted = self.select_main_sleep_cluster(sleep_cluster_sorted, features_input_df)
+
             # Only use the longest sleep cluster for sleep staging
             sleep_out_trip = sleep_cluster_sorted[0]
             

@@ -195,14 +195,18 @@ def inplace_dict_keys(input_dict, sel_keys, output_keys):
 
 
 def data_process(
-        ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False, 
-        query_day: str = None, interval_time = 1
+        ring_data_dict, process_type='sleep', user_info: dict = None, is_activity_category: bool = False,
+        query_day: str = None, interval_time = 1, user_input: dict = None
         ):
     """interface for processing the ring raw data,
 
     Args:
         ring_data_dict (dict): ring raw features data,
         process_type (str, optional): call different ML model by this process_type. Defaults to 'sleep'.
+        user_input (dict, optional): optional user overrides. For sleep processing, accepts
+            ``sleep_start`` and ``sleep_end`` as ISO-format datetime strings (timezone recommended,
+            e.g. ``"2024-01-01T22:00:00+09:00"``). When provided, the sleep cluster that best
+            overlaps this window is promoted to main sleep; other clusters are output as naps.
 
     Returns:
         dict: include 'detail' and 'daily_info' keys, detail include extracted features include time series,
@@ -215,10 +219,20 @@ def data_process(
     detail_keys = detail_keys_dict[process_type]
     daily_keys = daily_keys_dict[process_type]
     time_filter_not_sleep = TimeFilterFeatures('day')
-    
+
     if process_type == 'sleep':
+        # Resolve user sleep window from user_input
+        user_sleep_window = None
+        if user_input is not None:
+            if user_input.get('sleep_start') or user_input.get('sleep_end'):
+                user_sleep_window = {
+                    'sleep_start': user_input.get('sleep_start'),
+                    'sleep_end': user_input.get('sleep_end'),
+                }
+                print('obtained user_input sleep window', user_sleep_window)
+
         # calculate daily info based on
-        sleep = SleepModel(sleep_latency=10, interval_time=interval_time)
+        sleep = SleepModel(sleep_latency=10, interval_time=interval_time, user_sleep_window=user_sleep_window)
         if user_info is not None and user_info.get('sleep_time_shift') is not None:
             shift_start_mins = user_info['sleep_time_shift']['start']
             shift_end_mins = user_info['sleep_time_shift']['end']
