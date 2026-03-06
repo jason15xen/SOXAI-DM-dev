@@ -340,6 +340,87 @@ class SleepModel(BaseEstimator, RegressorMixin):
         reordered = [sleep_cluster_sorted[best_idx]] + \
                     [c for i, c in enumerate(sleep_cluster_sorted) if i != best_idx]
         return reordered
+    
+    def trim_sleep_stages_to_user_window(self, whole_night_stages: np.ndarray, df_cluster: pd.DataFrame, sleep_out_trip: list, start_cluster: int, rerun_LSTM_after_trim: bool = False) -> tuple[np.ndarray, list]:
+        '''
+        Trims sleep stages to the user-specified sleep window by setting
+        everything outside the window to wake (-1). 
+        The trim points are attached to the closest wake (-1) in whole_night_stages to avoid
+        cutting in the middle of a sleep stage.
+
+
+        Args:
+            whole_night_stages (np.ndarray): Sleep stages output from run_LSTM.
+            df_cluster (pd.DataFrame): The cluster DataFrame passed to run_LSTM.
+            sleep_out_trip (list): The current [start_idx, end_idx, sleep_time] cluster.
+            start_cluster (int): The offset of df_cluster within features_input_df.
+            rerun_LSTM_after_trim (bool): If True, re-runs LSTM on the trimmed region.
+
+        Returns:
+            whole_night_stages (np.ndarray): Updated sleep stages after trimming.
+            sleep_out_trip (list): Updated cluster boundaries after trimming.
+        '''
+        
+        if not self.user_sleep_window:
+            return whole_night_stages, sleep_out_trip
+        
+        user_start = pd.to_datetime(self.user_sleep_window.get("sleep_start"))
+        user_end = pd.to_datetime(self.user_sleep_window.get("sleep_end"))
+
+        if user_start is None and user_end is None:
+            return whole_night_stages, sleep_out_trip
+        
+        cluster_times = pd.to_datetime(df_cluster["time"])
+        whole_night_stages = np.array(whole_night_stages)
+        wake_indices = np.where(whole_night_stages == -1)[0]
+
+        if len(wake_indices) == 0:
+            return whole_night_stages, sleep_out_trip
+        
+        # Ensure same timezone
+        df_tz = df_cluster["time"].dt.tz  # Get timezone from the cluster data
+        if user_start is not None:
+            user_start = user_start.tz_localize(df_tz) if user_start.tzinfo is None else user_start.tz_convert(df_tz)
+        if user_end is not None:
+            user_end = user_end.tz_localize(df_tz) if user_end.tzinfo is None else user_end.tz_convert(df_tz)
+
+        # Snap user_start to the closest wake index at or after the user-specified time
+        trim_start_idx = 0
+        if user_start is not None and user_start > cluster_times.iloc[0]:
+            user_start_idx = int(np.argmax(cluster_times >= user_start))  # First index at or after user_start
+            candidates = wake_indices[wake_indices >= user_start_idx]
+            trim_start_idx = int(candidates[0]) if len(candidates) else len(whole_night_stages)
+
+        # Snap user_end to the closest wake index at or before the user-specified time
+        trim_end_idx = len(whole_night_stages)
+        if user_end is not None and user_end < cluster_times.iloc[-1]:
+            user_end_idx = int(np.argmax(cluster_times > user_end)) - 1  # Last index at or before user_end
+            candidates = wake_indices[wake_indices <= user_end_idx]
+            trim_end_idx = int(candidates[-1]) + 1 if len(candidates) else 0
+            
+        # Avoid over trimming
+        # Apply trim only if the trimmed region is valid (not empty)
+        if trim_start_idx >= trim_end_idx:
+            return whole_night_stages, sleep_out_trip
+        
+        # Apply trim
+        whole_night_stages[:trim_start_idx] = -1
+        whole_night_stages[trim_end_idx:] = -1
+
+        if rerun_LSTM_after_trim:
+            df_cluster_trimmed = df_cluster.iloc[trim_start_idx:trim_end_idx, :].reset_index(drop=True)
+            whole_night_stages[trim_start_idx:trim_end_idx] = run_LSTM(df_cluster_trimmed)
+
+        # Update sleep_out_trip boundaries
+        non_wake_indices = np.where(whole_night_stages != -1)[0]
+        if len(non_wake_indices):
+            sleep_out_trip = [
+                start_cluster + non_wake_indices[0],
+                start_cluster + non_wake_indices[-1],
+                sleep_out_trip[2]
+            ]
+
+        return whole_night_stages, sleep_out_trip
 
     def get_daily_and_detail(self, features_input_dict):
         """
@@ -486,6 +567,10 @@ class SleepModel(BaseEstimator, RegressorMixin):
                 
                 df_cluster = features_input_df.iloc[start_cluster: end_cluster, :].reset_index(drop = True)
                 whole_night_stages = run_LSTM(df_cluster)
+                
+                # Trim if user specifies
+                rerun_LSTM_after_trim = False  # Toggle for study
+                whole_night_stages, sleep_out_trip = self.trim_sleep_stages_to_user_window(whole_night_stages, df_cluster, sleep_out_trip, start_cluster, rerun_LSTM_after_trim)
                 
                 # Overwrite to match Yamamoto-sensei's model (sleep/wake)
                 # Comment out for using RNN only model.
