@@ -341,13 +341,13 @@ class SleepModel(BaseEstimator, RegressorMixin):
                     [c for i, c in enumerate(sleep_cluster_sorted) if i != best_idx]
         return reordered
     
-    def trim_sleep_stages_to_user_window(self, whole_night_stages: np.ndarray, df_cluster: pd.DataFrame, sleep_out_trip: list, start_cluster: int, rerun_LSTM_after_trim: bool = False) -> tuple[np.ndarray, list]:
+    def trim_sleep_stages_to_user_window(self, whole_night_stages: np.ndarray, df_cluster: pd.DataFrame, sleep_out_trip: list, start_cluster: int,  
+                                         rerun_LSTM_after_trim: bool = False, snap_to_wake: bool = False, snap_to_wake_threshold_min: int = 90  ) -> tuple[np.ndarray, list]:
         '''
         Trims sleep stages to the user-specified sleep window by setting
         everything outside the window to wake (-1). 
-        The trim points are attached to the closest wake (-1) in whole_night_stages to avoid
-        cutting in the middle of a sleep stage.
-
+        Optionally, trim points can be snapped to the nearest wake stage in
+        whole_night_stages to avoid cutting in the middle of a sleep stage.
 
         Args:
             whole_night_stages (np.ndarray): Sleep stages output from run_LSTM.
@@ -355,7 +355,9 @@ class SleepModel(BaseEstimator, RegressorMixin):
             sleep_out_trip (list): The current [start_idx, end_idx, sleep_time] cluster.
             start_cluster (int): The offset of df_cluster within features_input_df.
             rerun_LSTM_after_trim (bool): If True, re-runs LSTM on the trimmed region.
-
+            snap_to_wake (bool): If True, snaps trim points to the nearest wake stage.
+            snap_to_wake_threshold_min (int): If snap_to_wake is False, rerun LSTM if
+                trim removes more than this many continuous sleep minutes.
         Returns:
             whole_night_stages (np.ndarray): Updated sleep stages after trimming.
             sleep_out_trip (list): Updated cluster boundaries after trimming.
@@ -374,9 +376,6 @@ class SleepModel(BaseEstimator, RegressorMixin):
         whole_night_stages = np.array(whole_night_stages)
         wake_indices = np.where(whole_night_stages == -1)[0]
 
-        if len(wake_indices) == 0:
-            return whole_night_stages, sleep_out_trip
-        
         # Ensure same timezone
         df_tz = df_cluster["time"].dt.tz  # Get timezone from the cluster data
         if user_start is not None:
@@ -384,22 +383,53 @@ class SleepModel(BaseEstimator, RegressorMixin):
         if user_end is not None:
             user_end = user_end.tz_localize(df_tz) if user_end.tzinfo is None else user_end.tz_convert(df_tz)
 
-        # Snap user_start to the closest wake index at or after the user-specified time
+        # Find trim indices
         trim_start_idx = 0
-        if user_start is not None and user_start > cluster_times.iloc[0]:
-            user_start_idx = int(np.argmax(cluster_times >= user_start))  # First index at or after user_start
-            candidates = wake_indices[wake_indices >= user_start_idx]
-            trim_start_idx = int(candidates[0]) if len(candidates) else len(whole_night_stages)
-
-        # Snap user_end to the closest wake index at or before the user-specified time
         trim_end_idx = len(whole_night_stages)
-        if user_end is not None and user_end < cluster_times.iloc[-1]:
-            user_end_idx = int(np.argmax(cluster_times > user_end)) - 1  # Last index at or before user_end
-            candidates = wake_indices[wake_indices <= user_end_idx]
-            trim_end_idx = int(candidates[-1]) + 1 if len(candidates) else 0
-            
-        # Avoid over trimming
-        # Apply trim only if the trimmed region is valid (not empty)
+
+        if snap_to_wake:
+            # Snap to nearest wake stage to avoid cutting in the middle of a sleep stage
+            if len(wake_indices) == 0:
+                return whole_night_stages, sleep_out_trip
+
+            if user_start is not None and user_start > cluster_times.iloc[0]:
+                user_start_idx = int(np.argmax(cluster_times >= user_start))
+                candidates = wake_indices[wake_indices >= user_start_idx]
+                trim_start_idx = int(candidates[0]) if len(candidates) else len(whole_night_stages)
+
+            if user_end is not None and user_end < cluster_times.iloc[-1]:
+                user_end_idx = int(np.argmax(cluster_times > user_end)) - 1
+                candidates = wake_indices[wake_indices <= user_end_idx]
+                trim_end_idx = int(candidates[-1]) + 1 if len(candidates) else 0
+                
+        else:
+            # Use user input directly as truth
+            if user_start is not None and user_start > cluster_times.iloc[0]:
+                trim_start_idx = int(np.argmax(cluster_times >= user_start))
+
+            if user_end is not None and user_end < cluster_times.iloc[-1]:
+                trim_end_idx = int(np.argmax(cluster_times > user_end))
+
+            # Check if trim removes more than threshold of continuous sleep
+            def max_continuous_sleep(stages, from_idx, to_idx):
+                region = stages[from_idx:to_idx]
+                max_run, current_run = 0, 0
+                for s in region:
+                    if s != -1:
+                        current_run += 1
+                        max_run = max(max_run, current_run)
+                    else:
+                        current_run = 0
+                return max_run  # in minutes (assuming 1min intervals)
+
+            if rerun_LSTM_after_trim:
+                start_removed = max_continuous_sleep(whole_night_stages, 0, trim_start_idx)
+                end_removed = max_continuous_sleep(whole_night_stages, trim_end_idx, len(whole_night_stages))
+
+                if not (start_removed > snap_to_wake_threshold_min or end_removed > snap_to_wake_threshold_min):
+                    rerun_LSTM_after_trim = False  # Threshold not exceeded, no need to rerun
+
+        # Guard against trimming everything
         if trim_start_idx >= trim_end_idx:
             return whole_night_stages, sleep_out_trip
         
