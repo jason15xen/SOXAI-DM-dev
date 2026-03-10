@@ -233,21 +233,24 @@ def data_process(
 
         # calculate daily info based on
         sleep = SleepModel(sleep_latency=10, interval_time=interval_time, user_sleep_window=user_sleep_window)
-        if user_info is not None and user_info.get('sleep_time_shift') is not None:
-            shift_start_mins = user_info['sleep_time_shift']['start']
-            shift_end_mins = user_info['sleep_time_shift']['end']
-            print('obtained user input sleep_time_shift', user_info['sleep_time_shift'])
-            time_filter_sleep = TimeFilterFeatures(
-                "custom",
-                query_day=query_day,
-                custom_start_time_mins=shift_start_mins,
-                custom_end_time_mins=shift_end_mins,
-            )
-        else:
-            time_filter_sleep = TimeFilterFeatures(
-                "sleep",
-                query_day=query_day,
-            )
+        
+        # User input of time shift has been processed inside the sleep model, so no need to clip query day time window here. The sleep model will handle the time shift and adjust the sleep window accordingly.
+
+        # if user_info is not None and user_info.get('sleep_time_shift') is not None:
+        #     shift_start_mins = user_info['sleep_time_shift']['start']
+        #     shift_end_mins = user_info['sleep_time_shift']['end']
+        #     print('obtained user input sleep_time_shift', user_info['sleep_time_shift'])
+        #     time_filter_sleep = TimeFilterFeatures(
+        #         "custom",
+        #         query_day=query_day,
+        #         custom_start_time_mins=shift_start_mins,
+        #         custom_end_time_mins=shift_end_mins,
+        #     )
+        # else:
+        time_filter_sleep = TimeFilterFeatures(
+            "sleep",
+            query_day=query_day,
+        )
 
         try:
             # make pipeline
