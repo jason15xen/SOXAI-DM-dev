@@ -895,8 +895,8 @@ class SleepModel(BaseEstimator, RegressorMixin):
             k, window = 5, 15 
             min_hr, max_hr = 20, 150
             min_hrv, max_hrv = 10, 300
-            df_ds['hr_mean'] = filter_mad(df_ds['hr_mean'], window, k, min_hr, max_hr)
-            df_ds['hrv_mean'] = filter_mad(df_ds['hrv_mean'], window, k, min_hrv, max_hrv)
+            df_ds['hr_mean'] = np.ceil(filter_mad(df_ds['hr_mean'], window, k, min_hr, max_hr))
+            df_ds['hrv_mean'] = np.ceil(filter_mad(df_ds['hrv_mean'], window, k, min_hrv, max_hrv))
             
             df_ds[['ahi', 'respiration', 'sleep']] = df_ds[['ahi', 'respiration', 'sleep']].round().astype("Int64")
             df_ds[["ahi", "respiration", "sleep"]] = df_ds[["ahi", "respiration", "sleep"]].applymap(lambda x: None if pd.isna(x) else int(x))
