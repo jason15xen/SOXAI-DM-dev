@@ -337,11 +337,11 @@
             80.0
         ],
         "stress": [
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
             4.0,
             21.0,
             38.0,
@@ -368,8 +368,8 @@
         "health_hrv": 95,
         "health_hrv_min": 10,
         "health_hrv_max": 240,
-        "health_stress": 31,
-        "health_stress_min": 4,
+        "health_stress": 16,
+        "health_stress_min": 1,
         "health_stress_max": 48,
         "health_spo2": 0,
         "health_spo2_min": 0.0,
@@ -378,6 +378,6 @@
         "health_temperature_min": 35.9375,
         "health_temperature_max": 44.4375,
         "health_blood_pressure": 108,
-        "health_score": 85
+        "health_score": 99
     }
 }
