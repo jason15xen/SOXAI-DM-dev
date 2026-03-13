@@ -130,6 +130,9 @@ def stress_model(features):
         upper_part = lambda x: linear_score_model(x, (0, 0), (100, 60))
         stress = np.array(apply_func_on(lower_part, lf_hf_stress)) + np.array(apply_func_on(upper_part, hrv_score))
         # stress = np.mean([0.8 * np.array(lf_hf_stress), 1.0 * np.array(hrv_score)], axis=0, dtype=int)
+        # Prevent int-truncation-induced zeros: when HRV data is valid, stress should be at least 1
+        hrv_valid = np.array(features['hrv_mean']) > 0
+        stress = np.where((stress == 0) & hrv_valid, 1, stress)
         features['stress'] = stress
         return apply_func_on(stress_score_filter, stress)
     else:
