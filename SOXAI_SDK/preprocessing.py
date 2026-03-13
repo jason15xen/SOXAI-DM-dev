@@ -88,38 +88,11 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
         self.features_processed_dict = None
         self.interval_time = interval_time
 
-    def _resolve_interval_time(self, time_data):
-        """
-        Resolve interval_time to 1 or 5 based on the actual data interval.
-        入力データの実インターバルに基づいて interval_time を 1 or 5 に決定する。
-
-        Respects the user-specified interval_time, but adjusts upward
-        when the actual data interval is larger (cannot upsample).
-        ユーザー指定値を尊重するが、実データインターバルが大きい場合は上方調整する。
-        """
-        if len(time_data) < 2:
-            return self.interval_time
-
-        time_series = pd.to_datetime(pd.Series(time_data))
-        intervals_in_minutes = time_series.diff().dt.total_seconds() / 60
-
-        # Detect actual data interval using mode (most common value)
-        # 最頻値で実データのインターバルを検出（欠損によるギャップの影響を受けない）
-        valid_intervals = intervals_in_minutes.dropna()
-        if valid_intervals.empty:
-            return self.interval_time
-
-        actual_data_interval = 5 if int(valid_intervals.mode()[0]) >= 5 else 1
-
-        # Use the larger of user-specified interval_time and actual data interval
-        # ユーザー指定値と実データインターバルの大きい方を使用
-        return max(self.interval_time, actual_data_interval)
-
     def fit(self, features_ring_dict0):
-        # Resolve interval_time based on the input data
-        # 入力データに基づいて interval_time を決定
-        self.interval_time = self._resolve_interval_time(
-            features_ring_dict0.get("time", [])
+        # recalculate interval_time based on the input data
+        self.interval_time = recalculate_interval_time(
+            features_ring_dict0.get("time", []), 
+            self.interval_time
         )
         # aggregate to interval_time minutes
         features_ring_dict = process_time(features_ring_dict0, self.interval_time)
@@ -241,6 +214,39 @@ class FeaturesProcess(BaseEstimator, TransformerMixin):
 
     def transform(self, features):
         return self.features_processed_dict
+
+def recalculate_interval_time(time_data, interval_time):
+    """
+    Recalculates the interval time based on the most common time difference in the provided time data.
+    1. Convert the list of datetime objects to a pandas Series.
+    2. Calculate the time differences between adjacent timestamps and convert them to minutes.
+    3. Determine the mode (most common value) of these time differences.
+    4. If the initially specified interval_time is less than the mode, update interval_time to the mode.
+    args:
+        time_data: list of datetime objects representing timestamps
+        interval_time: int, the initially specified interval time in minutes
+    returns:
+        int: the recalculated interval time in minutes
+    """
+    # Handle edge case where time_data has less than 2 timestamps
+    if len(time_data) < 2:
+        return interval_time
+
+    # 1. Convert list of datetime objects to pandas Series
+    time_series = pd.to_datetime(pd.Series(time_data))
+
+    # 2. Calculate the time differences between adjacent timestamps and convert them to minutes
+    intervals_in_minutes = time_series.diff().dt.total_seconds() / 60
+
+    # 3. Determine the mode (most common value) of these time differences
+    max_sample_interval = 5 # min
+    most_common_interval = intervals_in_minutes[intervals_in_minutes <= max_sample_interval].max()
+
+    if interval_time < most_common_interval:
+        # 4. Update interval_time to the mode if it's less than the mode
+        interval_time = most_common_interval
+
+    return int(interval_time)
 
 
 # this is for pre_process of the HR, HRv, SPO2, actIntensity, temperature
